@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect } from 'react';
 import {
@@ -20,6 +20,7 @@ import { useDarkMode } from '../../../src/store/uiStore';
 
 export default function SupplierBuybackDetailScreen() {
   const [isDark] = useDarkMode();
+  const navigation = useNavigation<any>();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [agreement, setAgreement] = useState<BuybackAgreement | null>(null);
@@ -108,7 +109,13 @@ export default function SupplierBuybackDetailScreen() {
         {/* Back Button */}
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() => router.back()}
+          onPress={() => {
+            try {
+              navigation.navigate('buyback/index');
+            } catch {
+              router.back();
+            }
+          }}
           style={[styles.backPill, isDark && styles.backPillDark]}
         >
           <MaterialCommunityIcons

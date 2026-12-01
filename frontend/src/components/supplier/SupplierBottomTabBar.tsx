@@ -144,6 +144,7 @@ export const SupplierBottomTabBar: React.FC<SupplierBottomTabBarProps> = ({
             tab.name === 'index'
               ? currentRouteName === 'index' ||
                 currentRouteName === 'buyback/index' ||
+                currentRouteName === 'buyback/new' ||
                 currentRouteName === 'buyback/[id]' ||
                 currentRouteName === 'farmers/index'
               : currentRouteName === tab.name ||

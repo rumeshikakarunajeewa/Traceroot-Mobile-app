@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -23,7 +23,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   BuybackAgreement,
   BuybackProgram,
-  BuybackProgramStatus,
   contractsService,
   FarmerOption,
 } from '../../../src/services/contracts.service';
@@ -39,83 +38,19 @@ const SERIF_FONT = Platform.select({
   default: 'serif',
 });
 
-const AVAILABLE_INPUT_CHIPS = [
-  'Seeds',
-  'NPK',
-  'Pesticides',
-  'Fungicide',
-  'Fertilizer',
-  'Bio-Control',
-];
-
-const COVER_PRESETS: {
-  key: string;
-  label: string;
-  source: ImageSourcePropType;
-}[] = [
-  {
-    key: 'tomato',
-    label: 'Tomato',
-    source: require('../../../assets/images/supplier_tomato_seeds.jpg'),
-  },
-  {
-    key: 'onion',
-    label: 'Seedlings',
-    source: require('../../../assets/images/supplier_seed_sack.jpg'),
-  },
-  {
-    key: 'chilli',
-    label: 'Greenhouse',
-    source: require('../../../assets/images/supplier_profile_greenhouse.jpg'),
-  },
-  {
-    key: 'fertilizer',
-    label: 'Inputs',
-    source: require('../../../assets/images/supplier_fertilizer.jpg'),
-  },
-  {
-    key: 'hero',
-    label: 'Nursery',
-    source: require('../../../assets/images/supplier_hero_banner.jpg'),
-  },
-];
-
-const PROGRAM_TEMPLATES = [
-  {
-    label: 'Tomato F1',
-    cropName: 'Tomato F1',
-    price: '150',
-    maxFarmers: '20',
-    expectedKg: '500',
-    inputs: ['Seeds', 'NPK', 'Pesticides'],
-    coverKey: 'tomato',
-  },
-  {
-    label: 'Big Onion',
-    cropName: 'Big Onion',
-    price: '200',
-    maxFarmers: '10',
-    expectedKg: '400',
-    inputs: ['Seeds', 'Fungicide'],
-    coverKey: 'onion',
-  },
-  {
-    label: 'Green Chilli',
-    cropName: 'Green Chilli',
-    price: '350',
-    maxFarmers: '15',
-    expectedKg: '300',
-    inputs: ['Seeds', 'Fertilizer'],
-    coverKey: 'chilli',
-  },
-];
+const COVER_IMAGES: Record<string, ImageSourcePropType> = {
+  tomato: require('../../../assets/images/supplier_tomato_seeds.jpg'),
+  onion: require('../../../assets/images/supplier_seed_sack.jpg'),
+  chilli: require('../../../assets/images/supplier_profile_greenhouse.jpg'),
+  fertilizer: require('../../../assets/images/supplier_fertilizer.jpg'),
+  hero: require('../../../assets/images/supplier_hero_banner.jpg'),
+};
 
 function getCoverSource(coverKey?: string, coverUrl?: string): ImageSourcePropType {
   if (coverUrl && coverUrl.startsWith('http')) {
     return { uri: coverUrl };
   }
-  const match = COVER_PRESETS.find((p) => p.key === coverKey);
-  return match ? match.source : COVER_PRESETS[0].source;
+  return COVER_IMAGES[coverKey || 'tomato'] || COVER_IMAGES.tomato;
 }
 
 function getInputChipIcon(label: string): keyof typeof MaterialCommunityIcons.glyphMap {
@@ -140,6 +75,7 @@ function formatExpectedWeight(totalKg: number): string {
 export default function SupplierBuybackScreen() {
   const [isDark] = useDarkMode();
   const { user } = useAuth();
+  const navigation = useNavigation<any>();
   const userId = user?.id;
 
   const [segment, setSegment] = useState<MainSegment>('programs');
@@ -151,19 +87,6 @@ export default function SupplierBuybackScreen() {
 
   // Agreements filter
   const [agreementFilter, setAgreementFilter] = useState<AgreementFilter>('All');
-
-  // Create / Edit Program Modal State
-  const [programModalVisible, setProgramModalVisible] = useState(false);
-  const [editingProgram, setEditingProgram] = useState<BuybackProgram | null>(null);
-  const [progCropName, setProgCropName] = useState('');
-  const [progPrice, setProgPrice] = useState('');
-  const [progExpectedKg, setProgExpectedKg] = useState('');
-  const [progMaxFarmers, setProgMaxFarmers] = useState('15');
-  const [progEnrolledFarmers, setProgEnrolledFarmers] = useState('0');
-  const [progInputs, setProgInputs] = useState<string[]>(['Seeds', 'NPK']);
-  const [progCoverKey, setProgCoverKey] = useState('tomato');
-  const [progNotes, setProgNotes] = useState('');
-  const [isSavingProgram, setIsSavingProgram] = useState(false);
 
   // Create Agreement Modal State
   const [agreementModalVisible, setAgreementModalVisible] = useState(false);
@@ -270,118 +193,32 @@ export default function SupplierBuybackScreen() {
     );
   }, [agreements, agreementFilter]);
 
-  // ── Program Modal Helpers ────────────────────────────────────────
+  // ── Program Navigation & Publish Actions ─────────────────────────
 
-  const openCreateProgramModal = () => {
-    setEditingProgram(null);
-    setProgCropName('');
-    setProgPrice('');
-    setProgExpectedKg('500');
-    setProgMaxFarmers('15');
-    setProgEnrolledFarmers('0');
-    setProgInputs(['Seeds', 'NPK']);
-    setProgCoverKey('tomato');
-    setProgNotes('');
-    setProgramModalVisible(true);
-  };
-
-  const openEditProgramModal = (program: BuybackProgram) => {
-    setEditingProgram(program);
-    setProgCropName(program.cropName);
-    setProgPrice(String(program.buybackPrice));
-    setProgExpectedKg(String(program.expectedVolumeKg || 0));
-    setProgMaxFarmers(String(program.maxFarmers || 10));
-    setProgEnrolledFarmers(String(program.enrolledFarmers || 0));
-    setProgInputs(program.includedInputs.length > 0 ? program.includedInputs : ['Seeds']);
-    setProgCoverKey(program.coverImageKey || 'tomato');
-    setProgNotes(program.notes || '');
-    setProgramModalVisible(true);
-  };
-
-  const applyTemplate = (tpl: (typeof PROGRAM_TEMPLATES)[number]) => {
-    setProgCropName(tpl.cropName);
-    setProgPrice(tpl.price);
-    setProgMaxFarmers(tpl.maxFarmers);
-    setProgExpectedKg(tpl.expectedKg);
-    setProgInputs(tpl.inputs);
-    setProgCoverKey(tpl.coverKey);
-  };
-
-  const toggleInputChip = (chip: string) => {
-    setProgInputs((prev) =>
-      prev.includes(chip) ? prev.filter((item) => item !== chip) : [...prev, chip]
-    );
-  };
-
-  const handleSaveProgram = async (targetStatus?: BuybackProgramStatus) => {
-    if (!userId) return;
-
-    if (!progCropName.trim()) {
-      Alert.alert('Validation Error', 'Please enter the crop variety or name.');
-      return;
-    }
-    const parsedPrice = parseFloat(progPrice);
-    if (isNaN(parsedPrice) || parsedPrice <= 0) {
-      Alert.alert('Validation Error', 'Please enter a valid buy-back price (LKR/kg).');
-      return;
-    }
-    const parsedMax = parseInt(progMaxFarmers, 10) || 10;
-    const parsedEnrolled = parseInt(progEnrolledFarmers, 10) || 0;
-    const parsedExpected = parseFloat(progExpectedKg) || 0;
-
-    setIsSavingProgram(true);
+  const openCreateProgramScreen = () => {
     try {
-      if (editingProgram) {
-        const res = await contractsService.updateBuybackProgram(
-          editingProgram.id,
-          userId,
-          {
-            cropName: progCropName.trim(),
-            buybackPrice: parsedPrice,
-            expectedVolumeKg: parsedExpected,
-            maxFarmers: Math.max(1, parsedMax),
-            enrolledFarmers: Math.max(0, Math.min(Math.max(1, parsedMax), parsedEnrolled)),
-            includedInputs: progInputs.length > 0 ? progInputs : ['Seeds'],
-            coverImageKey: progCoverKey,
-            status: targetStatus || editingProgram.status,
-            notes: progNotes.trim() || undefined,
-          }
-        );
+      navigation.navigate('buyback/new', { programId: undefined });
+    } catch {
+      router.push('/buyback/new' as any);
+    }
+  };
 
-        if (res.success && res.program) {
-          setPrograms((prev) =>
-            prev.map((p) => (p.id === res.program!.id ? res.program! : p))
-          );
-          setProgramModalVisible(false);
-        } else {
-          Alert.alert('Update Failed', res.error || 'Could not update buy-back program.');
-        }
-      } else {
-        const res = await contractsService.createBuybackProgram({
-          supplierId: userId,
-          cropName: progCropName.trim(),
-          buybackPrice: parsedPrice,
-          unit: 'kg',
-          expectedVolumeKg: parsedExpected,
-          maxFarmers: Math.max(1, parsedMax),
-          enrolledFarmers: Math.max(0, Math.min(Math.max(1, parsedMax), parsedEnrolled)),
-          includedInputs: progInputs.length > 0 ? progInputs : ['Seeds'],
-          coverImageKey: progCoverKey,
-          status: targetStatus || 'active',
-          notes: progNotes.trim() || undefined,
-        });
+  const openEditProgramScreen = (program: BuybackProgram) => {
+    try {
+      navigation.navigate('buyback/new', { programId: program.id });
+    } catch {
+      router.push({
+        pathname: '/buyback/new' as any,
+        params: { programId: program.id },
+      });
+    }
+  };
 
-        if (res.success && res.program) {
-          setPrograms((prev) => [res.program!, ...prev]);
-          setProgramModalVisible(false);
-        } else {
-          Alert.alert('Creation Failed', res.error || 'Could not save buy-back program.');
-        }
-      }
-    } catch (e: any) {
-      Alert.alert('Error', e.message || 'An unexpected error occurred.');
-    } finally {
-      setIsSavingProgram(false);
+  const handleBackToDashboard = () => {
+    try {
+      navigation.navigate('index');
+    } catch {
+      router.back();
     }
   };
 
@@ -401,30 +238,6 @@ export default function SupplierBuybackScreen() {
     } else {
       Alert.alert('Publish Failed', res.error || 'Could not publish this draft program.');
     }
-  };
-
-  const handleDeleteProgram = (program: BuybackProgram) => {
-    if (!userId) return;
-    Alert.alert(
-      'Delete Program',
-      `Remove ${program.cropName} (${program.programCode}) from your Buy-Back Programs?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            const res = await contractsService.deleteBuybackProgram(program.id, userId);
-            if (res.success) {
-              setPrograms((prev) => prev.filter((p) => p.id !== program.id));
-              setProgramModalVisible(false);
-            } else {
-              Alert.alert('Error', res.error || 'Could not delete program.');
-            }
-          },
-        },
-      ]
-    );
   };
 
   // ── Agreement Modal Helpers ──────────────────────────────────────
@@ -531,7 +344,7 @@ export default function SupplierBuybackScreen() {
         <View style={styles.headerRow}>
           <TouchableOpacity
             activeOpacity={0.8}
-            onPress={() => router.back()}
+            onPress={handleBackToDashboard}
             accessibilityLabel="Back to Supplier Dashboard"
             style={[styles.circleBackBtn, isDark && styles.circleBackBtnDark]}
           >
@@ -696,7 +509,7 @@ export default function SupplierBuybackScreen() {
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={
-              segment === 'programs' ? openCreateProgramModal : openCreateAgreementModal
+              segment === 'programs' ? openCreateProgramScreen : openCreateAgreementModal
             }
             style={[styles.newPillBtn, isDark && styles.newPillBtnDark]}
           >
@@ -729,7 +542,7 @@ export default function SupplierBuybackScreen() {
                 <TouchableOpacity
                   key={program.id}
                   activeOpacity={0.92}
-                  onPress={() => openEditProgramModal(program)}
+                  onPress={() => openEditProgramScreen(program)}
                   style={[styles.programCard, isDark && styles.programCardDark]}
                 >
                   {/* Visual Crop Banner */}
@@ -838,7 +651,7 @@ export default function SupplierBuybackScreen() {
                         onPress={() =>
                           isDraft
                             ? void handlePublishDraftProgram(program)
-                            : openEditProgramModal(program)
+                            : openEditProgramScreen(program)
                         }
                         style={[styles.cardActionBtn, isDark && styles.cardActionBtnDark]}
                       >
@@ -869,7 +682,7 @@ export default function SupplierBuybackScreen() {
               </Text>
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={openCreateProgramModal}
+                onPress={openCreateProgramScreen}
                 style={styles.emptyPrimaryBtn}
               >
                 <Text style={styles.emptyPrimaryBtnText}>Create Buy-Back Program</Text>
@@ -915,10 +728,14 @@ export default function SupplierBuybackScreen() {
                     key={agreement.id}
                     activeOpacity={0.88}
                     onPress={() => {
-                      router.push({
-                        pathname: '/(supplier)/buyback/[id]',
-                        params: { id: agreement.id },
-                      } as any);
+                      try {
+                        navigation.navigate('buyback/[id]', { id: agreement.id });
+                      } catch {
+                        router.push({
+                          pathname: '/buyback/[id]' as any,
+                          params: { id: agreement.id },
+                        });
+                      }
                     }}
                     style={[styles.agreementCard, isDark && styles.agreementCardDark]}
                   >
@@ -1019,299 +836,6 @@ export default function SupplierBuybackScreen() {
           </>
         )}
       </ScrollView>
-
-      {/* ── Create / Edit Buy-Back Program Modal ────────────────── */}
-      <Modal
-        visible={programModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
-          if (!isSavingProgram) setProgramModalVisible(false);
-        }}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, isDark && styles.modalCardDark]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, isDark && styles.modalTitleDark]}>
-                {editingProgram
-                  ? `Edit ${editingProgram.programCode}`
-                  : 'New Buy-Back Program'}
-              </Text>
-              <TouchableOpacity
-                disabled={isSavingProgram}
-                onPress={() => setProgramModalVisible(false)}
-              >
-                <MaterialCommunityIcons
-                  name="close"
-                  size={22}
-                  color={isDark ? '#F0F5F1' : '#333'}
-                />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {!editingProgram && (
-                <>
-                  <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                    Quick Templates
-                  </Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    style={{ marginBottom: 4 }}
-                  >
-                    <View style={styles.chipSelectorRow}>
-                      {PROGRAM_TEMPLATES.map((tpl) => (
-                        <TouchableOpacity
-                          key={tpl.label}
-                          onPress={() => applyTemplate(tpl)}
-                          style={[styles.templateChip, isDark && styles.templateChipDark]}
-                        >
-                          <Text
-                            style={[
-                              styles.templateChipText,
-                              isDark && styles.templateChipTextDark,
-                            ]}
-                          >
-                            {tpl.label} · LKR {tpl.price}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </ScrollView>
-                </>
-              )}
-
-              <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                Crop / Variety
-              </Text>
-              <TextInput
-                style={[styles.input, isDark && styles.inputDark]}
-                placeholder="e.g. Tomato F1, Big Onion, Green Chilli"
-                placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                value={progCropName}
-                onChangeText={setProgCropName}
-              />
-
-              <View style={styles.inputRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                    Price (LKR/kg)
-                  </Text>
-                  <TextInput
-                    style={[styles.input, isDark && styles.inputDark]}
-                    placeholder="150"
-                    placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                    keyboardType="numeric"
-                    value={progPrice}
-                    onChangeText={setProgPrice}
-                  />
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                    Expected Yield (kg)
-                  </Text>
-                  <TextInput
-                    style={[styles.input, isDark && styles.inputDark]}
-                    placeholder="500"
-                    placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                    keyboardType="numeric"
-                    value={progExpectedKg}
-                    onChangeText={setProgExpectedKg}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.inputRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                    Farmer Slots (Max)
-                  </Text>
-                  <TextInput
-                    style={[styles.input, isDark && styles.inputDark]}
-                    placeholder="20"
-                    placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                    keyboardType="numeric"
-                    value={progMaxFarmers}
-                    onChangeText={setProgMaxFarmers}
-                  />
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                    Enrolled Farmers
-                  </Text>
-                  <TextInput
-                    style={[styles.input, isDark && styles.inputDark]}
-                    placeholder="0"
-                    placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                    keyboardType="numeric"
-                    value={progEnrolledFarmers}
-                    onChangeText={setProgEnrolledFarmers}
-                  />
-                </View>
-              </View>
-
-              <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                Included Input Package
-              </Text>
-              <View style={styles.chipWrapRow}>
-                {AVAILABLE_INPUT_CHIPS.map((chip) => {
-                  const selected = progInputs.includes(chip);
-                  return (
-                    <TouchableOpacity
-                      key={chip}
-                      onPress={() => toggleInputChip(chip)}
-                      style={[
-                        styles.selectChip,
-                        isDark && styles.selectChipDark,
-                        selected && styles.selectChipActive,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.selectChipText,
-                          isDark && styles.selectChipTextDark,
-                          selected && styles.selectChipTextActive,
-                        ]}
-                      >
-                        {chip}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                Banner Photo Preset
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                <View style={styles.chipSelectorRow}>
-                  {COVER_PRESETS.map((preset) => {
-                    const selected = progCoverKey === preset.key;
-                    return (
-                      <TouchableOpacity
-                        key={preset.key}
-                        onPress={() => setProgCoverKey(preset.key)}
-                        style={[
-                          styles.selectChip,
-                          isDark && styles.selectChipDark,
-                          selected && styles.selectChipActive,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.selectChipText,
-                            isDark && styles.selectChipTextDark,
-                            selected && styles.selectChipTextActive,
-                          ]}
-                        >
-                          {preset.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </ScrollView>
-
-              <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                Quality & Collection Notes
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  { minHeight: 56, textAlignVertical: 'top' },
-                  isDark && styles.inputDark,
-                ]}
-                placeholder="Grading specs, collection schedule..."
-                placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                value={progNotes}
-                onChangeText={setProgNotes}
-                multiline
-              />
-
-              {editingProgram ? (
-                <View style={styles.modalActionsCol}>
-                  <View style={styles.modalBtnRow}>
-                    <TouchableOpacity
-                      disabled={isSavingProgram}
-                      onPress={() =>
-                        void handleSaveProgram(
-                          editingProgram.status === 'draft' ? 'active' : editingProgram.status
-                        )
-                      }
-                      style={[styles.primaryModalBtn, { flex: 1 }]}
-                    >
-                      {isSavingProgram ? (
-                        <ActivityIndicator color="#FFF" />
-                      ) : (
-                        <Text style={styles.primaryModalBtnText}>
-                          {editingProgram.status === 'draft' ? 'Publish & Save' : 'Save Changes'}
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-
-                    {editingProgram.status === 'active' && (
-                      <TouchableOpacity
-                        disabled={isSavingProgram}
-                        onPress={() => void handleSaveProgram('draft')}
-                        style={[styles.secondaryModalBtn, isDark && styles.secondaryModalBtnDark]}
-                      >
-                        <Text
-                          style={[
-                            styles.secondaryModalBtnText,
-                            isDark && styles.secondaryModalBtnTextDark,
-                          ]}
-                        >
-                          Move to Draft
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-
-                  <TouchableOpacity
-                    disabled={isSavingProgram}
-                    onPress={() => handleDeleteProgram(editingProgram)}
-                    style={styles.deleteBtn}
-                  >
-                    <Text style={styles.deleteBtnText}>Delete Program</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <View style={styles.modalBtnRow}>
-                  <TouchableOpacity
-                    disabled={isSavingProgram}
-                    onPress={() => void handleSaveProgram('draft')}
-                    style={[styles.secondaryModalBtn, isDark && styles.secondaryModalBtnDark]}
-                  >
-                    <Text
-                      style={[
-                        styles.secondaryModalBtnText,
-                        isDark && styles.secondaryModalBtnTextDark,
-                      ]}
-                    >
-                      Save Draft
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    disabled={isSavingProgram}
-                    onPress={() => void handleSaveProgram('active')}
-                    style={[styles.primaryModalBtn, { flex: 1 }]}
-                  >
-                    {isSavingProgram ? (
-                      <ActivityIndicator color="#FFF" />
-                    ) : (
-                      <Text style={styles.primaryModalBtnText}>Publish Program</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              )}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
 
       {/* ── Create Individual Agreement Modal ───────────────────── */}
       <Modal
@@ -2153,31 +1677,6 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 2,
   },
-  chipWrapRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  templateChip: {
-    backgroundColor: '#EBF2EC',
-    borderWidth: 1,
-    borderColor: '#CFE0D2',
-    borderRadius: 14,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-  },
-  templateChipDark: {
-    backgroundColor: '#203324',
-    borderColor: '#345039',
-  },
-  templateChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1E462C',
-  },
-  templateChipTextDark: {
-    color: '#A7D8B0',
-  },
   selectChip: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -2204,57 +1703,6 @@ const styles = StyleSheet.create({
   },
   selectChipTextActive: {
     color: '#FFFFFF',
-  },
-  modalActionsCol: {
-    marginTop: 18,
-    marginBottom: 8,
-    gap: 10,
-  },
-  modalBtnRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 18,
-    marginBottom: 8,
-  },
-  primaryModalBtn: {
-    backgroundColor: '#1E462C',
-    borderRadius: 22,
-    paddingVertical: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryModalBtnText: {
-    color: '#FFFFFF',
-    fontSize: 14.5,
-    fontWeight: '700',
-  },
-  secondaryModalBtn: {
-    backgroundColor: '#ECE9E0',
-    borderRadius: 22,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryModalBtnDark: {
-    backgroundColor: '#253929',
-  },
-  secondaryModalBtnText: {
-    color: '#2B3E2E',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  secondaryModalBtnTextDark: {
-    color: '#DCE8DE',
-  },
-  deleteBtn: {
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  deleteBtnText: {
-    color: '#C2410C',
-    fontSize: 13.5,
-    fontWeight: '600',
   },
   submitBtn: {
     flexDirection: 'row',
