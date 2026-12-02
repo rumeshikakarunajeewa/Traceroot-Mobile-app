@@ -88,6 +88,8 @@ export default function SupplierBuybackDetailScreen() {
         return { bg: '#DCFCE7', text: '#15803D', label: 'Active' };
       case 'fulfilled':
         return { bg: '#DBEAFE', text: '#1E40AF', label: 'Fulfilled' };
+      case 'rejected':
+        return { bg: '#FEE2E2', text: '#B91C1C', label: 'Rejected' };
       case 'cancelled':
         return { bg: '#FEE2E2', text: '#B91C1C', label: 'Cancelled' };
       case 'pending':

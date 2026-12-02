@@ -30,7 +30,7 @@ import { useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 
 type MainSegment = 'programs' | 'agreements';
-type AgreementFilter = 'All' | 'Pending' | 'Active' | 'Fulfilled';
+type AgreementFilter = 'All' | 'Pending' | 'Active' | 'Fulfilled' | 'Rejected';
 
 const SERIF_FONT = Platform.select({
   ios: 'Georgia',
@@ -94,9 +94,27 @@ export default function SupplierBuybackScreen() {
   const [targetQuantity, setTargetQuantity] = useState('');
   const [agreedPrice, setAgreedPrice] = useState('');
   const [selectedFarmerId, setSelectedFarmerId] = useState('');
+  const [farmerDropdownOpen, setFarmerDropdownOpen] = useState(false);
+  const [farmerSearchQuery, setFarmerSearchQuery] = useState('');
   const [deadline, setDeadline] = useState('');
   const [notes, setNotes] = useState('');
   const [isCreatingAgreement, setIsCreatingAgreement] = useState(false);
+
+  const selectedFarmer = useMemo(
+    () => farmers.find((f) => f.id === selectedFarmerId) || null,
+    [farmers, selectedFarmerId]
+  );
+
+  const filteredFarmers = useMemo(() => {
+    const q = farmerSearchQuery.toLowerCase().trim();
+    if (!q) return farmers;
+    return farmers.filter(
+      (f) =>
+        f.fullName.toLowerCase().includes(q) ||
+        (f.farmName && f.farmName.toLowerCase().includes(q)) ||
+        (f.district && f.district.toLowerCase().includes(q))
+    );
+  }, [farmers, farmerSearchQuery]);
 
   const loadData = useCallback(
     async (isRefresh = false) => {
@@ -188,6 +206,11 @@ export default function SupplierBuybackScreen() {
 
   const filteredAgreements = useMemo(() => {
     if (agreementFilter === 'All') return agreements;
+    if (agreementFilter === 'Rejected') {
+      return agreements.filter(
+        (a) => a.status === 'rejected' || a.status === 'cancelled'
+      );
+    }
     return agreements.filter(
       (a) => a.status.toLowerCase() === agreementFilter.toLowerCase()
     );
@@ -246,7 +269,9 @@ export default function SupplierBuybackScreen() {
     setCropName('');
     setTargetQuantity('');
     setAgreedPrice('');
-    setSelectedFarmerId(farmers[0]?.id || '');
+    setSelectedFarmerId('');
+    setFarmerDropdownOpen(false);
+    setFarmerSearchQuery('');
     setDeadline('');
     setNotes('');
     setAgreementModalVisible(true);
@@ -271,7 +296,7 @@ export default function SupplierBuybackScreen() {
     if (!selectedFarmerId.trim()) {
       Alert.alert(
         'Partner Farmer Required',
-        'Please select or enter a registered Farmer ID.'
+        'Please select a partner farmer from the dropdown.'
       );
       return;
     }
@@ -312,6 +337,8 @@ export default function SupplierBuybackScreen() {
         return { bg: '#DCFCE7', text: '#15803D', label: 'Active' };
       case 'fulfilled':
         return { bg: '#DBEAFE', text: '#1E40AF', label: 'Fulfilled' };
+      case 'rejected':
+        return { bg: '#FEE2E2', text: '#B91C1C', label: 'Rejected' };
       case 'cancelled':
         return { bg: '#FEE2E2', text: '#B91C1C', label: 'Cancelled' };
       case 'pending':
@@ -692,33 +719,35 @@ export default function SupplierBuybackScreen() {
         ) : (
           /* ── Agreements Tab ────────────────────────────────────── */
           <>
-            <View style={styles.tabsRow}>
-              {(['All', 'Pending', 'Active', 'Fulfilled'] as AgreementFilter[]).map((tab) => {
-                const isSelected = agreementFilter === tab;
-                return (
-                  <TouchableOpacity
-                    key={tab}
-                    onPress={() => setAgreementFilter(tab)}
-                    style={[
-                      styles.tabChip,
-                      isDark && styles.tabChipDark,
-                      isSelected && styles.tabChipActive,
-                      isSelected && isDark && styles.tabChipActiveDark,
-                    ]}
-                  >
-                    <Text
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
+              <View style={styles.tabsRow}>
+                {(['All', 'Pending', 'Active', 'Fulfilled', 'Rejected'] as AgreementFilter[]).map((tab) => {
+                  const isSelected = agreementFilter === tab;
+                  return (
+                    <TouchableOpacity
+                      key={tab}
+                      onPress={() => setAgreementFilter(tab)}
                       style={[
-                        styles.tabChipText,
-                        isDark && styles.tabChipTextDark,
-                        isSelected && styles.tabChipTextActive,
+                        styles.tabChip,
+                        isDark && styles.tabChipDark,
+                        isSelected && styles.tabChipActive,
+                        isSelected && isDark && styles.tabChipActiveDark,
                       ]}
                     >
-                      {tab}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+                      <Text
+                        style={[
+                          styles.tabChipText,
+                          isDark && styles.tabChipTextDark,
+                          isSelected && styles.tabChipTextActive,
+                        ]}
+                      >
+                        {tab}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
 
             {filteredAgreements.length > 0 ? (
               filteredAgreements.map((agreement) => {
@@ -864,48 +893,158 @@ export default function SupplierBuybackScreen() {
               </TouchableOpacity>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false}>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
                 Select Partner Farmer
               </Text>
-              {farmers.length > 0 ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View style={styles.chipSelectorRow}>
-                    {farmers.map((f) => {
-                      const active = selectedFarmerId === f.id;
-                      return (
-                        <TouchableOpacity
-                          key={f.id}
-                          onPress={() => setSelectedFarmerId(f.id)}
-                          style={[
-                            styles.selectChip,
-                            isDark && styles.selectChipDark,
-                            active && styles.selectChipActive,
-                          ]}
-                        >
-                          <Text
+              <TouchableOpacity
+                activeOpacity={0.82}
+                onPress={() => setFarmerDropdownOpen((prev) => !prev)}
+                style={[styles.dropdownTrigger, isDark && styles.inputDark]}
+              >
+                <View style={styles.dropdownTriggerContent}>
+                  <MaterialCommunityIcons
+                    name="account-outline"
+                    size={18}
+                    color={isDark ? '#8AB891' : '#3E5E43'}
+                  />
+                  <Text
+                    style={[
+                      styles.dropdownTriggerText,
+                      isDark && styles.dropdownTriggerTextDark,
+                      !selectedFarmer && styles.dropdownPlaceholderText,
+                      !selectedFarmer && isDark && styles.dropdownPlaceholderTextDark,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {selectedFarmer
+                      ? `${selectedFarmer.fullName}${selectedFarmer.district ? ` (${selectedFarmer.district})` : ''}`
+                      : 'Select a partner farmer...'}
+                  </Text>
+                </View>
+                <MaterialCommunityIcons
+                  name={farmerDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                  size={20}
+                  color={isDark ? '#8AB891' : '#586A5A'}
+                />
+              </TouchableOpacity>
+
+              {farmerDropdownOpen && (
+                <View style={[styles.dropdownMenu, isDark && styles.dropdownMenuDark]}>
+                  <View
+                    style={[styles.dropdownSearchBox, isDark && styles.dropdownSearchBoxDark]}
+                  >
+                    <MaterialCommunityIcons
+                      name="magnify"
+                      size={17}
+                      color={isDark ? '#7E9983' : '#6B7E6F'}
+                    />
+                    <TextInput
+                      style={[
+                        styles.dropdownSearchInput,
+                        isDark && styles.dropdownSearchInputDark,
+                      ]}
+                      placeholder="Search farmers by name, farm, or district..."
+                      placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
+                      value={farmerSearchQuery}
+                      onChangeText={setFarmerSearchQuery}
+                      autoCapitalize="none"
+                    />
+                    {farmerSearchQuery.length > 0 && (
+                      <TouchableOpacity onPress={() => setFarmerSearchQuery('')}>
+                        <MaterialCommunityIcons
+                          name="close-circle"
+                          size={16}
+                          color={isDark ? '#7E9983' : '#8A998E'}
+                        />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  <ScrollView
+                    style={styles.dropdownList}
+                    nestedScrollEnabled
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator
+                  >
+                    {filteredFarmers.length > 0 ? (
+                      filteredFarmers.map((f) => {
+                        const isSelected = selectedFarmerId === f.id;
+                        const sublabel = [f.farmName, f.district]
+                          .filter(Boolean)
+                          .join(' • ');
+                        return (
+                          <TouchableOpacity
+                            key={f.id}
+                            activeOpacity={0.78}
+                            onPress={() => {
+                              setSelectedFarmerId(f.id);
+                              setFarmerDropdownOpen(false);
+                              setFarmerSearchQuery('');
+                            }}
                             style={[
-                              styles.selectChipText,
-                              isDark && styles.selectChipTextDark,
-                              active && styles.selectChipTextActive,
+                              styles.dropdownOption,
+                              isDark && styles.dropdownOptionDark,
+                              isSelected && styles.dropdownOptionActive,
+                              isSelected && isDark && styles.dropdownOptionActiveDark,
                             ]}
                           >
-                            {f.fullName}
-                            {f.district ? ` (${f.district})` : ''}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </ScrollView>
-              ) : (
-                <TextInput
-                  style={[styles.input, isDark && styles.inputDark]}
-                  placeholder="Registered Farmer UUID"
-                  placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                  value={selectedFarmerId}
-                  onChangeText={setSelectedFarmerId}
-                />
+                            <View
+                              style={[
+                                styles.dropdownAvatar,
+                                isDark && styles.dropdownAvatarDark,
+                              ]}
+                            >
+                              <Text style={styles.dropdownAvatarText}>
+                                {f.fullName.charAt(0).toUpperCase()}
+                              </Text>
+                            </View>
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={[
+                                  styles.dropdownOptionTitle,
+                                  isDark && styles.dropdownOptionTitleDark,
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {f.fullName}
+                              </Text>
+                              {!!sublabel && (
+                                <Text
+                                  style={[
+                                    styles.dropdownOptionSub,
+                                    isDark && styles.dropdownOptionSubDark,
+                                  ]}
+                                  numberOfLines={1}
+                                >
+                                  {sublabel}
+                                </Text>
+                              )}
+                            </View>
+                            {isSelected && (
+                              <MaterialCommunityIcons
+                                name="check-circle"
+                                size={18}
+                                color={isDark ? '#4ADE80' : '#1E462C'}
+                              />
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })
+                    ) : (
+                      <Text
+                        style={[
+                          styles.dropdownEmptyText,
+                          isDark && styles.dropdownEmptyTextDark,
+                        ]}
+                      >
+                        {farmers.length === 0
+                          ? 'No registered farmers found yet.'
+                          : `No farmers matching "${farmerSearchQuery}".`}
+                      </Text>
+                    )}
+                  </ScrollView>
+                </View>
               )}
 
               <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
@@ -1703,6 +1842,138 @@ const styles = StyleSheet.create({
   },
   selectChipTextActive: {
     color: '#FFFFFF',
+  },
+  dropdownTrigger: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D8D3C4',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  dropdownTriggerContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  dropdownTriggerText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#162E1D',
+  },
+  dropdownTriggerTextDark: {
+    color: '#F0F5F1',
+  },
+  dropdownPlaceholderText: {
+    fontWeight: '400',
+    color: '#8A998E',
+  },
+  dropdownPlaceholderTextDark: {
+    color: '#7E9983',
+  },
+  dropdownMenu: {
+    marginTop: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D8D3C4',
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  dropdownMenuDark: {
+    backgroundColor: '#19291D',
+    borderColor: '#314D37',
+  },
+  dropdownSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#ECE7DC',
+    backgroundColor: '#F7F5EE',
+  },
+  dropdownSearchBoxDark: {
+    backgroundColor: '#142217',
+    borderBottomColor: '#2B4230',
+  },
+  dropdownSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    color: '#162E1D',
+    paddingVertical: 2,
+  },
+  dropdownSearchInputDark: {
+    color: '#F0F5F1',
+  },
+  dropdownList: {
+    maxHeight: 200,
+  },
+  dropdownOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#EFECE3',
+  },
+  dropdownOptionDark: {
+    borderBottomColor: '#243828',
+  },
+  dropdownOptionActive: {
+    backgroundColor: '#EEF5EF',
+  },
+  dropdownOptionActiveDark: {
+    backgroundColor: '#213826',
+  },
+  dropdownAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#1E462C',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropdownAvatarDark: {
+    backgroundColor: '#2D6A42',
+  },
+  dropdownAvatarText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  dropdownOptionTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#162E1D',
+  },
+  dropdownOptionTitleDark: {
+    color: '#F0F5F1',
+  },
+  dropdownOptionSub: {
+    fontSize: 11.5,
+    color: '#6B7E6F',
+    marginTop: 1,
+  },
+  dropdownOptionSubDark: {
+    color: '#95A997',
+  },
+  dropdownEmptyText: {
+    paddingVertical: 18,
+    paddingHorizontal: 12,
+    textAlign: 'center',
+    fontSize: 13,
+    color: '#6B7E6F',
+  },
+  dropdownEmptyTextDark: {
+    color: '#95A997',
   },
   submitBtn: {
     flexDirection: 'row',

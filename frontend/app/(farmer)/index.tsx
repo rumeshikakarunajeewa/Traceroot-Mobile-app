@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { FarmerWeatherCard } from '../../src/components/farmer/FarmerWeatherCard';
@@ -40,6 +40,9 @@ import {
 } from '../../src/store/cropStore';
 import { useFarmerProfile, refreshFarmerProfile } from '../../src/store/farmerProfileStore';
 import { useDarkMode } from '../../src/store/uiStore';
+import { useAuth } from '../../src/hooks/useAuth';
+import { supabase } from '../../src/lib/supabase';
+import { BuybackAgreement, contractsService } from '../../src/services/contracts.service';
 
 export default function FarmerHomeScreen() {
   const [isDark] = useDarkMode();
@@ -63,6 +66,54 @@ export default function FarmerHomeScreen() {
   const [photoModalVisible, setPhotoModalVisible] = useState(false);
   const [selectedFieldForPhoto, setSelectedFieldForPhoto] = useState<FieldItem | null>(null);
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
+  const { farmerId } = useAuth();
+  const [buybacks, setBuybacks] = useState<BuybackAgreement[]>([]);
+
+  const loadFarmerBuybacks = useCallback(async () => {
+    try {
+      let uid = farmerId;
+      if (!uid || uid === 'farmer-1') {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.user?.id) {
+          uid = session.user.id;
+        }
+      }
+      if (!uid) return;
+      const rows = await contractsService.getFarmerBuybacks(uid);
+      setBuybacks(rows);
+    } catch (err) {
+      console.warn('[Dashboard] Error fetching farmer buybacks:', err);
+    }
+  }, [farmerId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadFarmerBuybacks();
+    }, [loadFarmerBuybacks])
+  );
+
+  useEffect(() => {
+    const uid = farmerId && farmerId !== 'farmer-1' ? farmerId : undefined;
+    if (!uid) return;
+    const unsub = contractsService.subscribeToBuybacks(uid, () => {
+      void loadFarmerBuybacks();
+    });
+    return () => {
+      unsub();
+    };
+  }, [farmerId, loadFarmerBuybacks]);
+
+  const pendingBuybacksCount = useMemo(
+    () => buybacks.filter((b) => b.status === 'pending').length,
+    [buybacks]
+  );
+
+  const acceptedBuybacksCount = useMemo(
+    () => buybacks.filter((b) => b.status === 'active').length,
+    [buybacks]
+  );
 
   const categories = ['All', 'Carrots', 'Vegetable', 'Fruit'];
 
@@ -188,6 +239,7 @@ export default function FarmerHomeScreen() {
       countRecordsAnim.removeAllListeners();
       countHarvestAnim.removeAllListeners();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Update counts whenever crops list or records update in reactive store
@@ -216,7 +268,7 @@ export default function FarmerHomeScreen() {
         useNativeDriver: false,
       }),
     ]).start();
-  }, [fields, records]);
+  }, [fields, records, countCropsAnim, countHarvestAnim, countRecordsAnim]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -225,6 +277,7 @@ export default function FarmerHomeScreen() {
         syncFarmerHarvests(),
         syncFarmerRecords(),
         refreshFarmerProfile(),
+        loadFarmerBuybacks(),
       ]);
     } catch (err) {
       console.warn('[Dashboard] Refresh error:', err);
@@ -510,6 +563,57 @@ export default function FarmerHomeScreen() {
             </TouchableOpacity>
           </Animated.View>
         </Animated.View>
+
+        {/* 4b. Live Supplier Buyback Agreements Banner */}
+        {buybacks.length > 0 && (
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={() => router.push('/(farmer)/suppliers/buybacks' as any)}
+            style={[
+              styles.buybackBanner,
+              isDark && styles.buybackBannerDark,
+              pendingBuybacksCount > 0 && styles.buybackBannerPending,
+              pendingBuybacksCount > 0 && isDark && styles.buybackBannerPendingDark,
+            ]}
+          >
+            <View
+              style={[
+                styles.buybackIconCircle,
+                isDark && styles.buybackIconCircleDark,
+                pendingBuybacksCount > 0 && styles.buybackIconCirclePending,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="handshake-outline"
+                size={20}
+                color={
+                  pendingBuybacksCount > 0
+                    ? '#D97706'
+                    : isDark
+                      ? '#4ADE80'
+                      : '#1E4D2B'
+                }
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.buybackBannerTitle, isDark && styles.buybackBannerTitleDark]}>
+                {pendingBuybacksCount > 0
+                  ? `${pendingBuybacksCount} New Buyback Agreement${pendingBuybacksCount > 1 ? 's' : ''}`
+                  : 'Buyback Agreements'}
+              </Text>
+              <Text style={[styles.buybackBannerSub, isDark && styles.buybackBannerSubDark]}>
+                {pendingBuybacksCount > 0
+                  ? 'Tap to review terms and accept or reject'
+                  : `${acceptedBuybacksCount} accepted contract${acceptedBuybacksCount === 1 ? '' : 's'} with suppliers`}
+              </Text>
+            </View>
+            <Feather
+              name="chevron-right"
+              size={18}
+              color={isDark ? '#9CB3A0' : '#4A634E'}
+            />
+          </TouchableOpacity>
+        )}
 
         {/* 5. Three Rounded Quick Action Cards (Crops, Trace, Supplier catalogue) */}
         <Animated.View
@@ -1474,5 +1578,59 @@ const styles = StyleSheet.create({
   },
   emptyJourneySubDark: {
     color: '#9CB3A0',
+  },
+  buybackBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E5DFD2',
+  },
+  buybackBannerDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#283D2C',
+  },
+  buybackBannerPending: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  buybackBannerPendingDark: {
+    backgroundColor: '#292211',
+    borderColor: '#5C4414',
+  },
+  buybackIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#EAF4EC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buybackIconCircleDark: {
+    backgroundColor: '#223626',
+  },
+  buybackIconCirclePending: {
+    backgroundColor: '#FEF3C7',
+  },
+  buybackBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#16351E',
+  },
+  buybackBannerTitleDark: {
+    color: '#F0F5F1',
+  },
+  buybackBannerSub: {
+    fontSize: 12,
+    color: '#5B6F5F',
+    marginTop: 1,
+  },
+  buybackBannerSubDark: {
+    color: '#A5BBA8',
   },
 });

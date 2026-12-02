@@ -1,4 +1,4 @@
-import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
@@ -62,13 +62,19 @@ export default function FarmerSupplierMarketplaceScreen() {
   }, [selectedCategory]);
 
   useEffect(() => {
-    loadProducts();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        void loadProducts();
+      }
+    });
 
     const unsubscribe = catalogueService.subscribeToCatalogue(() => {
-      loadProducts();
+      void loadProducts();
     });
 
     return () => {
+      active = false;
       unsubscribe();
     };
   }, [loadProducts]);
@@ -320,14 +326,33 @@ export default function FarmerSupplierMarketplaceScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          onPress={() => router.push('/(farmer)/suppliers/orders')}
-          style={[styles.myOrdersButton, isDark && styles.myOrdersButtonDark]}
-          activeOpacity={0.8}
-        >
-          <Feather name="package" size={18} color={isDark ? '#4ADE80' : '#255D35'} />
-          <Text style={[styles.myOrdersText, isDark && styles.myOrdersTextDark]}>My Orders</Text>
-        </TouchableOpacity>
+        <View style={styles.headerActionsRow}>
+          <TouchableOpacity
+            onPress={() => router.push('/(farmer)/suppliers/buybacks' as any)}
+            style={[styles.myOrdersButton, isDark && styles.myOrdersButtonDark]}
+            activeOpacity={0.8}
+          >
+            <MaterialCommunityIcons
+              name="handshake-outline"
+              size={16}
+              color={isDark ? '#4ADE80' : '#255D35'}
+            />
+            <Text style={[styles.myOrdersText, isDark && styles.myOrdersTextDark]}>
+              Buybacks
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push('/(farmer)/suppliers/orders')}
+            style={[styles.myOrdersButton, isDark && styles.myOrdersButtonDark]}
+            activeOpacity={0.8}
+          >
+            <Feather name="package" size={16} color={isDark ? '#4ADE80' : '#255D35'} />
+            <Text style={[styles.myOrdersText, isDark && styles.myOrdersTextDark]}>
+              Orders
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Search Input */}
@@ -697,13 +722,18 @@ const styles = StyleSheet.create({
   headerSubtitleDark: {
     color: '#9CB3A0',
   },
-  myOrdersButton: {
+  headerActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
+  },
+  myOrdersButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 18,
     backgroundColor: '#E8F5EA',
   },
   myOrdersButtonDark: {
