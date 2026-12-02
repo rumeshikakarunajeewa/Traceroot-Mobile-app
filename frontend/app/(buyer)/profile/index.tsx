@@ -28,6 +28,7 @@ import {
   openInNativeMaps,
   formatCoordinates,
 } from '../../../src/services/location.service';
+import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
 
 type ProfileTab = 'About' | 'Orders' | 'Saved' | 'Documents';
 
@@ -60,6 +61,8 @@ export default function BuyerProfileScreen() {
     kgSourced: '0 kg',
     trustScore: 85,
     trustScoreLabel: 'Verified Buyer',
+    rating: 0,
+    ratingCount: 0,
     trustScoreDetail: 'Active account on TraceRoot',
     trustDescription: 'New active buyer account',
     phone: authProfile?.phone || user?.phone || '',
@@ -90,6 +93,20 @@ export default function BuyerProfileScreen() {
         .catch((err) => {
           console.warn('Failed to load buyer profile from Supabase:', err);
         });
+      const unsubRatings = ratingsService.subscribeToUserRatings(user.id, () => {
+        void profilesService.getBuyerProfile(user.id).then((remote) => {
+          if (isMounted && remote) {
+            setProfile((prev) => ({
+              ...prev,
+              ...remote,
+            }));
+          }
+        });
+      });
+      return () => {
+        isMounted = false;
+        unsubRatings();
+      };
     }
     return () => {
       isMounted = false;
@@ -342,6 +359,13 @@ export default function BuyerProfileScreen() {
                   <MaterialCommunityIcons name="scale-balance" size={15} color="#D4E2D8" />
                   <Text style={styles.statNumber}>{profile.kgSourced}</Text>
                   <Text style={styles.statLabel}>kg sourced</Text>
+                </View>
+
+                {/* Rating */}
+                <View style={styles.statColumn}>
+                  <MaterialCommunityIcons name="star-outline" size={15} color="#D4E2D8" />
+                  <Text style={styles.statNumber}>{formatRatingScore(profile.rating)}</Text>
+                  <Text style={styles.statLabel}>Rating</Text>
                 </View>
               </View>
             </View>

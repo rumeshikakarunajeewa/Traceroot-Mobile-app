@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -36,6 +36,11 @@ import {
   getCurrentGpsLocation,
   resolveDistrictInfo,
 } from '../../../src/services/location.service';
+import {
+  ratingsService,
+  formatRatingScore,
+  UserRatingItem,
+} from '../../../src/services/ratings.service';
 
 type ProfileTab = 'About' | 'Products' | 'Reviews' | 'Documents';
 
@@ -48,6 +53,37 @@ export default function SupplierProfileScreen() {
 
   // Active navigation tab
   const [activeTab, setActiveTab] = useState<ProfileTab>('About');
+  const [reviews, setReviews] = useState<UserRatingItem[]>([]);
+  const [liveRating, setLiveRating] = useState<number>(profile.rating ?? 0);
+
+  const loadRatings = useCallback(async () => {
+    if (!profile.id) return;
+    const summary = await ratingsService.getUserRatingSummary(profile.id);
+    setReviews(summary.reviews);
+    setLiveRating(summary.totalRatings > 0 ? summary.averageRating : profile.rating ?? 0);
+  }, [profile.id, profile.rating]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        void loadRatings();
+      }
+    });
+    if (!profile.id) {
+      return () => {
+        active = false;
+      };
+    }
+    const unsub = ratingsService.subscribeToUserRatings(profile.id, () => {
+      void loadRatings();
+      void loadSupplierProfile(true);
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [profile.id, loadRatings]);
 
   // Edit Modal State
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
@@ -539,23 +575,21 @@ export default function SupplierProfileScreen() {
                 <Text style={styles.statLabel}>{t('farmers')}</Text>
               </View>
 
-              {profile.rating !== null && profile.rating !== undefined && (
-                <>
-                  <View style={styles.statDivider} />
+              <View style={styles.statDivider} />
 
-                  {/* Stat 3: Rating */}
-                  <View style={styles.statColumn}>
-                    <MaterialCommunityIcons
-                      name="white-balance-sunny"
-                      size={16}
-                      color="#A7CFA9"
-                      style={styles.statIcon}
-                    />
-                    <Text style={styles.statNumber}>{profile.rating}</Text>
-                    <Text style={styles.statLabel}>{t('rating')}</Text>
-                  </View>
-                </>
-              )}
+              {/* Stat 3: Rating */}
+              <View style={styles.statColumn}>
+                <MaterialCommunityIcons
+                  name="white-balance-sunny"
+                  size={16}
+                  color="#A7CFA9"
+                  style={styles.statIcon}
+                />
+                <Text style={styles.statNumber}>
+                  {formatRatingScore(reviews.length > 0 ? liveRating : profile.rating)}
+                </Text>
+                <Text style={styles.statLabel}>{t('rating')}</Text>
+              </View>
             </View>
           </View>
         </View>
@@ -672,6 +706,56 @@ export default function SupplierProfileScreen() {
             );
           })}
         </View>
+
+        {/* 4b. REVIEWS TAB CONTENT */}
+        {activeTab === 'Reviews' && (
+          <View style={[styles.detailsCard, isDark && styles.detailsCardDark, { marginBottom: 14 }]}>
+            <Text
+              style={[
+                styles.settingsSectionTitle,
+                isDark && styles.settingsSectionTitleDark,
+                { marginBottom: 10 },
+              ]}
+            >
+              Farmer Ratings & Reviews ({reviews.length})
+            </Text>
+            {reviews.length === 0 ? (
+              <Text style={[styles.settingSubtitle, isDark && styles.settingSubtitleDark]}>
+                No reviews yet.
+              </Text>
+            ) : (
+              reviews.map((rev, idx) => (
+                <React.Fragment key={rev.id}>
+                  {idx > 0 && (
+                    <View style={[styles.detailsDivider, isDark && styles.detailsDividerDark]} />
+                  )}
+                  <View style={{ paddingVertical: 8 }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: 4,
+                      }}
+                    >
+                      <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                        {rev.reviewerName} ({rev.reviewerRole})
+                      </Text>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#D97706' }}>
+                        ★ {rev.rating.toFixed(1)}
+                      </Text>
+                    </View>
+                    {rev.reviewText ? (
+                      <Text style={[styles.settingSubtitle, isDark && styles.settingSubtitleDark]}>
+                        {rev.reviewText}
+                      </Text>
+                    ) : null}
+                  </View>
+                </React.Fragment>
+              ))
+            )}
+          </View>
+        )}
 
         {/* 5. CONTACT & BUSINESS DETAILS CARD */}
         <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>

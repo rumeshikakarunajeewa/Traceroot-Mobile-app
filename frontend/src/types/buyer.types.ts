@@ -23,6 +23,8 @@ export interface BuyerProfile {
   trustScore?: number;
   trustScoreLabel?: string;
   trustRating?: string;
+  rating?: number;
+  ratingCount?: number;
   trustScoreDetail?: string;
   trustDescription?: string;
   phone?: string;

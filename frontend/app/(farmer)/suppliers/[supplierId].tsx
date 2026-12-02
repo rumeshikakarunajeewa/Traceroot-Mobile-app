@@ -24,6 +24,12 @@ import { useAuth } from '../../../src/hooks/useAuth';
 import { supabase } from '../../../src/lib/supabase';
 import { catalogueService } from '../../../src/services/catalogue.service';
 import { supplierOrdersService } from '../../../src/services/supplierOrders.service';
+import {
+  ratingsService,
+  formatRatingScore,
+  UserRatingSummary,
+} from '../../../src/services/ratings.service';
+import { RateUserModal } from '../../../src/components/common/RateUserModal';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { CatalogueCategory, CatalogueProduct } from '../../../src/types/supplier.types';
 
@@ -60,6 +66,16 @@ export default function SupplierStorefrontScreen() {
   const [orderNotes, setOrderNotes] = useState('');
   const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
 
+  // Rating Modal State
+  const [ratingSummary, setRatingSummary] = useState<UserRatingSummary>({
+    averageRating: 0,
+    totalRatings: 0,
+    reviews: [],
+  });
+  const [myRating, setMyRating] = useState<{ rating: number; reviewText: string } | null>(null);
+  const [rateModalVisible, setRateModalVisible] = useState(false);
+  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
+
   // Load Supplier details & catalogue
   const loadSupplierData = useCallback(async () => {
     if (!supplierId) return;
@@ -82,11 +98,27 @@ export default function SupplierStorefrontScreen() {
         .eq('id', supplierId)
         .single();
 
-      const { data: supplierDetails } = await supabase
-        .from('supplier_profiles')
-        .select('rating, district, province')
-        .eq('id', supplierId)
-        .maybeSingle();
+      const [{ data: supplierDetails }, summary] = await Promise.all([
+        supabase
+          .from('supplier_profiles')
+          .select('rating, district, province')
+          .eq('id', supplierId)
+          .maybeSingle(),
+        ratingsService.getUserRatingSummary(supplierId),
+      ]);
+
+      setRatingSummary(summary);
+      if (farmerId && farmerId !== 'farmer-1') {
+        const existing = await ratingsService.getMyRatingForUser(farmerId, supplierId);
+        setMyRating(existing);
+      }
+
+      const computedRating =
+        summary.totalRatings > 0
+          ? summary.averageRating
+          : supplierDetails?.rating != null
+          ? Number(supplierDetails.rating)
+          : 0;
 
       if (profileData) {
         setSupplier({
@@ -98,7 +130,7 @@ export default function SupplierStorefrontScreen() {
           avatarUrl: profileData.avatar_url,
           bio: profileData.bio || 'Authorized distributor of certified seeds, organic fertilizers, and crop nutrients.',
           trustScore: profileData.trust_score || 98,
-          rating: supplierDetails?.rating != null ? Number(supplierDetails.rating) : undefined,
+          rating: computedRating,
           phone: profileData.phone,
           isVerified: true,
         });
@@ -112,7 +144,7 @@ export default function SupplierStorefrontScreen() {
           province: '',
           bio: 'Specializing in certified hybrid vegetable seeds, organic fertilizers, and biological crop care.',
           trustScore: 99,
-          rating: undefined,
+          rating: computedRating,
           phone: '+94 77 123 4567',
           isVerified: true,
         });
@@ -130,7 +162,7 @@ export default function SupplierStorefrontScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [supplierId, selectedCategory]);
+  }, [supplierId, selectedCategory, farmerId]);
 
   useEffect(() => {
     let active = true;
@@ -149,6 +181,34 @@ export default function SupplierStorefrontScreen() {
       unsubscribe();
     };
   }, [loadSupplierData]);
+
+  const handleSubmitSupplierRating = async (score: number, reviewText: string) => {
+    if (!supplierId) return;
+    setIsSubmittingRating(true);
+    const res = await ratingsService.submitUserRating({
+      targetUserId: supplierId,
+      targetRole: 'supplier',
+      rating: score,
+      reviewText,
+      contextType: 'direct',
+    });
+    setIsSubmittingRating(false);
+
+    if (!res.success) {
+      Alert.alert('Rating Failed', res.error || 'Could not submit rating.');
+      return;
+    }
+
+    setMyRating({ rating: score, reviewText });
+    setRateModalVisible(false);
+    Alert.alert(
+      'Rating Saved',
+      `Updated ${supplier?.farmName || supplier?.name || 'supplier'} rating to ${formatRatingScore(
+        res.averageRating
+      )} (${res.totalRatings} review${res.totalRatings === 1 ? '' : 's'}).`
+    );
+    void loadSupplierData();
+  };
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -309,12 +369,12 @@ export default function SupplierStorefrontScreen() {
                   <MaterialCommunityIcons name="shield-check" size={13} color="#255D35" />
                   <Text style={styles.trustBadgeText}>{supplier.trustScore}% Trust Score</Text>
                 </View>
-                {supplier.rating != null && (
-                  <View style={styles.ratingBadge}>
-                    <Ionicons name="star" size={12} color="#F59E0B" />
-                    <Text style={styles.ratingBadgeText}>{supplier.rating}</Text>
-                  </View>
-                )}
+                <View style={styles.ratingBadge}>
+                  <Ionicons name="star" size={12} color="#F59E0B" />
+                  <Text style={styles.ratingBadgeText}>
+                    {formatRatingScore(supplier.rating)} ({ratingSummary.totalRatings})
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
@@ -365,7 +425,69 @@ export default function SupplierStorefrontScreen() {
                 Orders
               </Text>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.contactButton, isDark && styles.contactButtonDark]}
+              onPress={() => setRateModalVisible(true)}
+            >
+              <Ionicons name="star-outline" size={14} color={isDark ? '#FBBF24' : '#D97706'} />
+              <Text style={[styles.contactButtonText, isDark && styles.contactButtonTextDark]}>
+                {myRating ? 'Edit Rating' : 'Rate'}
+              </Text>
+            </TouchableOpacity>
           </View>
+
+          {ratingSummary.reviews.length > 0 && (
+            <View
+              style={{
+                marginTop: 12,
+                paddingTop: 10,
+                borderTopWidth: 1,
+                borderTopColor: isDark ? '#25392A' : '#EEF2EE',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color: isDark ? '#A7CFA9' : '#395E3F',
+                  marginBottom: 6,
+                }}
+              >
+                Recent Farmer Reviews ({ratingSummary.totalRatings})
+              </Text>
+              {ratingSummary.reviews.slice(0, 2).map((rev) => (
+                <View key={rev.id} style={{ marginBottom: 6 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: isDark ? '#E8F0EA' : '#17301C',
+                      }}
+                    >
+                      {rev.reviewerName}
+                    </Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#D97706' }}>
+                      ★ {rev.rating.toFixed(1)}
+                    </Text>
+                  </View>
+                  {rev.reviewText ? (
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        color: isDark ? '#9BB39F' : '#5E7261',
+                        marginTop: 2,
+                      }}
+                      numberOfLines={2}
+                    >
+                      {rev.reviewText}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
         </View>
 
         {/* Section Heading & Category Filters */}
@@ -759,6 +881,18 @@ export default function SupplierStorefrontScreen() {
           </View>
         </View>
       </Modal>
+
+      <RateUserModal
+        visible={rateModalVisible}
+        targetName={supplier?.farmName || supplier?.name || 'Supplier'}
+        targetRoleLabel="Supplier"
+        initialRating={myRating?.rating || 0}
+        initialReview={myRating?.reviewText || ''}
+        isSubmitting={isSubmittingRating}
+        isDark={isDark}
+        onClose={() => setRateModalVisible(false)}
+        onSubmit={handleSubmitSupplierRating}
+      />
     </SafeAreaView>
   );
 }

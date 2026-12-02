@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import { BuyerProfile } from '../types/buyer.types';
 import { SupplierProfileData } from '../types/supplier.types';
 import { uploadAvatar } from './storage.service';
+import { ratingsService } from './ratings.service';
 
 function getInitials(name?: string | null): string {
   if (!name || !name.trim()) return ' ';
@@ -53,8 +54,8 @@ class ProfilesService {
         console.warn('Error fetching buyer_profiles:', buyerError.message);
       }
 
-      // 3. Fetch real live order and contract counts
-      const [ordersRes, contractsRes] = await Promise.all([
+      // 3. Fetch real live order, contract, and rating counts
+      const [ordersRes, contractsRes, ratingSummary] = await Promise.all([
         supabase
           .from('buyer_orders')
           .select('id', { count: 'exact', head: true })
@@ -63,6 +64,7 @@ class ProfilesService {
           .from('contracts')
           .select('id', { count: 'exact', head: true })
           .eq('buyer_id', userId),
+        ratingsService.getUserRatingSummary(userId),
       ]);
 
       const fullName = profile?.full_name?.trim() || ' ';
@@ -107,6 +109,15 @@ class ProfilesService {
         kgSourced: '0 kg',
         trustScore: buyerProfile?.trust_score ?? 85,
         trustScoreLabel: buyerProfile?.trust_score_label || 'Verified Buyer',
+        rating:
+          ratingSummary.totalRatings > 0
+            ? ratingSummary.averageRating
+            : buyerProfile?.rating != null
+            ? Number(buyerProfile.rating)
+            : profile?.rating != null
+            ? Number(profile.rating)
+            : 0,
+        ratingCount: ratingSummary.totalRatings,
         trustScoreDetail: 'Standard rating for verified accounts',
         phone,
         email,
@@ -302,8 +313,8 @@ class ProfilesService {
         console.warn('Error fetching supplier_profiles:', supplierError.message);
       }
 
-      // 3. Fetch real live counts from catalogue_items and supplier_orders
-      const [productsRes, ordersRes] = await Promise.all([
+      // 3. Fetch real live counts from catalogue_items, supplier_orders, and user_ratings
+      const [productsRes, ordersRes, ratingSummary] = await Promise.all([
         supabase
           .from('catalogue_items')
           .select('id', { count: 'exact', head: true })
@@ -312,6 +323,7 @@ class ProfilesService {
           .from('supplier_orders')
           .select('farmer_id')
           .eq('supplier_id', userId),
+        ratingsService.getUserRatingSummary(userId),
       ]);
 
       const distinctFarmers = new Set(
@@ -332,7 +344,14 @@ class ProfilesService {
       const longitude = supplierProfile?.longitude ? Number(supplierProfile.longitude) : undefined;
       const address = supplierProfile?.address?.trim() || store;
       const category = supplierProfile?.category || 'Buy-back partner';
-      const rating = supplierProfile?.rating != null ? Number(supplierProfile.rating) : null;
+      const rating =
+        ratingSummary.totalRatings > 0
+          ? ratingSummary.averageRating
+          : supplierProfile?.rating != null
+          ? Number(supplierProfile.rating)
+          : profile?.rating != null
+          ? Number(profile.rating)
+          : 0;
 
       const avatarUrl = profile?.avatar_url
         ? { uri: profile.avatar_url }
@@ -355,6 +374,7 @@ class ProfilesService {
         productsCount: productsRes.count || 0,
         farmersCount: distinctFarmers,
         rating,
+        ratingCount: ratingSummary.totalRatings,
         trustScore: 94,
         trustScoreSubtitle: 'Verified agricultural supplier',
         phone,

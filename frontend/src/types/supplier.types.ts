@@ -23,7 +23,8 @@ export interface SupplierProfileData {
   bio: string;
   productsCount: number;
   farmersCount: number;
-  rating: number | null;
+  rating: number;
+  ratingCount?: number;
   trustScore: number;
   trustScoreSubtitle: string;
   phone: string;

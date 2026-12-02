@@ -26,6 +26,9 @@ import {
 import { useDarkMode } from '../../../src/store/uiStore';
 import { useLanguage } from '../../../src/i18n/languageStore';
 import { SupplierOrderRequest } from '../../../src/types/supplier.types';
+import { authService } from '../../../src/services/auth.service';
+import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
+import { RateUserModal } from '../../../src/components/common/RateUserModal';
 
 type FilterTab = 'All' | 'New' | 'Packing' | 'Completed';
 
@@ -40,6 +43,14 @@ export default function SupplierOrdersScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('All');
   const [refreshing, setRefreshing] = useState(false);
+
+  // Farmer rating modal state
+  const [rateTargetOrder, setRateTargetOrder] = useState<SupplierOrderRequest | null>(null);
+  const [existingFarmerRating, setExistingFarmerRating] = useState<{
+    rating: number;
+    reviewText: string;
+  } | null>(null);
+  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
 
   // Expanded cards set (tracked by order id)
   const [expandedCardIds, setExpandedCardIds] = useState<Set<string>>(
@@ -113,6 +124,46 @@ export default function SupplierOrdersScreen() {
     } finally {
       setRefreshing(false);
     }
+  };
+
+  const handleOpenRateFarmer = async (order: SupplierOrderRequest) => {
+    if (!order.farmerId) return;
+    setRateTargetOrder(order);
+    const session = await authService.getSession();
+    if (session?.user?.id) {
+      const existing = await ratingsService.getMyRatingForUser(session.user.id, order.farmerId);
+      setExistingFarmerRating(existing);
+    } else {
+      setExistingFarmerRating(null);
+    }
+  };
+
+  const handleSubmitFarmerRating = async (score: number, reviewText: string) => {
+    if (!rateTargetOrder?.farmerId) return;
+    setIsSubmittingRating(true);
+    const res = await ratingsService.submitUserRating({
+      targetUserId: rateTargetOrder.farmerId,
+      targetRole: 'farmer',
+      rating: score,
+      reviewText,
+      contextType: 'supplier_order',
+      contextId: rateTargetOrder.dbId || rateTargetOrder.id,
+    });
+    setIsSubmittingRating(false);
+
+    if (!res.success) {
+      Alert.alert('Rating Failed', res.error || 'Could not submit farmer rating.');
+      return;
+    }
+
+    const farmerLabel = rateTargetOrder.farmerName;
+    setRateTargetOrder(null);
+    Alert.alert(
+      'Rating Saved',
+      `${farmerLabel}'s rating is now ${formatRatingScore(res.averageRating)} (${res.totalRatings} review${
+        res.totalRatings === 1 ? '' : 's'
+      }).`
+    );
   };
 
   const handleAcceptAndPack = (order: SupplierOrderRequest) => {
@@ -1027,6 +1078,27 @@ export default function SupplierOrdersScreen() {
                           </Text>
                         </TouchableOpacity>
                       )}
+
+                      {isCompleted && order.farmerId && (
+                        <TouchableOpacity
+                          activeOpacity={0.88}
+                          onPress={() => handleOpenRateFarmer(order)}
+                          style={[
+                            styles.fullWidthActionButton,
+                            isDark && styles.fullWidthActionButtonDark,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Rate farmer ${order.farmerName}`}
+                        >
+                          <MaterialCommunityIcons
+                            name="star-outline"
+                            size={18}
+                            color="#FFFFFF"
+                            style={{ marginRight: 6 }}
+                          />
+                          <Text style={styles.acceptButtonText}>Rate Farmer</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   )}
                 </View>
@@ -1035,6 +1107,18 @@ export default function SupplierOrdersScreen() {
           )}
         </View>
       </ScrollView>
+
+      <RateUserModal
+        visible={Boolean(rateTargetOrder)}
+        targetName={rateTargetOrder?.farmerName || 'Farmer'}
+        targetRoleLabel="Farmer"
+        initialRating={existingFarmerRating?.rating || 0}
+        initialReview={existingFarmerRating?.reviewText || ''}
+        isSubmitting={isSubmittingRating}
+        isDark={isDark}
+        onClose={() => setRateTargetOrder(null)}
+        onSubmit={handleSubmitFarmerRating}
+      />
     </SafeAreaView>
   );
 }

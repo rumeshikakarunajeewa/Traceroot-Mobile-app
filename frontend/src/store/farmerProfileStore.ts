@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
+import { ratingsService } from '../services/ratings.service';
 
 export interface FarmerProfileData {
   id: string;
@@ -23,7 +24,8 @@ export interface FarmerProfileData {
   deliveryAvailable: boolean;
   farmingExperience: string;
   farmingMethod: string;
-  rating: number | null;
+  rating: number;
+  ratingCount?: number;
   cropsCount: number;
   ordersCount: number;
 }
@@ -58,7 +60,8 @@ export const INITIAL_FARMER_PROFILE: FarmerProfileData = {
   deliveryAvailable: true,
   farmingExperience: '',
   farmingMethod: 'Natural',
-  rating: null,
+  rating: 0,
+  ratingCount: 0,
   cropsCount: 0,
   ordersCount: 0,
 };
@@ -128,6 +131,9 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
       .select('*', { count: 'exact', head: true })
       .eq('farmer_id', userId);
 
+    // 4. Fetch live rating summary from user_ratings
+    const ratingSummary = await ratingsService.getUserRatingSummary(userId);
+
     if (dbProfile) {
       const fp = Array.isArray(dbProfile.farmer_profiles)
         ? dbProfile.farmer_profiles[0]
@@ -161,11 +167,14 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
         farmingExperience: fp?.description?.match(/Experience:\s*([^,]+)/)?.[1] || '',
         farmingMethod: 'Natural',
         rating:
-          typeof fp?.rating === 'number'
+          ratingSummary.totalRatings > 0
+            ? ratingSummary.averageRating
+            : typeof fp?.rating === 'number'
             ? Number(fp.rating)
             : typeof dbProfile.rating === 'number'
             ? Number(dbProfile.rating)
-            : null,
+            : 0,
+        ratingCount: ratingSummary.totalRatings,
         cropsCount: typeof liveCropsCount === 'number' ? liveCropsCount : 0,
         ordersCount: typeof liveOrdersCount === 'number' ? liveOrdersCount : 0,
       };
