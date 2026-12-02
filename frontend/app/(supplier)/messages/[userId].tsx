@@ -17,6 +17,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { useAuth } from '../../../src/store/authStore';
+import { authService } from '../../../src/services/auth.service';
 import { messagesService } from '../../../src/services/messages.service';
 
 interface ChatMessage {
@@ -66,11 +67,33 @@ export default function SupplierMessageDetailScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [resolvedUserId, setResolvedUserId] = useState<string | undefined>(user?.id);
   const scrollViewRef = useRef<any>(null);
 
-  const userId = user?.id;
+  const userId = user?.id || resolvedUserId;
   const otherUserId = params.userId;
   const showLoading = isLoading && Boolean(userId && otherUserId);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id) {
+      void authService.getSession().then((session) => {
+        if (active && session?.user?.id) {
+          setResolvedUserId(session.user.id);
+        } else if (active) {
+          setIsLoading(false);
+        }
+      });
+    } else {
+      Promise.resolve().then(() => {
+        if (active) setResolvedUserId(user.id);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!otherUserId || (params.name && params.avatar && params.role)) return;
@@ -173,8 +196,16 @@ export default function SupplierMessageDetailScreen() {
 
   const handleSend = async () => {
     const trimmed = inputMessage.trim();
-    if (!trimmed || !user?.id || !params.userId || isSending) return;
+    const activeSenderId = userId || (await authService.getSession())?.user?.id;
+    const recipientId = params.userId;
 
+    if (!trimmed || isSending) return;
+    if (!activeSenderId || !recipientId) {
+      setSendError('Unable to send message: missing user session or recipient.');
+      return;
+    }
+
+    setSendError(null);
     setInputMessage('');
     setIsSending(true);
 
@@ -187,14 +218,16 @@ export default function SupplierMessageDetailScreen() {
     };
     setMessages((prev) => [...prev, optimisticMsg]);
 
-    const res = await messagesService.sendMessage(user.id, params.userId, trimmed);
+    const res = await messagesService.sendMessage(activeSenderId, recipientId, trimmed);
     setIsSending(false);
 
     if (!res.success) {
       console.warn('[SupplierMessageDetail] Failed to send message:', res.error);
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setInputMessage(trimmed);
+      setSendError(res.error || 'Failed to send message. Please try again.');
     } else {
-      loadHistory();
+      void loadHistory();
     }
   };
 
@@ -374,6 +407,27 @@ export default function SupplierMessageDetailScreen() {
           )}
         </ScrollView>
 
+        {/* Error Banner if sending failed */}
+        {sendError ? (
+          <View
+            style={{
+              backgroundColor: isDark ? '#3F1D1D' : '#FEE2E2',
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={{ color: isDark ? '#FCA5A5' : '#B91C1C', fontSize: 12.5, flex: 1 }}>
+              {sendError}
+            </Text>
+            <TouchableOpacity onPress={() => setSendError(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <MaterialCommunityIcons name="close" size={16} color={isDark ? '#FCA5A5' : '#B91C1C'} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         {/* Input Bar */}
         <View style={[styles.inputContainer, isDark && styles.inputContainerDark]}>
           <TextInput
@@ -381,24 +435,31 @@ export default function SupplierMessageDetailScreen() {
             placeholder="Message farmer or buyer..."
             placeholderTextColor={isDark ? '#768B78' : '#8C9E8D'}
             value={inputMessage}
-            onChangeText={setInputMessage}
+            onChangeText={(val) => {
+              setInputMessage(val);
+              if (sendError) setSendError(null);
+            }}
             multiline
           />
           <TouchableOpacity
             style={[
               styles.sendButton,
               isDark && styles.sendButtonDark,
-              inputMessage.trim().length > 0 && styles.sendButtonActive,
-              inputMessage.trim().length > 0 && isDark && styles.sendButtonActiveDark,
+              inputMessage.trim().length > 0 && !isSending && styles.sendButtonActive,
+              inputMessage.trim().length > 0 && !isSending && isDark && styles.sendButtonActiveDark,
             ]}
             onPress={handleSend}
-            disabled={!inputMessage.trim()}
+            disabled={!inputMessage.trim() || isSending}
           >
-            <MaterialCommunityIcons
-              name="send"
-              size={18}
-              color={inputMessage.trim().length > 0 ? '#FFFFFF' : isDark ? '#4B634E' : '#8C9E8D'}
-            />
+            {isSending ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <MaterialCommunityIcons
+                name="send"
+                size={18}
+                color={inputMessage.trim().length > 0 ? '#FFFFFF' : isDark ? '#4B634E' : '#8C9E8D'}
+              />
+            )}
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>

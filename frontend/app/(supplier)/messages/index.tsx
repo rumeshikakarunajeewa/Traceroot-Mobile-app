@@ -25,6 +25,7 @@ import { authService } from '../../../src/services/auth.service';
 import { messagesService, MessagingContact } from '../../../src/services/messages.service';
 
 type MessageFilterTab = 'All' | 'Farmers' | 'Buyers' | 'Unread';
+type ContactRoleTab = 'farmer' | 'buyer';
 
 export default function SupplierMessagesScreen() {
   const [isDark] = useDarkMode();
@@ -37,16 +38,20 @@ export default function SupplierMessagesScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [threads, setThreads] = useState<BuyerMessageItem[]>([]);
 
-  // Contact Picker Modal state (Farmers & Buyers)
+  // Contact Picker Modal state (divided into Farmers & Buyers)
   const [contactsModalVisible, setContactsModalVisible] = useState(false);
+  const [selectedContactRole, setSelectedContactRole] = useState<ContactRoleTab>('farmer');
   const [contacts, setContacts] = useState<MessagingContact[]>([]);
   const [loadingContacts, setLoadingContacts] = useState(false);
+  const [contactsError, setContactsError] = useState<string | null>(null);
   const [contactSearch, setContactSearch] = useState('');
 
   const loadConversations = useCallback(async () => {
     try {
+      setLoadError(null);
       const uid = userId || (await authService.getSession())?.user?.id;
       if (!uid) {
         setThreads([]);
@@ -67,8 +72,9 @@ export default function SupplierMessagesScreen() {
         unreadCount: thread.unreadCount,
       }));
       setThreads(mapped);
-    } catch (err) {
+    } catch (err: any) {
       console.warn('[SupplierMessages] Failed to load conversations:', err);
+      setLoadError(err?.message || 'Unable to load conversations right now.');
     } finally {
       setIsLoading(false);
       setRefreshing(false);
@@ -132,17 +138,26 @@ export default function SupplierMessagesScreen() {
     } as any);
   };
 
-  const handleOpenContactsPicker = async () => {
+  const handleOpenContactsPicker = async (defaultRole?: ContactRoleTab) => {
+    setSelectedContactRole(
+      defaultRole || (activeTab === 'Buyers' ? 'buyer' : 'farmer')
+    );
+    setContactSearch('');
+    setContactsError(null);
     setContactsModalVisible(true);
     setLoadingContacts(true);
     try {
       const uid = userId || (await authService.getSession())?.user?.id;
-      if (uid) {
-        const list = await messagesService.fetchContactsForMessaging(uid, 'supplier');
-        setContacts(list);
+      if (!uid) {
+        setContactsError('Please sign in to view contacts.');
+        setContacts([]);
+        return;
       }
-    } catch (err) {
+      const list = await messagesService.fetchContactsForMessaging(uid, 'supplier');
+      setContacts(list);
+    } catch (err: any) {
       console.warn('[SupplierMessages] Failed to load contacts:', err);
+      setContactsError(err?.message || 'Unable to load contacts.');
     } finally {
       setLoadingContacts(false);
     }
@@ -163,16 +178,27 @@ export default function SupplierMessagesScreen() {
     } as any);
   };
 
+  const farmerContactsCount = useMemo(
+    () => contacts.filter((c) => c.role.toLowerCase() === 'farmer').length,
+    [contacts]
+  );
+  const buyerContactsCount = useMemo(
+    () => contacts.filter((c) => c.role.toLowerCase() === 'buyer').length,
+    [contacts]
+  );
+
   const filteredContacts = useMemo(() => {
-    if (!contactSearch.trim()) return contacts;
+    const roleFiltered = contacts.filter(
+      (c) => c.role.toLowerCase() === selectedContactRole
+    );
+    if (!contactSearch.trim()) return roleFiltered;
     const q = contactSearch.toLowerCase().trim();
-    return contacts.filter(
+    return roleFiltered.filter(
       (c) =>
         c.fullName.toLowerCase().includes(q) ||
-        c.role.toLowerCase().includes(q) ||
         (c.contextLabel && c.contextLabel.toLowerCase().includes(q))
     );
-  }, [contacts, contactSearch]);
+  }, [contacts, selectedContactRole, contactSearch]);
 
   return (
     <SafeAreaView
@@ -227,7 +253,7 @@ export default function SupplierMessagesScreen() {
 
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={handleOpenContactsPicker}
+              onPress={() => handleOpenContactsPicker()}
               style={[styles.iconCircleButton, isDark && styles.iconCircleButtonDark]}
               accessibilityRole="button"
               accessibilityLabel="New message"
@@ -338,7 +364,26 @@ export default function SupplierMessagesScreen() {
           />
         }
       >
-        {isLoading && threads.length === 0 ? (
+        {loadError ? (
+          <View style={styles.emptyState}>
+            <MaterialCommunityIcons name="alert-circle-outline" size={44} color="#DC2626" />
+            <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
+              Could not load messages
+            </Text>
+            <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
+              {loadError}
+            </Text>
+            <TouchableOpacity
+              style={[styles.composeBtn, isDark && styles.composeBtnDark]}
+              onPress={() => {
+                setIsLoading(true);
+                void loadConversations();
+              }}
+            >
+              <Text style={styles.composeBtnText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : isLoading && threads.length === 0 ? (
           <View style={styles.emptyState}>
             <ActivityIndicator size="large" color={isDark ? '#4ADE80' : '#1E4D2B'} />
             <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark, { marginTop: 12 }]}>
@@ -373,7 +418,7 @@ export default function SupplierMessagesScreen() {
             ) : (
               <TouchableOpacity
                 style={[styles.composeBtn, isDark && styles.composeBtnDark]}
-                onPress={handleOpenContactsPicker}
+                onPress={() => handleOpenContactsPicker()}
               >
                 <Text style={styles.composeBtnText}>Message Farmer or Buyer</Text>
               </TouchableOpacity>
@@ -413,6 +458,87 @@ export default function SupplierMessagesScreen() {
               </TouchableOpacity>
             </View>
 
+            {/* Role Switcher: Separate Farmer and Buyer Buttons */}
+            <View style={styles.roleSwitcherRow}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setSelectedContactRole('farmer')}
+                style={[
+                  styles.roleSwitchBtn,
+                  selectedContactRole === 'farmer'
+                    ? isDark
+                      ? styles.roleSwitchBtnActiveDark
+                      : styles.roleSwitchBtnActive
+                    : isDark
+                    ? styles.roleSwitchBtnInactiveDark
+                    : styles.roleSwitchBtnInactive,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Select Farmer contacts"
+              >
+                <MaterialCommunityIcons
+                  name="sprout-outline"
+                  size={17}
+                  color={
+                    selectedContactRole === 'farmer'
+                      ? '#FFFFFF'
+                      : isDark
+                      ? '#A6C5A8'
+                      : '#2C402E'
+                  }
+                />
+                <Text
+                  style={[
+                    styles.roleSwitchBtnText,
+                    selectedContactRole === 'farmer'
+                      ? styles.roleSwitchBtnTextActive
+                      : isDark && styles.roleSwitchBtnTextInactiveDark,
+                  ]}
+                >
+                  Farmers ({farmerContactsCount})
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setSelectedContactRole('buyer')}
+                style={[
+                  styles.roleSwitchBtn,
+                  selectedContactRole === 'buyer'
+                    ? isDark
+                      ? styles.roleSwitchBtnBuyerActiveDark
+                      : styles.roleSwitchBtnBuyerActive
+                    : isDark
+                    ? styles.roleSwitchBtnInactiveDark
+                    : styles.roleSwitchBtnInactive,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Select Buyer contacts"
+              >
+                <MaterialCommunityIcons
+                  name="storefront-outline"
+                  size={17}
+                  color={
+                    selectedContactRole === 'buyer'
+                      ? '#FFFFFF'
+                      : isDark
+                      ? '#A6C5A8'
+                      : '#2C402E'
+                  }
+                />
+                <Text
+                  style={[
+                    styles.roleSwitchBtnText,
+                    selectedContactRole === 'buyer'
+                      ? styles.roleSwitchBtnTextActive
+                      : isDark && styles.roleSwitchBtnTextInactiveDark,
+                  ]}
+                >
+                  Buyers ({buyerContactsCount})
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             <View style={[styles.searchBar, isDark && styles.searchBarDark]}>
               <MaterialCommunityIcons
                 name="magnify"
@@ -423,7 +549,11 @@ export default function SupplierMessagesScreen() {
               <TextInput
                 value={contactSearch}
                 onChangeText={setContactSearch}
-                placeholder="Search farmers or buyers..."
+                placeholder={
+                  selectedContactRole === 'farmer'
+                    ? 'Search farmers...'
+                    : 'Search buyers...'
+                }
                 placeholderTextColor={isDark ? '#6E8572' : '#9E9A8E'}
                 style={[styles.searchInput, isDark && styles.searchInputDark]}
               />
@@ -436,9 +566,23 @@ export default function SupplierMessagesScreen() {
                   color={isDark ? '#4ADE80' : '#1E4D2B'}
                   style={{ marginTop: 24 }}
                 />
+              ) : contactsError ? (
+                <View style={{ alignItems: 'center', marginTop: 20 }}>
+                  <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
+                    {contactsError}
+                  </Text>
+                  <TouchableOpacity
+                    style={[styles.composeBtn, isDark && styles.composeBtnDark]}
+                    onPress={() => handleOpenContactsPicker(selectedContactRole)}
+                  >
+                    <Text style={styles.composeBtnText}>Retry</Text>
+                  </TouchableOpacity>
+                </View>
               ) : filteredContacts.length === 0 ? (
                 <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark, { marginTop: 24 }]}>
-                  No contacts found yet.
+                  {selectedContactRole === 'farmer'
+                    ? 'No farmers found.'
+                    : 'No buyers found.'}
                 </Text>
               ) : (
                 filteredContacts.map((contact) => (
@@ -709,6 +853,53 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 14,
+  },
+  roleSwitcherRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  roleSwitchBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 14,
+  },
+  roleSwitchBtnActive: {
+    backgroundColor: '#1E4D2B',
+  },
+  roleSwitchBtnActiveDark: {
+    backgroundColor: '#2E6930',
+  },
+  roleSwitchBtnBuyerActive: {
+    backgroundColor: '#C97524',
+  },
+  roleSwitchBtnBuyerActiveDark: {
+    backgroundColor: '#D9822B',
+  },
+  roleSwitchBtnInactive: {
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  roleSwitchBtnInactiveDark: {
+    backgroundColor: '#18271C',
+    borderWidth: 1,
+    borderColor: '#253B2A',
+  },
+  roleSwitchBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#2C402E',
+  },
+  roleSwitchBtnTextActive: {
+    color: '#FFFFFF',
+  },
+  roleSwitchBtnTextInactiveDark: {
+    color: '#A6C5A8',
   },
   modalTitle: {
     fontSize: 18,

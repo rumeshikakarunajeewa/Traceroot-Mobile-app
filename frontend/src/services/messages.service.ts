@@ -21,15 +21,22 @@ export interface MessagingContact {
   contextLabel?: string;
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isValidUuid(id?: string | null): id is string {
+  return Boolean(id && UUID_REGEX.test(id.trim()));
+}
+
 class MessagesService {
   /**
    * Fetch all active conversation threads for a given user.
    */
   async fetchConversations(userId: string): Promise<BuyerMessageThread[]> {
     try {
-      if (!userId) return [];
+      if (!isValidUuid(userId)) return [];
 
       // Query all messages sent to or received by the user
+      let rows: any[] | null = null;
       const { data, error } = await supabase
         .from('messages')
         .select(`
@@ -45,15 +52,54 @@ class MessagesService {
         .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
         .order('created_at', { ascending: false });
 
-      if (error || !data) {
-        console.warn('[MessagesService] fetchConversations error:', error);
-        return [];
+      if (!error && data) {
+        rows = data;
+      } else {
+        // Fallback when FK join hints aren't resolved in schema cache
+        console.warn('[MessagesService] Joined fetchConversations fallback:', error?.message);
+        const { data: rawRows, error: rawErr } = await supabase
+          .from('messages')
+          .select('id, sender_id, receiver_id, content, is_read, created_at')
+          .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
+          .order('created_at', { ascending: false });
+
+        if (rawErr || !rawRows) {
+          console.warn('[MessagesService] fetchConversations raw fallback error:', rawErr?.message);
+          return [];
+        }
+
+        const partnerIds = Array.from(
+          new Set(
+            rawRows
+              .map((r: any) => (r.sender_id === userId ? r.receiver_id : r.sender_id))
+              .filter((id: string) => isValidUuid(id))
+          )
+        );
+
+        const profileMap = new Map<string, any>();
+        if (partnerIds.length > 0) {
+          const { data: partnerProfiles } = await supabase
+            .from('profiles')
+            .select('id, full_name, avatar_url, role')
+            .in('id', partnerIds);
+          if (Array.isArray(partnerProfiles)) {
+            for (const p of partnerProfiles) {
+              profileMap.set(p.id, p);
+            }
+          }
+        }
+
+        rows = rawRows.map((r: any) => ({
+          ...r,
+          sender: profileMap.get(r.sender_id) || null,
+          receiver: profileMap.get(r.receiver_id) || null,
+        }));
       }
 
       // Group by the other participant and count unread incoming messages
       const threadsMap = new Map<string, BuyerMessageThread>();
 
-      for (const row of data) {
+      for (const row of rows) {
         const isSentByMe = row.sender_id === userId;
         const otherParty = isSentByMe ? (row.receiver as any) : (row.sender as any);
         const partnerId = isSentByMe ? row.receiver_id : row.sender_id;
@@ -74,7 +120,7 @@ class MessagesService {
 
         const partnerName = otherParty?.full_name || 'TraceRoot User';
         const partnerAvatar = otherParty?.avatar_url || '';
-        const partnerRole = otherParty?.role || undefined;
+        const partnerRole = otherParty?.role ? String(otherParty.role).toLowerCase() : undefined;
 
         threadsMap.set(partnerId, {
           id: row.id,
@@ -104,7 +150,7 @@ class MessagesService {
    */
   async fetchMessagesBetween(userId: string, otherUserId: string): Promise<ChatMessageItem[]> {
     try {
-      if (!userId || !otherUserId) return [];
+      if (!isValidUuid(userId) || !isValidUuid(otherUserId)) return [];
 
       const { data, error } = await supabase
         .from('messages')
@@ -138,7 +184,7 @@ class MessagesService {
    */
   async markConversationAsRead(userId: string, partnerId: string): Promise<void> {
     try {
-      if (!userId || !partnerId) return;
+      if (!isValidUuid(userId) || !isValidUuid(partnerId)) return;
 
       const { error } = await supabase
         .from('messages')
@@ -160,7 +206,7 @@ class MessagesService {
    */
   async getUnreadCount(userId: string): Promise<number> {
     try {
-      if (!userId) return 0;
+      if (!isValidUuid(userId)) return 0;
 
       const { count, error } = await supabase
         .from('messages')
@@ -184,7 +230,7 @@ class MessagesService {
    */
   async fetchPartnerProfile(partnerId: string): Promise<MessagingContact | null> {
     try {
-      if (!partnerId) return null;
+      if (!isValidUuid(partnerId)) return null;
 
       const { data, error } = await supabase
         .from('profiles')
@@ -198,7 +244,7 @@ class MessagesService {
         id: data.id,
         fullName: data.full_name || 'TraceRoot User',
         avatarUrl: data.avatar_url || undefined,
-        role: data.role || 'farmer',
+        role: (data.role || 'farmer').toLowerCase(),
       };
     } catch {
       return null;
@@ -220,10 +266,10 @@ class MessagesService {
     myRole: 'buyer' | 'farmer' | 'supplier'
   ): Promise<MessagingContact[]> {
     try {
-      if (!userId) return [];
+      if (!isValidUuid(userId)) return [];
       const contactsMap = new Map<string, MessagingContact>();
 
-      // 1. Prioritize active order partners (produce orders + agricultural supply orders)
+      // 1. Prioritize active order & buyback partners
       if (myRole === 'buyer' || myRole === 'farmer') {
         const orderColumn = myRole === 'buyer' ? 'buyer_id' : 'farmer_id';
         const partnerColumn = myRole === 'buyer' ? 'farmer_id' : 'buyer_id';
@@ -244,7 +290,7 @@ class MessagesService {
           for (const row of orderRows as any[]) {
             const p = row.partner;
             if (p?.id && p.id !== userId && !contactsMap.has(p.id)) {
-              const pRole = p.role || fallbackPartnerRole;
+              const pRole = String(p.role || fallbackPartnerRole).toLowerCase();
               contactsMap.set(p.id, {
                 id: p.id,
                 fullName: p.full_name || 'TraceRoot Partner',
@@ -278,7 +324,7 @@ class MessagesService {
           for (const row of supplyRows as any[]) {
             const p = row.partner;
             if (p?.id && p.id !== userId && !contactsMap.has(p.id)) {
-              const pRole = p.role || fallbackSupplyRole;
+              const pRole = String(p.role || fallbackSupplyRole).toLowerCase();
               contactsMap.set(p.id, {
                 id: p.id,
                 fullName: p.full_name || 'TraceRoot Partner',
@@ -291,7 +337,36 @@ class MessagesService {
         }
       }
 
-      // 2. Also include active profiles for the counterpart roles so new feedback threads can start anytime
+      if (myRole === 'supplier') {
+        const { data: agreementRows } = await supabase
+          .from('buyback_agreements')
+          .select(
+            'farmer_id, crop_name, farmer:profiles!buyback_agreements_farmer_id_fkey(id, full_name, avatar_url, role)'
+          )
+          .eq('supplier_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(30);
+
+        if (Array.isArray(agreementRows)) {
+          for (const row of agreementRows as any[]) {
+            const p = row.farmer;
+            if (p?.id && p.id !== userId && !contactsMap.has(p.id)) {
+              const pRole = String(p.role || 'farmer').toLowerCase();
+              contactsMap.set(p.id, {
+                id: p.id,
+                fullName: p.full_name || 'TraceRoot Farmer',
+                avatarUrl: p.avatar_url || undefined,
+                role: pRole,
+                contextLabel: row.crop_name
+                  ? `Farmer · Buy-Back (${row.crop_name})`
+                  : 'Farmer · Buy-Back Partner',
+              });
+            }
+          }
+        }
+      }
+
+      // 2. Query each target role separately so one role's row count never crowds out another
       const targetRoles =
         myRole === 'supplier'
           ? ['farmer', 'buyer']
@@ -299,27 +374,36 @@ class MessagesService {
           ? ['buyer', 'supplier']
           : ['farmer', 'supplier'];
 
-      const { data: profileRows } = await supabase
-        .from('profiles')
-        .select('id, full_name, avatar_url, role')
-        .in('role', targetRoles)
-        .neq('id', userId)
-        .limit(40);
+      const roleResults = await Promise.all(
+        targetRoles.map((targetRole) =>
+          supabase
+            .from('profiles')
+            .select('id, full_name, avatar_url, role')
+            .eq('role', targetRole)
+            .neq('id', userId)
+            .order('full_name', { ascending: true })
+            .limit(50)
+        )
+      );
 
-      if (Array.isArray(profileRows)) {
-        for (const p of profileRows) {
-          if (p.id && !contactsMap.has(p.id)) {
-            const pRole = p.role || targetRoles[0];
-            contactsMap.set(p.id, {
-              id: p.id,
-              fullName: p.full_name || 'TraceRoot User',
-              avatarUrl: p.avatar_url || undefined,
-              role: pRole,
-              contextLabel: this.getRoleDisplayLabel(pRole),
-            });
+      roleResults.forEach((res, idx) => {
+        const fallbackRole = targetRoles[idx];
+        const profileRows = res.data;
+        if (Array.isArray(profileRows)) {
+          for (const p of profileRows) {
+            if (p.id && !contactsMap.has(p.id)) {
+              const pRole = String(p.role || fallbackRole).toLowerCase();
+              contactsMap.set(p.id, {
+                id: p.id,
+                fullName: p.full_name || 'TraceRoot User',
+                avatarUrl: p.avatar_url || undefined,
+                role: pRole,
+                contextLabel: this.getRoleDisplayLabel(pRole),
+              });
+            }
           }
         }
-      }
+      });
 
       return Array.from(contactsMap.values());
     } catch (err) {
@@ -337,8 +421,14 @@ class MessagesService {
     content: string
   ): Promise<{ success: boolean; messageId?: string; error?: string }> {
     try {
-      if (!senderId || !receiverId || !content.trim()) {
-        return { success: false, error: 'Sender, receiver, and message content are required.' };
+      if (!isValidUuid(senderId) || !isValidUuid(receiverId)) {
+        return { success: false, error: 'Invalid sender or recipient account ID.' };
+      }
+      if (senderId === receiverId) {
+        return { success: false, error: 'You cannot send a message to your own account.' };
+      }
+      if (!content.trim()) {
+        return { success: false, error: 'Please enter a message before sending.' };
       }
 
       const { data, error } = await supabase
