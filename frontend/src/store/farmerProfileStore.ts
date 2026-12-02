@@ -23,7 +23,7 @@ export interface FarmerProfileData {
   deliveryAvailable: boolean;
   farmingExperience: string;
   farmingMethod: string;
-  rating: number;
+  rating: number | null;
   cropsCount: number;
   ordersCount: number;
 }
@@ -46,7 +46,7 @@ export const INITIAL_FARMER_PROFILE: FarmerProfileData = {
   location: '',
   district: '',
   province: '',
-  country: 'Sri Lanka',
+  country: '',
   coordinates: '',
   avatarUrl: '',
   bio: '',
@@ -58,7 +58,7 @@ export const INITIAL_FARMER_PROFILE: FarmerProfileData = {
   deliveryAvailable: true,
   farmingExperience: '',
   farmingMethod: 'Natural',
-  rating: 5.0,
+  rating: null,
   cropsCount: 0,
   ordersCount: 0,
 };
@@ -146,7 +146,7 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
         location: farmLocation,
         district: dbProfile.district || '',
         province: dbProfile.province || '',
-        country: dbProfile.country || 'Sri Lanka',
+        country: dbProfile.country || '',
         coordinates: fp?.farm_lat && fp?.farm_lng
           ? `${Number(fp.farm_lat).toFixed(4)}° N, ${Number(fp.farm_lng).toFixed(4)}° E`
           : '',
@@ -160,7 +160,12 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
         deliveryAvailable: currentProfile.deliveryAvailable ?? true,
         farmingExperience: fp?.description?.match(/Experience:\s*([^,]+)/)?.[1] || '',
         farmingMethod: 'Natural',
-        rating: 5.0,
+        rating:
+          typeof fp?.rating === 'number'
+            ? Number(fp.rating)
+            : typeof dbProfile.rating === 'number'
+            ? Number(dbProfile.rating)
+            : null,
         cropsCount: typeof liveCropsCount === 'number' ? liveCropsCount : 0,
         ordersCount: typeof liveOrdersCount === 'number' ? liveOrdersCount : 0,
       };

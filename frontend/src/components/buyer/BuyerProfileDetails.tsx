@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Platform, TouchableOpacity, Image } from 'react
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { BuyerProfile } from '../../types/buyer.types';
 import {
-  parseCoordinates,
+  tryParseCoordinates,
   getStaticMapUrl,
   openInNativeMaps,
   formatCoordinates,
@@ -24,18 +24,28 @@ export const BuyerProfileDetails: React.FC<BuyerProfileDetailsProps> = ({
   onPressEmail,
   onPressLocation,
 }) => {
-  const coords = parseCoordinates(profile.coordinates, profile.district);
-  const effectiveLat = profile.latitude ?? coords.latitude;
-  const effectiveLng = profile.longitude ?? coords.longitude;
-  const staticMapUrl = getStaticMapUrl(effectiveLat, effectiveLng, 13, 260, 220);
+  const coords = tryParseCoordinates(profile.coordinates, profile.district);
+  const effectiveLat = profile.latitude ?? coords?.latitude;
+  const effectiveLng = profile.longitude ?? coords?.longitude;
+  const hasCoordinates = effectiveLat !== undefined && effectiveLng !== undefined;
+  const staticMapUrl = hasCoordinates
+    ? getStaticMapUrl(effectiveLat, effectiveLng, 13, 260, 220)
+    : null;
   const locationLabel =
-    [profile.district, profile.province].filter((s) => s && s.trim()).join(', ') || 'Sri Lanka';
+    [profile.district, profile.province].filter((s) => s && s.trim()).join(', ') ||
+    'No location added';
   const displayCoords =
     profile.coordinates && profile.coordinates.trim()
       ? profile.coordinates.trim()
-      : formatCoordinates(effectiveLat, effectiveLng);
+      : hasCoordinates
+      ? formatCoordinates(effectiveLat, effectiveLng)
+      : 'No coordinates set';
 
   const handleOpenMap = () => {
+    if (!hasCoordinates) {
+      onPressLocation?.();
+      return;
+    }
     openInNativeMaps(
       effectiveLat,
       effectiveLng,
@@ -143,13 +153,17 @@ export const BuyerProfileDetails: React.FC<BuyerProfileDetailsProps> = ({
           </View>
 
           <Text style={styles.locationTitle}>{locationLabel}</Text>
-          <Text style={styles.locationSubtitle}>
-            {profile.address && profile.address.trim() ? profile.address : profile.country || 'Sri Lanka'}
-          </Text>
+          {(profile.address?.trim() || profile.country?.trim()) ? (
+            <Text style={styles.locationSubtitle}>
+              {profile.address?.trim() || profile.country?.trim()}
+            </Text>
+          ) : null}
           <Text style={styles.coordinates}>{displayCoords}</Text>
 
           <View style={styles.openMapActionRow}>
-            <Text style={styles.openMapActionText}>Open in Maps</Text>
+            <Text style={styles.openMapActionText}>
+              {hasCoordinates ? 'Open in Maps' : 'Add Location'}
+            </Text>
             <MaterialCommunityIcons name="chevron-right" size={14} color="#A6C5A8" />
           </View>
         </View>
@@ -159,24 +173,33 @@ export const BuyerProfileDetails: React.FC<BuyerProfileDetailsProps> = ({
           activeOpacity={0.85}
           onPress={handleOpenMap}
           style={styles.miniMapContainer}
-          accessibilityLabel="Open small map in native maps"
+          accessibilityLabel={hasCoordinates ? 'Open small map in native maps' : 'Add location details'}
         >
-          <Image
-            source={{ uri: staticMapUrl }}
-            style={styles.miniMapImage}
-            resizeMode="cover"
-          />
-          <View style={styles.miniMapOverlay} />
-          {/* Centered Location Pin Marker */}
-          <View style={styles.miniMapPinWrapper}>
-            <View style={styles.miniMapPinPulse} />
-            <MaterialCommunityIcons name="map-marker" size={24} color="#F97316" />
-          </View>
-          {/* Small Map Tag Badge */}
-          <View style={styles.miniMapBadge}>
-            <MaterialCommunityIcons name="open-in-new" size={10} color="#FFFFFF" style={{ marginRight: 2 }} />
-            <Text style={styles.miniMapBadgeText}>MAP</Text>
-          </View>
+          {staticMapUrl ? (
+            <>
+              <Image
+                source={{ uri: staticMapUrl }}
+                style={styles.miniMapImage}
+                resizeMode="cover"
+              />
+              <View style={styles.miniMapOverlay} />
+              {/* Centered Location Pin Marker */}
+              <View style={styles.miniMapPinWrapper}>
+                <View style={styles.miniMapPinPulse} />
+                <MaterialCommunityIcons name="map-marker" size={24} color="#F97316" />
+              </View>
+              {/* Small Map Tag Badge */}
+              <View style={styles.miniMapBadge}>
+                <MaterialCommunityIcons name="open-in-new" size={10} color="#FFFFFF" style={{ marginRight: 2 }} />
+                <Text style={styles.miniMapBadgeText}>MAP</Text>
+              </View>
+            </>
+          ) : (
+            <View style={styles.miniMapPinWrapper}>
+              <MaterialCommunityIcons name="map-marker-plus-outline" size={28} color="#A6C5A8" />
+              <Text style={[styles.miniMapBadgeText, { marginTop: 4 }]}>SET</Text>
+            </View>
+          )}
         </TouchableOpacity>
       </TouchableOpacity>
     </View>

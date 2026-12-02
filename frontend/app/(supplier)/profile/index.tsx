@@ -29,7 +29,7 @@ import { toggleDarkMode, useDarkMode } from '../../../src/store/uiStore';
 import { authService } from '../../../src/services/auth.service';
 import { setAuthState } from '../../../src/store/authStore';
 import {
-  parseCoordinates,
+  tryParseCoordinates,
   getStaticMapUrl,
   openInNativeMaps,
   formatCoordinates,
@@ -74,20 +74,29 @@ export default function SupplierProfileScreen() {
   const [isLanguageModalVisible, setIsLanguageModalVisible] = useState(false);
 
   // Resolved location metrics for main screen
-  const coords = parseCoordinates(profile.coordinates, profile.district);
-  const effectiveLat = profile.latitude ?? coords.latitude;
-  const effectiveLng = profile.longitude ?? coords.longitude;
-  const staticMapUrl = getStaticMapUrl(effectiveLat, effectiveLng, 13, 260, 220);
+  const coords = tryParseCoordinates(profile.coordinates, profile.district);
+  const effectiveLat = profile.latitude ?? coords?.latitude;
+  const effectiveLng = profile.longitude ?? coords?.longitude;
+  const hasCoordinates = effectiveLat !== undefined && effectiveLng !== undefined;
+  const staticMapUrl = hasCoordinates
+    ? getStaticMapUrl(effectiveLat, effectiveLng, 13, 260, 220)
+    : null;
   const locationLabel =
     [profile.district, profile.province].filter((s) => s && s.trim() && s !== ' ').join(', ') ||
-    profile.district ||
-    'Sri Lanka';
+    profile.district?.trim() ||
+    'No location added';
   const displayCoords =
     profile.coordinates && profile.coordinates.trim() && profile.coordinates !== ' '
       ? profile.coordinates.trim()
-      : formatCoordinates(effectiveLat, effectiveLng);
+      : hasCoordinates
+      ? formatCoordinates(effectiveLat, effectiveLng)
+      : 'Tap Edit to add your location details';
 
   const handleOpenMap = () => {
+    if (!hasCoordinates) {
+      handleOpenEdit();
+      return;
+    }
     openInNativeMaps(
       effectiveLat,
       effectiveLng,
@@ -96,10 +105,13 @@ export default function SupplierProfileScreen() {
   };
 
   // Preview coordinates for edit modal live map preview
-  const modalCoords = parseCoordinates(editCoordinates, editDistrict);
-  const previewLat = editLatitude ?? modalCoords.latitude;
-  const previewLng = editLongitude ?? modalCoords.longitude;
-  const previewMapUrl = getStaticMapUrl(previewLat, previewLng, 13, 200, 160);
+  const modalCoords = tryParseCoordinates(editCoordinates, editDistrict);
+  const previewLat = editLatitude ?? modalCoords?.latitude;
+  const previewLng = editLongitude ?? modalCoords?.longitude;
+  const hasPreviewCoords = previewLat !== undefined && previewLng !== undefined;
+  const previewMapUrl = hasPreviewCoords
+    ? getStaticMapUrl(previewLat, previewLng, 13, 200, 160)
+    : null;
 
   const handleOpenEdit = () => {
     setEditCompanyName(profile.name?.trim() || '');
@@ -474,15 +486,19 @@ export default function SupplierProfileScreen() {
 
                 {/* District & Partnership */}
                 <View style={styles.locationTagRow}>
-                  <MaterialCommunityIcons
-                    name="map-marker-outline"
-                    size={13}
-                    color="rgba(255,255,255,0.75)"
-                    style={{ marginRight: 2 }}
-                  />
-                  <Text style={styles.districtText}>
-                    {profile.district} ·{' '}
-                  </Text>
+                  {profile.district?.trim() ? (
+                    <>
+                      <MaterialCommunityIcons
+                        name="map-marker-outline"
+                        size={13}
+                        color="rgba(255,255,255,0.75)"
+                        style={{ marginRight: 2 }}
+                      />
+                      <Text style={styles.districtText}>
+                        {profile.district.trim()} ·{' '}
+                      </Text>
+                    </>
+                  ) : null}
                   <Text style={styles.partnerTagText}>
                     {t('buyBackPartner')}
                   </Text>
@@ -523,19 +539,23 @@ export default function SupplierProfileScreen() {
                 <Text style={styles.statLabel}>{t('farmers')}</Text>
               </View>
 
-              <View style={styles.statDivider} />
+              {profile.rating !== null && profile.rating !== undefined && (
+                <>
+                  <View style={styles.statDivider} />
 
-              {/* Stat 3: Rating */}
-              <View style={styles.statColumn}>
-                <MaterialCommunityIcons
-                  name="white-balance-sunny"
-                  size={16}
-                  color="#A7CFA9"
-                  style={styles.statIcon}
-                />
-                <Text style={styles.statNumber}>{profile.rating}</Text>
-                <Text style={styles.statLabel}>{t('rating')}</Text>
-              </View>
+                  {/* Stat 3: Rating */}
+                  <View style={styles.statColumn}>
+                    <MaterialCommunityIcons
+                      name="white-balance-sunny"
+                      size={16}
+                      color="#A7CFA9"
+                      style={styles.statIcon}
+                    />
+                    <Text style={styles.statNumber}>{profile.rating}</Text>
+                    <Text style={styles.statLabel}>{t('rating')}</Text>
+                  </View>
+                </>
+              )}
             </View>
           </View>
         </View>
@@ -559,17 +579,17 @@ export default function SupplierProfileScreen() {
             </View>
 
             <Text style={styles.locationTitle}>{locationLabel}</Text>
-            <Text style={styles.locationSubtitle} numberOfLines={2}>
-              {profile.store && profile.store.trim() && profile.store !== ' '
-                ? profile.store
-                : profile.address && profile.address.trim() && profile.address !== ' '
-                ? profile.address
-                : 'Sri Lanka'}
-            </Text>
+            {(profile.store?.trim() || profile.address?.trim()) ? (
+              <Text style={styles.locationSubtitle} numberOfLines={2}>
+                {profile.store?.trim() || profile.address?.trim()}
+              </Text>
+            ) : null}
             <Text style={styles.coordinates}>{displayCoords}</Text>
 
             <View style={styles.openMapActionRow}>
-              <Text style={styles.openMapActionText}>Open in Maps</Text>
+              <Text style={styles.openMapActionText}>
+                {hasCoordinates ? 'Open in Maps' : 'Add Location'}
+              </Text>
               <MaterialCommunityIcons name="chevron-right" size={14} color="#A6C5A8" />
             </View>
           </View>
@@ -579,24 +599,33 @@ export default function SupplierProfileScreen() {
             activeOpacity={0.85}
             onPress={handleOpenMap}
             style={styles.miniMapContainer}
-            accessibilityLabel="Open small map in native maps"
+            accessibilityLabel={hasCoordinates ? 'Open small map in native maps' : 'Add location details'}
           >
-            <Image
-              source={{ uri: staticMapUrl }}
-              style={styles.miniMapImage}
-              resizeMode="cover"
-            />
-            <View style={styles.miniMapOverlay} />
-            {/* Centered Location Pin Marker */}
-            <View style={styles.miniMapPinWrapper}>
-              <View style={styles.miniMapPinPulse} />
-              <MaterialCommunityIcons name="map-marker" size={24} color="#F97316" />
-            </View>
-            {/* Small Map Tag Badge */}
-            <View style={styles.miniMapBadge}>
-              <MaterialCommunityIcons name="open-in-new" size={10} color="#FFFFFF" style={{ marginRight: 2 }} />
-              <Text style={styles.miniMapBadgeText}>MAP</Text>
-            </View>
+            {staticMapUrl ? (
+              <>
+                <Image
+                  source={{ uri: staticMapUrl }}
+                  style={styles.miniMapImage}
+                  resizeMode="cover"
+                />
+                <View style={styles.miniMapOverlay} />
+                {/* Centered Location Pin Marker */}
+                <View style={styles.miniMapPinWrapper}>
+                  <View style={styles.miniMapPinPulse} />
+                  <MaterialCommunityIcons name="map-marker" size={24} color="#F97316" />
+                </View>
+                {/* Small Map Tag Badge */}
+                <View style={styles.miniMapBadge}>
+                  <MaterialCommunityIcons name="open-in-new" size={10} color="#FFFFFF" style={{ marginRight: 2 }} />
+                  <Text style={styles.miniMapBadgeText}>MAP</Text>
+                </View>
+              </>
+            ) : (
+              <View style={styles.miniMapPinWrapper}>
+                <MaterialCommunityIcons name="map-marker-plus-outline" size={28} color="#A6C5A8" />
+                <Text style={[styles.miniMapBadgeText, { marginTop: 4 }]}>SET</Text>
+              </View>
+            )}
           </TouchableOpacity>
         </TouchableOpacity>
 
@@ -1426,24 +1455,39 @@ export default function SupplierProfileScreen() {
               {/* Coordinates & Map Preview Banner */}
               <View style={[styles.modalMapPreviewBox, isDark && styles.modalMapPreviewBoxDark]}>
                 <View style={styles.modalMapThumbnailContainer}>
-                  <Image
-                    source={{ uri: previewMapUrl }}
-                    style={styles.modalMapThumbnail}
-                    resizeMode="cover"
-                  />
-                  <MaterialCommunityIcons
-                    name="map-marker"
-                    size={20}
-                    color="#F97316"
-                    style={styles.modalMapMarkerIcon}
-                  />
+                  {previewMapUrl ? (
+                    <>
+                      <Image
+                        source={{ uri: previewMapUrl }}
+                        style={styles.modalMapThumbnail}
+                        resizeMode="cover"
+                      />
+                      <MaterialCommunityIcons
+                        name="map-marker"
+                        size={20}
+                        color="#F97316"
+                        style={styles.modalMapMarkerIcon}
+                      />
+                    </>
+                  ) : (
+                    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                      <MaterialCommunityIcons
+                        name="map-marker-plus-outline"
+                        size={22}
+                        color={isDark ? '#6E8572' : '#7D8E80'}
+                      />
+                    </View>
+                  )}
                 </View>
                 <View style={styles.modalMapPreviewTextCol}>
                   <Text style={[styles.modalMapCoordsLabel, isDark && styles.modalMapCoordsLabelDark]}>
                     GPS Coordinates:
                   </Text>
                   <Text style={[styles.modalMapCoordsVal, isDark && styles.modalMapCoordsValDark]}>
-                    {editCoordinates || formatCoordinates(previewLat, previewLng)}
+                    {editCoordinates ||
+                      (hasPreviewCoords
+                        ? formatCoordinates(previewLat, previewLng)
+                        : 'Not set — enter district or use GPS')}
                   </Text>
                 </View>
               </View>

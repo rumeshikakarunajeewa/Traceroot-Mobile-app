@@ -171,9 +171,13 @@ export default function FarmerProfileScreen() {
                 </Text>
 
                 <View style={styles.locationDeliveryRow}>
-                  <Ionicons name="location-sharp" size={12} color="#E8AF30" style={{ marginRight: 2 }} />
-                  <Text style={styles.locationText}>{profile.location}</Text>
-                  <Text style={styles.deliveryDot}> • </Text>
+                  {profile.location?.trim() ? (
+                    <>
+                      <Ionicons name="location-sharp" size={12} color="#E8AF30" style={{ marginRight: 2 }} />
+                      <Text style={styles.locationText}>{profile.location.trim()}</Text>
+                      <Text style={styles.deliveryDot}> • </Text>
+                    </>
+                  ) : null}
                   <Text style={styles.deliveryText}>Delivery available</Text>
                 </View>
               </View>
@@ -200,13 +204,17 @@ export default function FarmerProfileScreen() {
                 <Text style={styles.heroStatLabel}>Orders</Text>
               </View>
 
-              <View style={styles.heroStatDivider} />
+              {profile.rating !== null && profile.rating !== undefined && (
+                <>
+                  <View style={styles.heroStatDivider} />
 
-              <View style={styles.heroStatItem}>
-                <Ionicons name="sunny-outline" size={16} color="#DCEEE0" style={styles.statIcon} />
-                <Text style={styles.heroStatValue}>{profile.rating}</Text>
-                <Text style={styles.heroStatLabel}>Rating</Text>
-              </View>
+                  <View style={styles.heroStatItem}>
+                    <Ionicons name="sunny-outline" size={16} color="#DCEEE0" style={styles.statIcon} />
+                    <Text style={styles.heroStatValue}>{profile.rating}</Text>
+                    <Text style={styles.heroStatLabel}>Rating</Text>
+                  </View>
+                </>
+              )}
             </View>
           </View>
         </ImageBackground>
@@ -319,9 +327,17 @@ export default function FarmerProfileScreen() {
                   <Ionicons name="location-outline" size={14} color="#A7CCA9" style={{ marginRight: 4 }} />
                   <Text style={styles.locationHeaderLabel}>Location</Text>
                 </View>
-                <Text style={styles.locationDistrictTitle}>{profile.district}</Text>
-                <Text style={styles.locationProvinceTitle}>{profile.province}, {profile.country}</Text>
-                <Text style={styles.locationCoordsText}>{profile.coordinates}</Text>
+                <Text style={styles.locationDistrictTitle}>
+                  {profile.district?.trim() || 'No location added'}
+                </Text>
+                <Text style={styles.locationProvinceTitle}>
+                  {[profile.province, profile.country]
+                    .filter((s) => s && s.trim())
+                    .join(', ') || 'Tap Edit to add your farm location'}
+                </Text>
+                {profile.coordinates?.trim() ? (
+                  <Text style={styles.locationCoordsText}>{profile.coordinates.trim()}</Text>
+                ) : null}
               </View>
 
               {/* Graphic Radar Circle with Orange Pin dot */}
@@ -444,29 +460,9 @@ export default function FarmerProfileScreen() {
           <View style={styles.tabContentContainer}>
             <View style={[styles.infoCard, darkMode && styles.infoCardDark]}>
               <Text style={[styles.tabSectionTitle, darkMode && styles.tabSectionTitleDark]}>Buyer Ratings & Reviews</Text>
-              <View style={styles.reviewItem}>
-                <View style={styles.reviewHeader}>
-                  <Text style={[styles.reviewerName, darkMode && styles.reviewerNameDark]}>Saman Perera (Buyer)</Text>
-                  <Text style={styles.reviewRating}>⭐ 5.0</Text>
-                </View>
-                <Text style={[styles.reviewBody, darkMode && styles.reviewBodyDark]}>
-                  Exceptional quality organic tomatoes. Every batch included verifiable photo evidence on the TraceRoot timeline.
-                </Text>
-                <Text style={[styles.reviewDate, darkMode && styles.reviewDateDark]}>12 Sep 2026</Text>
-              </View>
-
-              <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-
-              <View style={styles.reviewItem}>
-                <View style={styles.reviewHeader}>
-                  <Text style={[styles.reviewerName, darkMode && styles.reviewerNameDark]}>Nimal Silva (Retailer)</Text>
-                  <Text style={styles.reviewRating}>⭐ 4.8</Text>
-                </View>
-                <Text style={[styles.reviewBody, darkMode && styles.reviewBodyDark]}>
-                  Fresh greenhouse carrots delivered exactly on schedule. Highly reliable producer.
-                </Text>
-                <Text style={[styles.reviewDate, darkMode && styles.reviewDateDark]}>28 Aug 2026</Text>
-              </View>
+              <Text style={[styles.emptyTabText, darkMode && styles.emptyTabTextDark]}>
+                No reviews yet.
+              </Text>
             </View>
           </View>
         )}

@@ -70,11 +70,11 @@ class ProfilesService {
       const phone = profile?.phone?.trim() || ' ';
       const company = buyerProfile?.company_name?.trim() || ' ';
       const businessType = buyerProfile?.buyer_type?.trim() || 'supermarket';
-      const district = buyerProfile?.district?.trim() || buyerProfile?.address?.trim() || ' ';
-      const province = buyerProfile?.province?.trim() || ' ';
-      const country = buyerProfile?.country?.trim() || 'Sri Lanka';
+      const district = buyerProfile?.district?.trim() || buyerProfile?.address?.trim() || '';
+      const province = buyerProfile?.province?.trim() || '';
+      const country = buyerProfile?.country?.trim() || '';
       const address = buyerProfile?.address?.trim() || '';
-      const coordinates = buyerProfile?.coordinates?.trim() || ' ';
+      const coordinates = buyerProfile?.coordinates?.trim() || '';
       const latitude =
         buyerProfile?.latitude !== undefined && buyerProfile?.latitude !== null
           ? Number(buyerProfile.latitude)
@@ -325,14 +325,14 @@ class ProfilesService {
       const store = supplierProfile?.address?.trim() || ' ';
       const licence = supplierProfile?.br_number?.trim() || ' ';
       const bio = supplierProfile?.description?.trim() || profile?.bio?.trim() || ' ';
-      const district = supplierProfile?.district?.trim() || profile?.district?.trim() || 'Colombo';
-      const province = supplierProfile?.province?.trim() || profile?.province?.trim() || 'Western Province';
-      const coordinates = supplierProfile?.coordinates?.trim() || profile?.coordinates?.trim() || ' ';
+      const district = supplierProfile?.district?.trim() || profile?.district?.trim() || '';
+      const province = supplierProfile?.province?.trim() || profile?.province?.trim() || '';
+      const coordinates = supplierProfile?.coordinates?.trim() || profile?.coordinates?.trim() || '';
       const latitude = supplierProfile?.latitude ? Number(supplierProfile.latitude) : undefined;
       const longitude = supplierProfile?.longitude ? Number(supplierProfile.longitude) : undefined;
       const address = supplierProfile?.address?.trim() || store;
       const category = supplierProfile?.category || 'Buy-back partner';
-      const rating = supplierProfile?.rating ? Number(supplierProfile.rating) : 5.0;
+      const rating = supplierProfile?.rating != null ? Number(supplierProfile.rating) : null;
 
       const avatarUrl = profile?.avatar_url
         ? { uri: profile.avatar_url }

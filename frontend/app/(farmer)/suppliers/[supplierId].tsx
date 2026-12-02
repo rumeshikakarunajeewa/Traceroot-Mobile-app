@@ -82,17 +82,23 @@ export default function SupplierStorefrontScreen() {
         .eq('id', supplierId)
         .single();
 
+      const { data: supplierDetails } = await supabase
+        .from('supplier_profiles')
+        .select('rating, district, province')
+        .eq('id', supplierId)
+        .maybeSingle();
+
       if (profileData) {
         setSupplier({
           id: profileData.id,
           name: profileData.full_name || 'Verified Supplier',
           farmName: profileData.farm_name,
-          district: profileData.district || 'Colombo',
-          province: profileData.province || 'Western Province',
+          district: supplierDetails?.district || profileData.district || '',
+          province: supplierDetails?.province || profileData.province || '',
           avatarUrl: profileData.avatar_url,
           bio: profileData.bio || 'Authorized distributor of certified seeds, organic fertilizers, and crop nutrients.',
           trustScore: profileData.trust_score || 98,
-          rating: 4.9,
+          rating: supplierDetails?.rating != null ? Number(supplierDetails.rating) : undefined,
           phone: profileData.phone,
           isVerified: true,
         });
@@ -102,11 +108,11 @@ export default function SupplierStorefrontScreen() {
           id: supplierId,
           name: 'GreenAgro Supplies Ltd',
           farmName: 'GreenAgro Supplies',
-          district: 'Kandy',
-          province: 'Central Province',
+          district: '',
+          province: '',
           bio: 'Specializing in certified hybrid vegetable seeds, organic fertilizers, and biological crop care.',
           trustScore: 99,
-          rating: 4.9,
+          rating: undefined,
           phone: '+94 77 123 4567',
           isVerified: true,
         });
@@ -290,10 +296,12 @@ export default function SupplierStorefrontScreen() {
                 )}
               </View>
 
-              <Text style={[styles.locationText, isDark && styles.locationTextDark]}>
-                <Ionicons name="location-outline" size={13} color={isDark ? '#7E9F85' : '#666'} />{' '}
-                {supplier.district}, {supplier.province}
-              </Text>
+              {(supplier.district?.trim() || supplier.province?.trim()) ? (
+                <Text style={[styles.locationText, isDark && styles.locationTextDark]}>
+                  <Ionicons name="location-outline" size={13} color={isDark ? '#7E9F85' : '#666'} />{' '}
+                  {[supplier.district?.trim(), supplier.province?.trim()].filter(Boolean).join(', ')}
+                </Text>
+              ) : null}
 
               {/* Trust & Rating Badges */}
               <View style={styles.badgesRow}>
@@ -301,10 +309,12 @@ export default function SupplierStorefrontScreen() {
                   <MaterialCommunityIcons name="shield-check" size={13} color="#255D35" />
                   <Text style={styles.trustBadgeText}>{supplier.trustScore}% Trust Score</Text>
                 </View>
-                <View style={styles.ratingBadge}>
-                  <Ionicons name="star" size={12} color="#F59E0B" />
-                  <Text style={styles.ratingBadgeText}>{supplier.rating}</Text>
-                </View>
+                {supplier.rating != null && (
+                  <View style={styles.ratingBadge}>
+                    <Ionicons name="star" size={12} color="#F59E0B" />
+                    <Text style={styles.ratingBadgeText}>{supplier.rating}</Text>
+                  </View>
+                )}
               </View>
             </View>
           </View>

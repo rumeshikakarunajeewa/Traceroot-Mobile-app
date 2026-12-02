@@ -16,6 +16,7 @@ import {
   isAdminIdentifier,
   getAdminProfile,
 } from '../constants/adminConfig';
+import { validateRealEmail } from '../utils/emailValidation';
 
 // Complete any pending browser auth sessions on startup
 WebBrowser.maybeCompleteAuthSession();
@@ -264,9 +265,19 @@ class AuthService {
         };
       }
 
-      const loginEmail = email.includes('@') ? email.trim().toLowerCase() : email.trim();
+      const emailValidation = await validateRealEmail(email);
+      if (!emailValidation.valid) {
+        return {
+          user: null,
+          profile: null,
+          session: null,
+          token: null,
+          error: emailValidation.error || 'Please enter a valid real email address.',
+        };
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: loginEmail,
+        email: emailValidation.normalizedEmail,
         password,
       });
 
@@ -380,7 +391,27 @@ class AuthService {
     phone,
   }: SignUpParams): Promise<AuthResponse> {
     try {
-      const normalizedEmail = email.trim().toLowerCase();
+      const emailValidation = await validateRealEmail(email);
+      if (!emailValidation.valid) {
+        return {
+          user: null,
+          profile: null,
+          session: null,
+          token: null,
+          error: emailValidation.error || 'Please enter a valid real email address.',
+        };
+      }
+
+      const normalizedEmail = emailValidation.normalizedEmail;
+      if (isAdminIdentifier(normalizedEmail)) {
+        return {
+          user: null,
+          profile: null,
+          session: null,
+          token: null,
+          error: 'This email address is reserved and cannot be used to register.',
+        };
+      }
 
       // 1. Pre-check: Block duplicate registration across roles for the same email
       const existing = await this.checkEmailRegistration(normalizedEmail);

@@ -134,10 +134,10 @@ export default function CreateBuybackProgramScreen() {
           setEditingProgram(found);
           if (found) {
             setTargetCrop(found.cropName);
-            const inputs =
-              found.includedInputs.length > 0 ? found.includedInputs : ['Seeds'];
-            setSelectedInputs(inputs);
-            setPrimarySuppliedKey(inferSuppliedCoverKey(inputs, found.coverImageKey));
+            const firstInput =
+              found.includedInputs.length > 0 ? [found.includedInputs[0]] : ['Seeds'];
+            setSelectedInputs(firstInput);
+            setPrimarySuppliedKey(inferSuppliedCoverKey(firstInput, found.coverImageKey));
             setGuaranteedPrice(String(found.buybackPrice));
             setFarmerSlots(String(found.maxFarmers));
           }
@@ -172,20 +172,12 @@ export default function CreateBuybackProgramScreen() {
   };
 
   const toggleInputOption = (label: string) => {
-    const isAdding = !selectedInputs.includes(label);
-    const next = isAdding
-      ? [...selectedInputs, label]
-      : selectedInputs.filter((item) => item !== label);
-
-    setSelectedInputs(next);
-    if (isAdding) {
-      const normalized = normalizeSuppliedCategoryKey(label);
-      if (normalized) setPrimarySuppliedKey(normalized);
-    } else {
-      setPrimarySuppliedKey(inferSuppliedCoverKey(next));
+    setSelectedInputs([label]);
+    const normalized = normalizeSuppliedCategoryKey(label);
+    if (normalized) {
+      setPrimarySuppliedKey(normalized);
     }
-
-    if (next.length > 0 && next.every((item) => PROGRAM_REGEX.inputLabel.test(item))) {
+    if (PROGRAM_REGEX.inputLabel.test(label)) {
       clearFieldError('inputsSupplied');
     }
   };
@@ -204,10 +196,10 @@ export default function CreateBuybackProgramScreen() {
     }
 
     if (
-      selectedInputs.length === 0 ||
-      !selectedInputs.every((item) => PROGRAM_REGEX.inputLabel.test(item))
+      selectedInputs.length !== 1 ||
+      !PROGRAM_REGEX.inputLabel.test(selectedInputs[0])
     ) {
-      errors.inputsSupplied = 'Select at least 1 input package option.';
+      errors.inputsSupplied = 'Select 1 supplied input category.';
     }
 
     if (!trimmedPrice || !PROGRAM_REGEX.guaranteedPrice.test(trimmedPrice)) {

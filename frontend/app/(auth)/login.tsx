@@ -19,6 +19,11 @@ import { AppInput } from '../../src/components/common/AppInput';
 import { colors, spacing, typography, radius } from '../../src/lib/theme';
 import { authService } from '../../src/services/auth.service';
 import { GoogleRoleConfirmModal } from '../../src/components/auth/GoogleRoleConfirmModal';
+import { isAdminIdentifier } from '../../src/constants/adminConfig';
+import {
+  validateEmailSyntaxAndDomain,
+  validateRealEmail,
+} from '../../src/utils/emailValidation';
 
 type Role = 'farmer' | 'buyer' | 'supplier';
 
@@ -92,9 +97,15 @@ export default function LoginScreen() {
     let newErrors: Record<string, string> = {};
 
     const trimmedInput = email.trim();
-    if (!trimmedInput || trimmedInput.length < 3) {
-      newErrors.email = 'Please enter a valid email or username.';
+    if (!trimmedInput) {
+      newErrors.email = 'Email address is required.';
       valid = false;
+    } else if (!isAdminIdentifier(trimmedInput)) {
+      const emailCheck = validateEmailSyntaxAndDomain(trimmedInput);
+      if (!emailCheck.valid) {
+        newErrors.email = emailCheck.error || 'Please enter a valid real email address.';
+        valid = false;
+      }
     }
     if (password.length < 4) {
       newErrors.password = 'Please enter your password.';
@@ -111,8 +122,24 @@ export default function LoginScreen() {
     setIsLoading(true);
     setAuthError(null);
 
+    const trimmedInput = email.trim();
+    let normalizedLoginEmail = trimmedInput;
+
+    if (!isAdminIdentifier(trimmedInput)) {
+      const realEmailCheck = await validateRealEmail(trimmedInput);
+      if (!realEmailCheck.valid) {
+        setIsLoading(false);
+        setErrors((prev) => ({
+          ...prev,
+          email: realEmailCheck.error || 'Please enter a valid real email address.',
+        }));
+        return;
+      }
+      normalizedLoginEmail = realEmailCheck.normalizedEmail;
+    }
+
     const result = await authService.signIn({
-      email,
+      email: normalizedLoginEmail,
       password,
       selectedRole: role,
     });
@@ -257,11 +284,16 @@ export default function LoginScreen() {
           >
             <AppInput
               icon="email-outline"
-              placeholder="Email or Username"
+              placeholder="Email"
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (errors.email) {
+                  setErrors((prev) => ({ ...prev, email: '' }));
+                }
+              }}
               error={errors.email}
             />
 

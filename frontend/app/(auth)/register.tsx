@@ -10,6 +10,10 @@ import { AppInput } from '../../src/components/common/AppInput';
 import { colors, spacing, typography, radius } from '../../src/lib/theme';
 import { authService } from '../../src/services/auth.service';
 import { GoogleRoleConfirmModal } from '../../src/components/auth/GoogleRoleConfirmModal';
+import {
+  validateEmailSyntaxAndDomain,
+  validateRealEmail,
+} from '../../src/utils/emailValidation';
 
 type Role = 'farmer' | 'buyer' | 'supplier' | null;
 
@@ -90,8 +94,9 @@ export default function RegisterScreen() {
       newErrors.name = 'Full name is required.';
       valid = false;
     }
-    if (!email.trim() || !email.includes('@')) {
-      newErrors.email = 'Please enter a valid email.';
+    const emailCheck = validateEmailSyntaxAndDomain(email);
+    if (!emailCheck.valid) {
+      newErrors.email = emailCheck.error || 'Please enter a valid real email address.';
       valid = false;
     }
     if (password.length < 6) {
@@ -109,8 +114,18 @@ export default function RegisterScreen() {
     setIsLoading(true);
     setAuthError(null);
 
+    const realEmailCheck = await validateRealEmail(email);
+    if (!realEmailCheck.valid) {
+      setIsLoading(false);
+      setErrors((prev) => ({
+        ...prev,
+        email: realEmailCheck.error || 'Please enter a valid real email address.',
+      }));
+      return;
+    }
+
     const result = await authService.signUp({
-      email,
+      email: realEmailCheck.normalizedEmail,
       password,
       fullName: name,
       role,
@@ -209,7 +224,7 @@ export default function RegisterScreen() {
   return (
     <View style={styles.container}>
       <Animated.Image 
-        source={require('../../assets/images/auth_sprouts.jpg')}
+        source={require('../../assets/images/onboarding_crop_journey_1791567114869.jpg')}
         style={[styles.bgImage, { transform: [{ scale: bgScale }] }]}
         resizeMode="cover"
       />
@@ -264,11 +279,16 @@ export default function RegisterScreen() {
             />
             <AppInput 
               icon="email-outline"
-              placeholder="example@gmail.com"
+              placeholder="name@gmail.com"
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (errors.email) {
+                  setErrors((prev) => ({ ...prev, email: '' }));
+                }
+              }}
               error={errors.email}
             />
             <AppInput 
@@ -364,7 +384,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)', // Dark overlay for text readability
+    backgroundColor: 'rgba(0, 0, 0, 0.5)', // Dark overlay for text readability
   },
   scrollContent: {
     flexGrow: 1,
