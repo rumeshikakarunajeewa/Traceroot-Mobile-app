@@ -43,6 +43,34 @@ const INPUT_OPTIONS = [
   'Compost',
 ];
 
+type ProgramFormField =
+  | 'targetCrop'
+  | 'cropCategory'
+  | 'inputsSupplied'
+  | 'guaranteedPrice'
+  | 'farmerSlots';
+
+type ProgramFormErrors = Partial<Record<ProgramFormField, string>>;
+
+const PROGRAM_REGEX = {
+  targetCrop: /^[A-Za-z][A-Za-z0-9\s\-().]{1,59}$/,
+  cropCategory: /^(vegetables|fruits|spices|grains|roots)$/,
+  inputLabel: /^[A-Za-z][A-Za-z0-9\s\-]{1,30}$/,
+  guaranteedPrice: /^\d+(\.\d{1,2})?$/,
+  farmerSlots: /^[1-9]\d{0,3}$/,
+};
+
+function sanitizeDecimalInput(text: string): string {
+  const cleaned = text.replace(/[^0-9.]/g, '');
+  const parts = cleaned.split('.');
+  if (parts.length <= 1) return cleaned;
+  return `${parts[0]}.${parts.slice(1).join('').slice(0, 2)}`;
+}
+
+function sanitizeIntegerInput(text: string): string {
+  return text.replace(/[^0-9]/g, '');
+}
+
 export default function CreateBuybackProgramScreen() {
   const [isDark] = useDarkMode();
   const { user } = useAuth();
@@ -59,6 +87,7 @@ export default function CreateBuybackProgramScreen() {
   const [selectedInputs, setSelectedInputs] = useState<string[]>(['Seeds']);
   const [guaranteedPrice, setGuaranteedPrice] = useState('');
   const [farmerSlots, setFarmerSlots] = useState('');
+  const [formErrors, setFormErrors] = useState<ProgramFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const resolvedCover = useMemo(
@@ -97,6 +126,7 @@ export default function CreateBuybackProgramScreen() {
         setSelectedInputs(['Seeds']);
         setGuaranteedPrice('');
         setFarmerSlots('');
+        setFormErrors({});
         return () => {
           active = false;
         };
@@ -109,6 +139,7 @@ export default function CreateBuybackProgramScreen() {
       }
 
       setIsLoadingProgram(true);
+      setFormErrors({});
       contractsService
         .getSupplierPrograms(userId)
         .then((list) => {
@@ -139,48 +170,103 @@ export default function CreateBuybackProgramScreen() {
     }, [programId, userId])
   );
 
+  const clearFieldError = (field: ProgramFormField) => {
+    setFormErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleTargetCropChange = (value: string) => {
     setTargetCrop(value);
     if (!hasManualCategory) {
       setCropCategory(inferCropCategory(value));
+    }
+    if (value.trim() && PROGRAM_REGEX.targetCrop.test(value.trim())) {
+      clearFieldError('targetCrop');
     }
   };
 
   const handleSelectCategory = (category: BuybackCropCategory) => {
     setCropCategory(category);
     setHasManualCategory(true);
+    if (PROGRAM_REGEX.cropCategory.test(category)) {
+      clearFieldError('cropCategory');
+    }
   };
 
   const toggleInputOption = (label: string) => {
-    setSelectedInputs((prev) =>
-      prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label]
-    );
+    setSelectedInputs((prev) => {
+      const next = prev.includes(label)
+        ? prev.filter((item) => item !== label)
+        : [...prev, label];
+      if (next.length > 0 && next.every((item) => PROGRAM_REGEX.inputLabel.test(item))) {
+        clearFieldError('inputsSupplied');
+      }
+      return next;
+    });
+  };
+
+  const validateProgramForm = (): boolean => {
+    const errors: ProgramFormErrors = {};
+    const trimmedCrop = targetCrop.trim();
+    const trimmedPrice = guaranteedPrice.trim();
+    const trimmedSlots = farmerSlots.trim();
+
+    if (!trimmedCrop) {
+      errors.targetCrop = 'Target crop name is required.';
+    } else if (!PROGRAM_REGEX.targetCrop.test(trimmedCrop)) {
+      errors.targetCrop =
+        'Start with a letter (2-60 chars: letters, numbers, spaces, -, (), .).';
+    }
+
+    if (!PROGRAM_REGEX.cropCategory.test(cropCategory)) {
+      errors.cropCategory = 'Please choose a valid crop category.';
+    }
+
+    if (
+      selectedInputs.length === 0 ||
+      !selectedInputs.every((item) => PROGRAM_REGEX.inputLabel.test(item))
+    ) {
+      errors.inputsSupplied = 'Select at least 1 input package option.';
+    }
+
+    if (!trimmedPrice || !PROGRAM_REGEX.guaranteedPrice.test(trimmedPrice)) {
+      errors.guaranteedPrice = 'Enter a valid buy-back price (up to 2 decimal places).';
+    } else {
+      const priceVal = parseFloat(trimmedPrice);
+      if (priceVal <= 0 || priceVal > 1000000) {
+        errors.guaranteedPrice = 'Price must be between 0.01 and 1,000,000 LKR/kg.';
+      }
+    }
+
+    if (!trimmedSlots || !PROGRAM_REGEX.farmerSlots.test(trimmedSlots)) {
+      errors.farmerSlots = 'Enter a whole number between 1 and 9,999 farmer slots.';
+    } else if (
+      editingProgram &&
+      parseInt(trimmedSlots, 10) < (editingProgram.enrolledFarmers || 0)
+    ) {
+      errors.farmerSlots = `Cannot be less than ${editingProgram.enrolledFarmers} enrolled farmer(s).`;
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handlePublishOrUpdate = async (overrideStatus?: 'active' | 'draft') => {
+    if (!validateProgramForm()) {
+      Alert.alert(
+        'Check Program Inputs',
+        'Please fix the highlighted fields before continuing.'
+      );
+      return;
+    }
+
     const crop = targetCrop.trim();
-    if (!crop) {
-      Alert.alert('Missing Target Crop', 'Please enter the target crop name (e.g. Tomato F1).');
-      return;
-    }
-
-    const price = parseFloat(guaranteedPrice);
-    if (isNaN(price) || price <= 0) {
-      Alert.alert(
-        'Invalid Guaranteed Price',
-        'Please enter a valid buy-back price per kg.'
-      );
-      return;
-    }
-
-    const slots = parseInt(farmerSlots, 10);
-    if (isNaN(slots) || slots <= 0) {
-      Alert.alert(
-        'Invalid Farmer Slots',
-        'Please enter the maximum number of farmer slots (e.g. 20).'
-      );
-      return;
-    }
+    const price = parseFloat(guaranteedPrice.trim());
+    const slots = parseInt(farmerSlots.trim(), 10);
 
     if (!userId) {
       Alert.alert('Session Required', 'Please sign in as a supplier to continue.');
@@ -189,7 +275,7 @@ export default function CreateBuybackProgramScreen() {
 
     setIsSubmitting(true);
     try {
-      const inputsList = selectedInputs.length > 0 ? selectedInputs : ['Seeds'];
+      const inputsList = selectedInputs;
       const coverData = resolveProgramCoverData(crop, cropCategory);
 
       if (editingProgram) {
@@ -378,13 +464,21 @@ export default function CreateBuybackProgramScreen() {
                   Target crop
                 </Text>
                 <TextInput
-                  style={[styles.inputBox, isDark && styles.inputBoxDark]}
+                  style={[
+                    styles.inputBox,
+                    isDark && styles.inputBoxDark,
+                    formErrors.targetCrop && styles.inputError,
+                  ]}
                   placeholder="e.g. Tomato F1"
                   placeholderTextColor={isDark ? '#7B947F' : '#8C897E'}
                   value={targetCrop}
+                  maxLength={60}
                   onChangeText={handleTargetCropChange}
                   returnKeyType="next"
                 />
+                {!!formErrors.targetCrop && (
+                  <Text style={styles.fieldErrorText}>{formErrors.targetCrop}</Text>
+                )}
 
                 {/* Crop category + automatic card cover preview */}
                 <Text
@@ -424,6 +518,9 @@ export default function CreateBuybackProgramScreen() {
                     );
                   })}
                 </View>
+                {!!formErrors.cropCategory && (
+                  <Text style={styles.fieldErrorText}>{formErrors.cropCategory}</Text>
+                )}
 
                 <View style={styles.coverPreviewWrap}>
                   <ImageBackground
@@ -483,6 +580,9 @@ export default function CreateBuybackProgramScreen() {
                     );
                   })}
                 </View>
+                {!!formErrors.inputsSupplied && (
+                  <Text style={styles.fieldErrorText}>{formErrors.inputsSupplied}</Text>
+                )}
 
                 {/* Guaranteed price */}
                 <Text
@@ -494,14 +594,30 @@ export default function CreateBuybackProgramScreen() {
                 >
                   Guaranteed price
                 </Text>
-                <View style={[styles.priceInputWrap, isDark && styles.inputBoxDark]}>
+                <View
+                  style={[
+                    styles.priceInputWrap,
+                    isDark && styles.inputBoxDark,
+                    formErrors.guaranteedPrice && styles.inputError,
+                  ]}
+                >
                   <TextInput
                     style={[styles.priceInputField, isDark && styles.priceInputFieldDark]}
                     placeholder="0.00"
                     placeholderTextColor={isDark ? '#7B947F' : '#7E7D73'}
                     keyboardType="decimal-pad"
                     value={guaranteedPrice}
-                    onChangeText={setGuaranteedPrice}
+                    onChangeText={(val) => {
+                      const sanitized = sanitizeDecimalInput(val);
+                      setGuaranteedPrice(sanitized);
+                      if (
+                        sanitized &&
+                        PROGRAM_REGEX.guaranteedPrice.test(sanitized) &&
+                        parseFloat(sanitized) > 0
+                      ) {
+                        clearFieldError('guaranteedPrice');
+                      }
+                    }}
                   />
                   <Text
                     style={[styles.priceUnitSuffix, isDark && styles.priceUnitSuffixDark]}
@@ -509,6 +625,9 @@ export default function CreateBuybackProgramScreen() {
                     /kg
                   </Text>
                 </View>
+                {!!formErrors.guaranteedPrice && (
+                  <Text style={styles.fieldErrorText}>{formErrors.guaranteedPrice}</Text>
+                )}
 
                 {/* Farmer slots */}
                 <Text
@@ -521,13 +640,27 @@ export default function CreateBuybackProgramScreen() {
                   Farmer slots
                 </Text>
                 <TextInput
-                  style={[styles.inputBox, isDark && styles.inputBoxDark]}
+                  style={[
+                    styles.inputBox,
+                    isDark && styles.inputBoxDark,
+                    formErrors.farmerSlots && styles.inputError,
+                  ]}
                   placeholder="e.g. 20"
                   placeholderTextColor={isDark ? '#7B947F' : '#8C897E'}
                   keyboardType="number-pad"
+                  maxLength={4}
                   value={farmerSlots}
-                  onChangeText={setFarmerSlots}
+                  onChangeText={(val) => {
+                    const sanitized = sanitizeIntegerInput(val);
+                    setFarmerSlots(sanitized);
+                    if (sanitized && PROGRAM_REGEX.farmerSlots.test(sanitized)) {
+                      clearFieldError('farmerSlots');
+                    }
+                  }}
                 />
+                {!!formErrors.farmerSlots && (
+                  <Text style={styles.fieldErrorText}>{formErrors.farmerSlots}</Text>
+                )}
               </View>
 
               {/* ── 4. Publish / Save CTA ───────────────────────────── */}
@@ -932,5 +1065,14 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
     fontFamily: SERIF_FONT,
+  },
+  inputError: {
+    borderColor: '#DC2626',
+  },
+  fieldErrorText: {
+    fontSize: 11.5,
+    color: '#DC2626',
+    fontWeight: '500',
+    marginTop: 5,
   },
 });
