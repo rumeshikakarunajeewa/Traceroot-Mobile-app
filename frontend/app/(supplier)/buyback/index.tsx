@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DeadlineCalendarPicker } from '../../../src/components/supplier/DeadlineCalendarPicker';
 import {
   BuybackAgreement,
   BuybackProgram,
@@ -31,6 +32,46 @@ import { useDarkMode } from '../../../src/store/uiStore';
 
 type MainSegment = 'programs' | 'agreements';
 type AgreementFilter = 'All' | 'Pending' | 'Active' | 'Fulfilled' | 'Rejected';
+
+type AgreementFormField =
+  | 'farmerId'
+  | 'cropName'
+  | 'targetQuantity'
+  | 'agreedPrice'
+  | 'deadline'
+  | 'notes';
+
+type AgreementFormErrors = Partial<Record<AgreementFormField, string>>;
+
+const AGREEMENT_REGEX = {
+  farmerId: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+  cropName: /^[A-Za-z][A-Za-z0-9\s\-().]{1,59}$/,
+  decimalAmount: /^\d+(\.\d{1,2})?$/,
+  isoDate: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/,
+  notes: /^[A-Za-z0-9\s.,;:'"()\/\-+%&\n\r]{0,400}$/,
+};
+
+function sanitizeDecimalInput(text: string): string {
+  const cleaned = text.replace(/[^0-9.]/g, '');
+  const parts = cleaned.split('.');
+  if (parts.length <= 1) return cleaned;
+  return `${parts[0]}.${parts.slice(1).join('').slice(0, 2)}`;
+}
+
+function isTodayOrFutureIso(iso: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const dt = new Date(year, month, day);
+  if (dt.getFullYear() !== year || dt.getMonth() !== month || dt.getDate() !== day) {
+    return false;
+  }
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return dt.getTime() >= today.getTime();
+}
 
 const SERIF_FONT = Platform.select({
   ios: 'Georgia',
@@ -98,6 +139,7 @@ export default function SupplierBuybackScreen() {
   const [farmerSearchQuery, setFarmerSearchQuery] = useState('');
   const [deadline, setDeadline] = useState('');
   const [notes, setNotes] = useState('');
+  const [formErrors, setFormErrors] = useState<AgreementFormErrors>({});
   const [isCreatingAgreement, setIsCreatingAgreement] = useState(false);
 
   const selectedFarmer = useMemo(
@@ -274,32 +316,85 @@ export default function SupplierBuybackScreen() {
     setFarmerSearchQuery('');
     setDeadline('');
     setNotes('');
+    setFormErrors({});
     setAgreementModalVisible(true);
+  };
+
+  const clearFieldError = (field: AgreementFormField) => {
+    setFormErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const validateAgreementForm = (): boolean => {
+    const errors: AgreementFormErrors = {};
+    const trimmedFarmer = selectedFarmerId.trim();
+    const trimmedCrop = cropName.trim();
+    const trimmedQty = targetQuantity.trim();
+    const trimmedPrice = agreedPrice.trim();
+    const trimmedDeadline = deadline.trim();
+
+    if (!trimmedFarmer || !AGREEMENT_REGEX.farmerId.test(trimmedFarmer)) {
+      errors.farmerId = 'Please select a valid partner farmer from the dropdown.';
+    }
+
+    if (!trimmedCrop) {
+      errors.cropName = 'Crop name is required.';
+    } else if (!AGREEMENT_REGEX.cropName.test(trimmedCrop)) {
+      errors.cropName =
+        'Start with a letter (2-60 chars: letters, numbers, spaces, -, (), .).';
+    }
+
+    if (!trimmedQty || !AGREEMENT_REGEX.decimalAmount.test(trimmedQty)) {
+      errors.targetQuantity = 'Enter a valid numeric volume (up to 2 decimals).';
+    } else {
+      const qtyNum = parseFloat(trimmedQty);
+      if (qtyNum <= 0 || qtyNum > 100000) {
+        errors.targetQuantity = 'Volume must be between 0.01 and 100,000 kg.';
+      }
+    }
+
+    if (!trimmedPrice || !AGREEMENT_REGEX.decimalAmount.test(trimmedPrice)) {
+      errors.agreedPrice = 'Enter a valid price (up to 2 decimals).';
+    } else {
+      const priceNum = parseFloat(trimmedPrice);
+      if (priceNum <= 0 || priceNum > 1000000) {
+        errors.agreedPrice = 'Price must be between 0.01 and 1,000,000 LKR.';
+      }
+    }
+
+    if (!trimmedDeadline) {
+      errors.deadline = 'Please select a target harvest date from the calendar.';
+    } else if (
+      !AGREEMENT_REGEX.isoDate.test(trimmedDeadline) ||
+      !isTodayOrFutureIso(trimmedDeadline)
+    ) {
+      errors.deadline = 'Select a valid calendar date (today or upcoming).';
+    }
+
+    if (notes && !AGREEMENT_REGEX.notes.test(notes)) {
+      errors.notes = 'Only standard letters, numbers, and punctuation (max 400 chars).';
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleCreateAgreement = async () => {
     if (!userId) return;
-    if (!cropName.trim()) {
-      Alert.alert('Validation Error', 'Please enter a crop name.');
-      return;
-    }
-    const qty = parseFloat(targetQuantity);
-    if (isNaN(qty) || qty <= 0) {
-      Alert.alert('Validation Error', 'Please enter a valid target quantity.');
-      return;
-    }
-    const price = parseFloat(agreedPrice);
-    if (isNaN(price) || price <= 0) {
-      Alert.alert('Validation Error', 'Please enter a valid agreed price per kg.');
-      return;
-    }
-    if (!selectedFarmerId.trim()) {
+    if (!validateAgreementForm()) {
       Alert.alert(
-        'Partner Farmer Required',
-        'Please select a partner farmer from the dropdown.'
+        'Check Form Inputs',
+        'Please fix the highlighted fields before submitting.'
       );
       return;
     }
+
+    const qty = parseFloat(targetQuantity.trim());
+    const price = parseFloat(agreedPrice.trim());
 
     setIsCreatingAgreement(true);
     try {
@@ -900,7 +995,11 @@ export default function SupplierBuybackScreen() {
               <TouchableOpacity
                 activeOpacity={0.82}
                 onPress={() => setFarmerDropdownOpen((prev) => !prev)}
-                style={[styles.dropdownTrigger, isDark && styles.inputDark]}
+                style={[
+                  styles.dropdownTrigger,
+                  isDark && styles.inputDark,
+                  formErrors.farmerId && styles.inputError,
+                ]}
               >
                 <View style={styles.dropdownTriggerContent}>
                   <MaterialCommunityIcons
@@ -981,6 +1080,7 @@ export default function SupplierBuybackScreen() {
                               setSelectedFarmerId(f.id);
                               setFarmerDropdownOpen(false);
                               setFarmerSearchQuery('');
+                              clearFieldError('farmerId');
                             }}
                             style={[
                               styles.dropdownOption,
@@ -1047,16 +1147,33 @@ export default function SupplierBuybackScreen() {
                 </View>
               )}
 
+              {!!formErrors.farmerId && (
+                <Text style={styles.fieldErrorText}>{formErrors.farmerId}</Text>
+              )}
+
               <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
                 Crop Required
               </Text>
               <TextInput
-                style={[styles.input, isDark && styles.inputDark]}
+                style={[
+                  styles.input,
+                  isDark && styles.inputDark,
+                  formErrors.cropName && styles.inputError,
+                ]}
                 placeholder="e.g. Tomato F1, Big Onion"
                 placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
                 value={cropName}
-                onChangeText={setCropName}
+                maxLength={60}
+                onChangeText={(val) => {
+                  setCropName(val);
+                  if (val.trim() && AGREEMENT_REGEX.cropName.test(val.trim())) {
+                    clearFieldError('cropName');
+                  }
+                }}
               />
+              {!!formErrors.cropName && (
+                <Text style={styles.fieldErrorText}>{formErrors.cropName}</Text>
+              )}
 
               <View style={styles.inputRow}>
                 <View style={{ flex: 1 }}>
@@ -1064,39 +1181,80 @@ export default function SupplierBuybackScreen() {
                     Target Volume (kg)
                   </Text>
                   <TextInput
-                    style={[styles.input, isDark && styles.inputDark]}
+                    style={[
+                      styles.input,
+                      isDark && styles.inputDark,
+                      formErrors.targetQuantity && styles.inputError,
+                    ]}
                     placeholder="500"
                     placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                    keyboardType="numeric"
+                    keyboardType="decimal-pad"
                     value={targetQuantity}
-                    onChangeText={setTargetQuantity}
+                    onChangeText={(val) => {
+                      const sanitized = sanitizeDecimalInput(val);
+                      setTargetQuantity(sanitized);
+                      if (
+                        sanitized &&
+                        AGREEMENT_REGEX.decimalAmount.test(sanitized) &&
+                        parseFloat(sanitized) > 0
+                      ) {
+                        clearFieldError('targetQuantity');
+                      }
+                    }}
                   />
+                  {!!formErrors.targetQuantity && (
+                    <Text style={styles.fieldErrorText}>{formErrors.targetQuantity}</Text>
+                  )}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
                     Agreed Price (LKR/kg)
                   </Text>
                   <TextInput
-                    style={[styles.input, isDark && styles.inputDark]}
+                    style={[
+                      styles.input,
+                      isDark && styles.inputDark,
+                      formErrors.agreedPrice && styles.inputError,
+                    ]}
                     placeholder="185"
                     placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                    keyboardType="numeric"
+                    keyboardType="decimal-pad"
                     value={agreedPrice}
-                    onChangeText={setAgreedPrice}
+                    onChangeText={(val) => {
+                      const sanitized = sanitizeDecimalInput(val);
+                      setAgreedPrice(sanitized);
+                      if (
+                        sanitized &&
+                        AGREEMENT_REGEX.decimalAmount.test(sanitized) &&
+                        parseFloat(sanitized) > 0
+                      ) {
+                        clearFieldError('agreedPrice');
+                      }
+                    }}
                   />
+                  {!!formErrors.agreedPrice && (
+                    <Text style={styles.fieldErrorText}>{formErrors.agreedPrice}</Text>
+                  )}
                 </View>
               </View>
 
               <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
                 Target Harvest Deadline
               </Text>
-              <TextInput
-                style={[styles.input, isDark && styles.inputDark]}
-                placeholder="e.g. 2026-12-15"
-                placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
+              <DeadlineCalendarPicker
                 value={deadline}
-                onChangeText={setDeadline}
+                onChange={(isoDate) => {
+                  setDeadline(isoDate);
+                  if (isoDate && AGREEMENT_REGEX.isoDate.test(isoDate)) {
+                    clearFieldError('deadline');
+                  }
+                }}
+                isDark={isDark}
+                hasError={!!formErrors.deadline}
               />
+              {!!formErrors.deadline && (
+                <Text style={styles.fieldErrorText}>{formErrors.deadline}</Text>
+              )}
 
               <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
                 Commitment Terms / Notes
@@ -1106,13 +1264,23 @@ export default function SupplierBuybackScreen() {
                   styles.input,
                   { minHeight: 56, textAlignVertical: 'top' },
                   isDark && styles.inputDark,
+                  formErrors.notes && styles.inputError,
                 ]}
                 placeholder="Grading specs, packaging guidelines..."
                 placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
                 value={notes}
-                onChangeText={setNotes}
+                maxLength={400}
+                onChangeText={(val) => {
+                  setNotes(val);
+                  if (!val || AGREEMENT_REGEX.notes.test(val)) {
+                    clearFieldError('notes');
+                  }
+                }}
                 multiline
               />
+              {!!formErrors.notes && (
+                <Text style={styles.fieldErrorText}>{formErrors.notes}</Text>
+              )}
 
               <TouchableOpacity
                 disabled={isCreatingAgreement}
@@ -1974,6 +2142,15 @@ const styles = StyleSheet.create({
   },
   dropdownEmptyTextDark: {
     color: '#95A997',
+  },
+  inputError: {
+    borderColor: '#DC2626',
+  },
+  fieldErrorText: {
+    fontSize: 11.5,
+    color: '#DC2626',
+    fontWeight: '500',
+    marginTop: 4,
   },
   submitBtn: {
     flexDirection: 'row',
