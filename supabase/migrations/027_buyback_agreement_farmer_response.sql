@@ -26,8 +26,9 @@ ALTER TABLE buyback_agreements
   ADD CONSTRAINT buyback_agreements_status_check
   CHECK (status IN ('pending', 'active', 'fulfilled', 'rejected', 'cancelled'));
 
--- 2. Enforce farmer acceptance lock: once accepted ('active' or 'fulfilled'),
---    a farmer cannot transition the agreement to 'rejected' or 'cancelled'.
+-- 2. Enforce buyback status rules:
+--    a) Only the partner farmer can accept/activate a pending agreement ('pending' -> 'active').
+--    b) Once accepted ('active' or 'fulfilled'), a farmer cannot reject or revert it.
 CREATE OR REPLACE FUNCTION public.enforce_buyback_farmer_acceptance_lock()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -39,6 +40,16 @@ DECLARE
 BEGIN
   acting_uid := auth.uid();
 
+  -- Block supplier from activating a pending agreement on behalf of the farmer
+  IF acting_uid IS NOT NULL
+     AND acting_uid = OLD.supplier_id
+     AND acting_uid <> OLD.farmer_id THEN
+    IF OLD.status = 'pending' AND NEW.status = 'active' THEN
+      RAISE EXCEPTION 'Only the partner farmer can accept and activate a buyback agreement.';
+    END IF;
+  END IF;
+
+  -- Block farmer from rejecting/reverting once accepted or modifying a finalized rejection
   IF acting_uid IS NOT NULL
      AND acting_uid = OLD.farmer_id
      AND acting_uid <> OLD.supplier_id THEN

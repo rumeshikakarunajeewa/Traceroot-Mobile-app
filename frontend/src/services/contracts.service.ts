@@ -589,13 +589,21 @@ class ContractsService {
   }
 
   /**
-   * Update buyback agreement status (Activate, Mark Fulfilled, Reject, Cancel).
+   * Supplier updates buyback agreement status (Mark Fulfilled or Cancel pending).
+   * Activation ('pending' -> 'active') is reserved exclusively for the Farmer via respondToBuybackAgreement.
    */
   async updateBuybackStatus(
     agreementId: string,
-    status: BuybackAgreementStatus
+    status: 'fulfilled' | 'cancelled'
   ): Promise<{ success: boolean; error?: string }> {
     try {
+      if (status !== 'fulfilled' && status !== 'cancelled') {
+        return {
+          success: false,
+          error: 'Only the partner farmer can accept and activate a buyback agreement.',
+        };
+      }
+
       const { error } = await supabase
         .from('buyback_agreements')
         .update({
