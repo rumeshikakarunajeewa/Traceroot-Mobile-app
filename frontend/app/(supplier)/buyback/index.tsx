@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   Alert,
   ImageBackground,
-  ImageSourcePropType,
   Modal,
   Platform,
   RefreshControl,
@@ -29,6 +28,7 @@ import {
 } from '../../../src/services/contracts.service';
 import { useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
+import { getBuybackProgramImageSource } from '../../../src/utils/buybackCoverImages';
 
 type MainSegment = 'programs' | 'agreements';
 type AgreementFilter = 'All' | 'Pending' | 'Active' | 'Fulfilled' | 'Rejected';
@@ -78,21 +78,6 @@ const SERIF_FONT = Platform.select({
   android: 'serif',
   default: 'serif',
 });
-
-const COVER_IMAGES: Record<string, ImageSourcePropType> = {
-  tomato: require('../../../assets/images/supplier_tomato_seeds.jpg'),
-  onion: require('../../../assets/images/supplier_seed_sack.jpg'),
-  chilli: require('../../../assets/images/supplier_profile_greenhouse.jpg'),
-  fertilizer: require('../../../assets/images/supplier_fertilizer.jpg'),
-  hero: require('../../../assets/images/supplier_hero_banner.jpg'),
-};
-
-function getCoverSource(coverKey?: string, coverUrl?: string): ImageSourcePropType {
-  if (coverUrl && coverUrl.startsWith('http')) {
-    return { uri: coverUrl };
-  }
-  return COVER_IMAGES[coverKey || 'tomato'] || COVER_IMAGES.tomato;
-}
 
 function getInputChipIcon(label: string): keyof typeof MaterialCommunityIcons.glyphMap {
   const lower = label.toLowerCase();
@@ -669,7 +654,7 @@ export default function SupplierBuybackScreen() {
                 >
                   {/* Visual Crop Banner */}
                   <ImageBackground
-                    source={getCoverSource(program.coverImageKey, program.coverImageUrl)}
+                    source={getBuybackProgramImageSource(program)}
                     style={styles.programBanner}
                     resizeMode="cover"
                   >

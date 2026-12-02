@@ -1,10 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -19,6 +21,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BuybackProgram, contractsService } from '../../../src/services/contracts.service';
 import { useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
+import {
+  BUYBACK_CROP_CATEGORIES,
+  BuybackCropCategory,
+  getBuybackProgramImageSource,
+  inferCropCategory,
+  resolveProgramCoverData,
+} from '../../../src/utils/buybackCoverImages';
 
 const SERIF_FONT = Platform.select({
   ios: 'Georgia',
@@ -34,17 +43,6 @@ const INPUT_OPTIONS = [
   'Compost',
 ];
 
-function inferCoverKey(cropName: string): string {
-  const lower = cropName.toLowerCase();
-  if (lower.includes('tomato')) return 'tomato';
-  if (lower.includes('onion')) return 'onion';
-  if (lower.includes('chilli') || lower.includes('chili') || lower.includes('pepper')) {
-    return 'chilli';
-  }
-  if (lower.includes('fertilizer') || lower.includes('compost')) return 'fertilizer';
-  return 'hero';
-}
-
 export default function CreateBuybackProgramScreen() {
   const [isDark] = useDarkMode();
   const { user } = useAuth();
@@ -56,10 +54,27 @@ export default function CreateBuybackProgramScreen() {
   const [isLoadingProgram, setIsLoadingProgram] = useState(false);
 
   const [targetCrop, setTargetCrop] = useState('');
+  const [cropCategory, setCropCategory] = useState<BuybackCropCategory>('vegetables');
+  const [hasManualCategory, setHasManualCategory] = useState(false);
   const [selectedInputs, setSelectedInputs] = useState<string[]>(['Seeds']);
   const [guaranteedPrice, setGuaranteedPrice] = useState('');
   const [farmerSlots, setFarmerSlots] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const resolvedCover = useMemo(
+    () => resolveProgramCoverData(targetCrop, cropCategory),
+    [targetCrop, cropCategory]
+  );
+
+  const coverPreviewSource = useMemo(
+    () =>
+      getBuybackProgramImageSource({
+        cropName: targetCrop,
+        coverImageKey: resolvedCover.coverImageKey,
+        coverImageUrl: resolvedCover.coverImageUrl,
+      }),
+    [targetCrop, resolvedCover]
+  );
 
   const navigateBackToPrograms = useCallback(() => {
     try {
@@ -77,6 +92,8 @@ export default function CreateBuybackProgramScreen() {
         setEditingProgram(null);
         setIsLoadingProgram(false);
         setTargetCrop('');
+        setCropCategory('vegetables');
+        setHasManualCategory(false);
         setSelectedInputs(['Seeds']);
         setGuaranteedPrice('');
         setFarmerSlots('');
@@ -100,6 +117,8 @@ export default function CreateBuybackProgramScreen() {
           setEditingProgram(found);
           if (found) {
             setTargetCrop(found.cropName);
+            setCropCategory(inferCropCategory(found.cropName, found.coverImageKey));
+            setHasManualCategory(false);
             setSelectedInputs(
               found.includedInputs.length > 0 ? found.includedInputs : ['Seeds']
             );
@@ -119,6 +138,18 @@ export default function CreateBuybackProgramScreen() {
       };
     }, [programId, userId])
   );
+
+  const handleTargetCropChange = (value: string) => {
+    setTargetCrop(value);
+    if (!hasManualCategory) {
+      setCropCategory(inferCropCategory(value));
+    }
+  };
+
+  const handleSelectCategory = (category: BuybackCropCategory) => {
+    setCropCategory(category);
+    setHasManualCategory(true);
+  };
 
   const toggleInputOption = (label: string) => {
     setSelectedInputs((prev) =>
@@ -159,6 +190,7 @@ export default function CreateBuybackProgramScreen() {
     setIsSubmitting(true);
     try {
       const inputsList = selectedInputs.length > 0 ? selectedInputs : ['Seeds'];
+      const coverData = resolveProgramCoverData(crop, cropCategory);
 
       if (editingProgram) {
         const res = await contractsService.updateBuybackProgram(editingProgram.id, userId, {
@@ -168,7 +200,8 @@ export default function CreateBuybackProgramScreen() {
           enrolledFarmers: Math.min(slots, editingProgram.enrolledFarmers || 0),
           expectedVolumeKg: editingProgram.expectedVolumeKg || slots * 50,
           includedInputs: inputsList,
-          coverImageKey: inferCoverKey(crop),
+          coverImageKey: coverData.coverImageKey,
+          coverImageUrl: coverData.coverImageUrl,
           status:
             overrideStatus ||
             (editingProgram.status === 'draft' ? 'active' : editingProgram.status),
@@ -189,7 +222,8 @@ export default function CreateBuybackProgramScreen() {
           maxFarmers: slots,
           enrolledFarmers: 0,
           includedInputs: inputsList,
-          coverImageKey: inferCoverKey(crop),
+          coverImageKey: coverData.coverImageKey,
+          coverImageUrl: coverData.coverImageUrl,
           status: 'active',
         });
 
@@ -348,9 +382,68 @@ export default function CreateBuybackProgramScreen() {
                   placeholder="e.g. Tomato F1"
                   placeholderTextColor={isDark ? '#7B947F' : '#8C897E'}
                   value={targetCrop}
-                  onChangeText={setTargetCrop}
+                  onChangeText={handleTargetCropChange}
                   returnKeyType="next"
                 />
+
+                {/* Crop category + automatic card cover preview */}
+                <Text
+                  style={[
+                    styles.fieldLabel,
+                    styles.fieldSpacing,
+                    isDark && styles.fieldLabelDark,
+                  ]}
+                >
+                  Crop category
+                </Text>
+                <View style={styles.chipsWrap}>
+                  {BUYBACK_CROP_CATEGORIES.map((cat) => {
+                    const isSelected = cropCategory === cat.key;
+                    return (
+                      <TouchableOpacity
+                        key={cat.key}
+                        activeOpacity={0.82}
+                        onPress={() => handleSelectCategory(cat.key)}
+                        style={[
+                          styles.inputChip,
+                          isDark && styles.inputChipDark,
+                          isSelected && styles.inputChipSelected,
+                          isSelected && isDark && styles.inputChipSelectedDark,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.inputChipText,
+                            isDark && styles.inputChipTextDark,
+                            isSelected && styles.inputChipTextSelected,
+                          ]}
+                        >
+                          {cat.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.coverPreviewWrap}>
+                  <ImageBackground
+                    source={coverPreviewSource}
+                    style={styles.coverPreviewBanner}
+                    resizeMode="cover"
+                  >
+                    <LinearGradient
+                      colors={['rgba(10, 22, 13, 0.22)', 'rgba(8, 22, 12, 0.82)']}
+                      style={styles.coverPreviewGradient}
+                    >
+                      <View style={styles.coverPreviewBadge}>
+                        <Text style={styles.coverPreviewBadgeText}>Card Cover Preview</Text>
+                      </View>
+                      <Text style={styles.coverPreviewTitle} numberOfLines={1}>
+                        {targetCrop.trim() || `${BUYBACK_CROP_CATEGORIES.find((c) => c.key === cropCategory)?.label || 'Crop'} Program`}
+                      </Text>
+                    </LinearGradient>
+                  </ImageBackground>
+                </View>
 
                 {/* Inputs supplied */}
                 <Text
@@ -804,5 +897,40 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '600',
     color: '#C2410C',
+  },
+  coverPreviewWrap: {
+    marginTop: 12,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E5E1D6',
+  },
+  coverPreviewBanner: {
+    height: 82,
+    width: '100%',
+  },
+  coverPreviewGradient: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  coverPreviewBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(247, 245, 240, 0.9)',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  coverPreviewBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#1F3424',
+  },
+  coverPreviewTitle: {
+    fontSize: 16.5,
+    fontWeight: '600',
+    color: '#FFFFFF',
+    fontFamily: SERIF_FONT,
   },
 });
