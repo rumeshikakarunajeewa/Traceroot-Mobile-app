@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase';
 import { BuyerProfile } from '../types/buyer.types';
 import { SupplierProfileData } from '../types/supplier.types';
 import { uploadAvatar } from './storage.service';
+import { ratingsService } from './ratings.service';
 
 function getInitials(name?: string | null): string {
   if (!name || !name.trim()) return ' ';
@@ -53,8 +54,8 @@ class ProfilesService {
         console.warn('Error fetching buyer_profiles:', buyerError.message);
       }
 
-      // 3. Fetch real live order and contract counts
-      const [ordersRes, contractsRes] = await Promise.all([
+      // 3. Fetch real live order, contract, and rating counts
+      const [ordersRes, contractsRes, ratingSummary] = await Promise.all([
         supabase
           .from('buyer_orders')
           .select('id', { count: 'exact', head: true })
@@ -63,6 +64,7 @@ class ProfilesService {
           .from('contracts')
           .select('id', { count: 'exact', head: true })
           .eq('buyer_id', userId),
+        ratingsService.getUserRatingSummary(userId),
       ]);
 
       const fullName = profile?.full_name?.trim() || ' ';
@@ -70,11 +72,11 @@ class ProfilesService {
       const phone = profile?.phone?.trim() || ' ';
       const company = buyerProfile?.company_name?.trim() || ' ';
       const businessType = buyerProfile?.buyer_type?.trim() || 'supermarket';
-      const district = buyerProfile?.district?.trim() || buyerProfile?.address?.trim() || ' ';
-      const province = buyerProfile?.province?.trim() || ' ';
-      const country = buyerProfile?.country?.trim() || 'Sri Lanka';
+      const district = buyerProfile?.district?.trim() || buyerProfile?.address?.trim() || '';
+      const province = buyerProfile?.province?.trim() || '';
+      const country = buyerProfile?.country?.trim() || '';
       const address = buyerProfile?.address?.trim() || '';
-      const coordinates = buyerProfile?.coordinates?.trim() || ' ';
+      const coordinates = buyerProfile?.coordinates?.trim() || '';
       const latitude =
         buyerProfile?.latitude !== undefined && buyerProfile?.latitude !== null
           ? Number(buyerProfile.latitude)
@@ -107,6 +109,15 @@ class ProfilesService {
         kgSourced: '0 kg',
         trustScore: buyerProfile?.trust_score ?? 85,
         trustScoreLabel: buyerProfile?.trust_score_label || 'Verified Buyer',
+        rating:
+          ratingSummary.totalRatings > 0
+            ? ratingSummary.averageRating
+            : buyerProfile?.rating != null
+            ? Number(buyerProfile.rating)
+            : profile?.rating != null
+            ? Number(profile.rating)
+            : 0,
+        ratingCount: ratingSummary.totalRatings,
         trustScoreDetail: 'Standard rating for verified accounts',
         phone,
         email,
@@ -302,8 +313,8 @@ class ProfilesService {
         console.warn('Error fetching supplier_profiles:', supplierError.message);
       }
 
-      // 3. Fetch real live counts from catalogue_items and supplier_orders
-      const [productsRes, ordersRes] = await Promise.all([
+      // 3. Fetch real live counts from catalogue_items, supplier_orders, and user_ratings
+      const [productsRes, ordersRes, ratingSummary] = await Promise.all([
         supabase
           .from('catalogue_items')
           .select('id', { count: 'exact', head: true })
@@ -312,6 +323,7 @@ class ProfilesService {
           .from('supplier_orders')
           .select('farmer_id')
           .eq('supplier_id', userId),
+        ratingsService.getUserRatingSummary(userId),
       ]);
 
       const distinctFarmers = new Set(
@@ -325,10 +337,21 @@ class ProfilesService {
       const store = supplierProfile?.address?.trim() || ' ';
       const licence = supplierProfile?.br_number?.trim() || ' ';
       const bio = supplierProfile?.description?.trim() || profile?.bio?.trim() || ' ';
-      const district = supplierProfile?.district?.trim() || store;
-      const province = supplierProfile?.province?.trim() || ' ';
+      const district = supplierProfile?.district?.trim() || profile?.district?.trim() || '';
+      const province = supplierProfile?.province?.trim() || profile?.province?.trim() || '';
+      const coordinates = supplierProfile?.coordinates?.trim() || profile?.coordinates?.trim() || '';
+      const latitude = supplierProfile?.latitude ? Number(supplierProfile.latitude) : undefined;
+      const longitude = supplierProfile?.longitude ? Number(supplierProfile.longitude) : undefined;
+      const address = supplierProfile?.address?.trim() || store;
       const category = supplierProfile?.category || 'Buy-back partner';
-      const rating = supplierProfile?.rating ? Number(supplierProfile.rating) : 5.0;
+      const rating =
+        ratingSummary.totalRatings > 0
+          ? ratingSummary.averageRating
+          : supplierProfile?.rating != null
+          ? Number(supplierProfile.rating)
+          : profile?.rating != null
+          ? Number(profile.rating)
+          : 0;
 
       const avatarUrl = profile?.avatar_url
         ? { uri: profile.avatar_url }
@@ -342,12 +365,16 @@ class ProfilesService {
         isVerified: profile?.is_verified ?? false,
         district,
         province,
-        coordinates: ' ',
+        coordinates,
+        latitude,
+        longitude,
+        address,
         partnerTag: category,
         bio,
         productsCount: productsRes.count || 0,
         farmersCount: distinctFarmers,
         rating,
+        ratingCount: ratingSummary.totalRatings,
         trustScore: 94,
         trustScoreSubtitle: 'Verified agricultural supplier',
         phone,
@@ -412,6 +439,12 @@ class ProfilesService {
       if (data.bio !== undefined) {
         profileUpdates.bio = data.bio.trim();
       }
+      if (data.district !== undefined) {
+        profileUpdates.district = data.district.trim();
+      }
+      if (data.province !== undefined) {
+        profileUpdates.province = data.province.trim();
+      }
       if (finalAvatarUrl !== undefined) {
         profileUpdates.avatar_url = finalAvatarUrl;
       }
@@ -441,8 +474,8 @@ class ProfilesService {
       if (data.name !== undefined) {
         supplierUpdates.company_name = data.name.trim();
       }
-      if (data.store !== undefined) {
-        supplierUpdates.address = data.store.trim();
+      if (data.store !== undefined || data.address !== undefined) {
+        supplierUpdates.address = (data.store || data.address || '').trim();
       }
       if (data.licence !== undefined) {
         supplierUpdates.br_number = data.licence.trim();
@@ -453,10 +486,31 @@ class ProfilesService {
       if (data.district !== undefined) {
         supplierUpdates.district = data.district.trim();
       }
+      if (data.province !== undefined) {
+        supplierUpdates.province = data.province.trim();
+      }
+      if (data.coordinates !== undefined) {
+        supplierUpdates.coordinates = data.coordinates.trim();
+      }
+      if (data.latitude !== undefined) {
+        supplierUpdates.latitude = data.latitude;
+      }
+      if (data.longitude !== undefined) {
+        supplierUpdates.longitude = data.longitude;
+      }
 
-      const { error: sErr } = await supabase
+      let { error: sErr } = await supabase
         .from('supplier_profiles')
         .upsert(supplierUpdates);
+
+      if (sErr && (sErr.message?.includes('coordinates') || sErr.message?.includes('latitude') || sErr.message?.includes('longitude'))) {
+        // Fallback without coordinates columns if table hasn't run migration 019
+        delete supplierUpdates.coordinates;
+        delete supplierUpdates.latitude;
+        delete supplierUpdates.longitude;
+        const retry = await supabase.from('supplier_profiles').upsert(supplierUpdates);
+        sErr = retry.error;
+      }
 
       if (sErr) {
         console.error('Error updating supplier_profiles table:', sErr.message);

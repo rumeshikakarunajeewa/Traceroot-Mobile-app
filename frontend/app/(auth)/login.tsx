@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Platform,
   Animated,
   Easing,
+  ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
@@ -17,8 +18,39 @@ import { AppButton } from '../../src/components/common/AppButton';
 import { AppInput } from '../../src/components/common/AppInput';
 import { colors, spacing, typography, radius } from '../../src/lib/theme';
 import { authService } from '../../src/services/auth.service';
+import { GoogleRoleConfirmModal } from '../../src/components/auth/GoogleRoleConfirmModal';
+import { isAdminIdentifier } from '../../src/constants/adminConfig';
+import {
+  validateEmailSyntaxAndDomain,
+  validateRealEmail,
+} from '../../src/utils/emailValidation';
 
 type Role = 'farmer' | 'buyer' | 'supplier';
+
+interface RoleCardProps {
+  type: Role;
+  title: string;
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  isSelected: boolean;
+  onSelect: (type: Role) => void;
+}
+
+function RoleCard({ type, title, icon, isSelected, onSelect }: RoleCardProps) {
+  return (
+    <TouchableOpacity
+      style={[styles.roleCard, isSelected && styles.roleCardSelected]}
+      onPress={() => onSelect(type)}
+      activeOpacity={0.75}
+    >
+      <MaterialCommunityIcons
+        name={icon}
+        size={24}
+        color={isSelected ? colors.button.accent : colors.text.inverse}
+      />
+      <Text style={[styles.roleText, isSelected && styles.roleTextSelected]}>{title}</Text>
+    </TouchableOpacity>
+  );
+}
 
 export default function LoginScreen() {
   const [role, setRole] = useState<Role>('buyer'); // Default to buyer as requested
@@ -26,14 +58,16 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isRoleModalVisible, setIsRoleModalVisible] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Animations
-  const bgScale = useRef(new Animated.Value(1)).current;
-  const slideAnim = useRef(new Animated.Value(20)).current;
-  const titleAnim = useRef(new Animated.Value(0)).current;
-  const rolesAnim = useRef(new Animated.Value(0)).current;
-  const formAnim = useRef(new Animated.Value(0)).current;
+  const [bgScale] = useState(() => new Animated.Value(1));
+  const [slideAnim] = useState(() => new Animated.Value(20));
+  const [titleAnim] = useState(() => new Animated.Value(0));
+  const [rolesAnim] = useState(() => new Animated.Value(0));
+  const [formAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(bgScale, {
@@ -56,16 +90,22 @@ export default function LoginScreen() {
         }),
       ]),
     ]).start();
-  }, []);
+  }, [bgScale, formAnim, rolesAnim, slideAnim, titleAnim]);
 
   const validate = () => {
     let valid = true;
     let newErrors: Record<string, string> = {};
 
     const trimmedInput = email.trim();
-    if (!trimmedInput || trimmedInput.length < 3) {
-      newErrors.email = 'Please enter a valid email or username.';
+    if (!trimmedInput) {
+      newErrors.email = 'Email address is required.';
       valid = false;
+    } else if (!isAdminIdentifier(trimmedInput)) {
+      const emailCheck = validateEmailSyntaxAndDomain(trimmedInput);
+      if (!emailCheck.valid) {
+        newErrors.email = emailCheck.error || 'Please enter a valid real email address.';
+        valid = false;
+      }
     }
     if (password.length < 4) {
       newErrors.password = 'Please enter your password.';
@@ -82,8 +122,24 @@ export default function LoginScreen() {
     setIsLoading(true);
     setAuthError(null);
 
+    const trimmedInput = email.trim();
+    let normalizedLoginEmail = trimmedInput;
+
+    if (!isAdminIdentifier(trimmedInput)) {
+      const realEmailCheck = await validateRealEmail(trimmedInput);
+      if (!realEmailCheck.valid) {
+        setIsLoading(false);
+        setErrors((prev) => ({
+          ...prev,
+          email: realEmailCheck.error || 'Please enter a valid real email address.',
+        }));
+        return;
+      }
+      normalizedLoginEmail = realEmailCheck.normalizedEmail;
+    }
+
     const result = await authService.signIn({
-      email,
+      email: normalizedLoginEmail,
       password,
       selectedRole: role,
     });
@@ -116,8 +172,41 @@ export default function LoginScreen() {
   };
 
   const handleGoogleAuth = () => {
-    // If logged in via Google, navigate directly to role's dashboard
-    navigateToRoleHome(role);
+    setAuthError(null);
+    setIsRoleModalVisible(true);
+  };
+
+  const handleConfirmGoogleAuth = async (confirmedRole: Role) => {
+    setIsGoogleLoading(true);
+    setAuthError(null);
+
+    const result = await authService.signInWithGoogle({ selectedRole: confirmedRole });
+    setIsGoogleLoading(false);
+    setIsRoleModalVisible(false);
+
+    if (result.error) {
+      if (
+        result.error.toLowerCase().includes('cancelled') ||
+        result.error.toLowerCase().includes('dismiss')
+      ) {
+        return;
+      }
+      setAuthError(result.error);
+      return;
+    }
+
+    if (Platform.OS === 'web') {
+      // On web, signInWithOAuth initiates full-page redirect to Google consent screen
+      return;
+    }
+
+    if (result.actualRole === 'admin' || result.profile?.role === 'admin') {
+      router.replace('/(admin)');
+      return;
+    }
+
+    const targetRole = (result.actualRole || result.profile?.role || confirmedRole) as Role;
+    navigateToRoleHome(targetRole);
   };
 
   const handleSignUp = () => {
@@ -128,33 +217,9 @@ export default function LoginScreen() {
     router.push('/(auth)/forgot-password');
   };
 
-  const RoleCard = ({
-    type,
-    title,
-    icon,
-  }: {
-    type: Role;
-    title: string;
-    icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  }) => {
-    const isSelected = role === type;
-    return (
-      <TouchableOpacity
-        style={[styles.roleCard, isSelected && styles.roleCardSelected]}
-        onPress={() => {
-          setRole(type);
-          setAuthError(null);
-        }}
-        activeOpacity={0.75}
-      >
-        <MaterialCommunityIcons
-          name={icon}
-          size={24}
-          color={isSelected ? colors.button.accent : colors.text.inverse}
-        />
-        <Text style={[styles.roleText, isSelected && styles.roleTextSelected]}>{title}</Text>
-      </TouchableOpacity>
-    );
+  const handleRoleSelect = (selected: Role) => {
+    setRole(selected);
+    setAuthError(null);
   };
 
   return (
@@ -186,9 +251,27 @@ export default function LoginScreen() {
           <Animated.View style={[{ opacity: rolesAnim }, styles.rolesSection]}>
             <Text style={styles.label}>SIGN IN AS</Text>
             <View style={styles.rolesRow}>
-              <RoleCard type="buyer" title="Buyer" icon="cart-outline" />
-              <RoleCard type="farmer" title="Farmer" icon="tractor" />
-              <RoleCard type="supplier" title="Supplier" icon="storefront-outline" />
+              <RoleCard
+                type="buyer"
+                title="Buyer"
+                icon="cart-outline"
+                isSelected={role === 'buyer'}
+                onSelect={handleRoleSelect}
+              />
+              <RoleCard
+                type="farmer"
+                title="Farmer"
+                icon="tractor"
+                isSelected={role === 'farmer'}
+                onSelect={handleRoleSelect}
+              />
+              <RoleCard
+                type="supplier"
+                title="Supplier"
+                icon="storefront-outline"
+                isSelected={role === 'supplier'}
+                onSelect={handleRoleSelect}
+              />
             </View>
           </Animated.View>
 
@@ -201,11 +284,16 @@ export default function LoginScreen() {
           >
             <AppInput
               icon="email-outline"
-              placeholder="Email or Username"
+              placeholder="Email"
               keyboardType="email-address"
               autoCapitalize="none"
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (errors.email) {
+                  setErrors((prev) => ({ ...prev, email: '' }));
+                }
+              }}
               error={errors.email}
             />
 
@@ -247,16 +335,34 @@ export default function LoginScreen() {
             </View>
 
             {/* Google Authentication */}
-            <TouchableOpacity style={styles.googleBtn} onPress={handleGoogleAuth}>
-              <View style={styles.googleIconCircle}>
-                <Text style={{ fontWeight: 'bold', color: colors.primary }}>G</Text>
-              </View>
-              <Text style={styles.googleText}>Continue with Google</Text>
+            <TouchableOpacity
+              style={[
+                styles.googleBtn,
+                (isLoading || isGoogleLoading) && styles.googleBtnDisabled,
+              ]}
+              onPress={handleGoogleAuth}
+              disabled={isLoading || isGoogleLoading}
+              activeOpacity={0.8}
+            >
+              {isGoogleLoading ? (
+                <ActivityIndicator
+                  size="small"
+                  color={colors.primary}
+                  style={{ marginRight: spacing.sm }}
+                />
+              ) : (
+                <View style={styles.googleIconCircle}>
+                  <Text style={{ fontWeight: 'bold', color: colors.primary }}>G</Text>
+                </View>
+              )}
+              <Text style={styles.googleText}>
+                {isGoogleLoading ? 'Connecting to Google...' : 'Continue with Google'}
+              </Text>
             </TouchableOpacity>
 
             {/* Link to Sign Up */}
             <View style={styles.signUpRow}>
-              <Text style={styles.signUpText}>Don't have an account? </Text>
+              <Text style={styles.signUpText}>{"Don't have an account? "}</Text>
               <TouchableOpacity onPress={handleSignUp}>
                 <Text style={styles.signUpLink}>Sign up</Text>
               </TouchableOpacity>
@@ -264,6 +370,14 @@ export default function LoginScreen() {
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <GoogleRoleConfirmModal
+        visible={isRoleModalVisible}
+        initialRole={role}
+        isLoading={isGoogleLoading}
+        onConfirm={handleConfirmGoogleAuth}
+        onClose={() => setIsRoleModalVisible(false)}
+      />
     </View>
   );
 }
@@ -385,6 +499,9 @@ const styles = StyleSheet.create({
     height: 54,
     borderRadius: radius.full,
     marginBottom: spacing.lg,
+  },
+  googleBtnDisabled: {
+    opacity: 0.65,
   },
   googleIconCircle: {
     width: 26,

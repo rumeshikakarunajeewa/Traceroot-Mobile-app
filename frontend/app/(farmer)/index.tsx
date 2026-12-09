@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, usePathname } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { FarmerWeatherCard } from '../../src/components/farmer/FarmerWeatherCard';
@@ -26,13 +26,11 @@ import { UpcomingCard } from '../../src/components/farmer/UpcomingCard';
 import { PhotoOptionsModal } from '../../src/components/farmer/PhotoOptionsModal';
 import { AddNewCropModal } from '../../src/components/farmer/AddNewCropModal';
 import {
-  mockFarmerProfile,
   mockWeatherMetrics,
   mockFarmerStats,
   mockQuickFeatures,
-  mockUpcomingItems,
 } from '../../src/constants/farmerMockData';
-import { FieldItem, RecentRecordItem, UpcomingItem } from '../../src/types/farmer.types';
+import { FieldItem, UpcomingItem } from '../../src/types/farmer.types';
 import {
   useCropsStore,
   updateFieldPhoto,
@@ -42,6 +40,9 @@ import {
 } from '../../src/store/cropStore';
 import { useFarmerProfile, refreshFarmerProfile } from '../../src/store/farmerProfileStore';
 import { useDarkMode } from '../../src/store/uiStore';
+import { useAuth } from '../../src/hooks/useAuth';
+import { supabase } from '../../src/lib/supabase';
+import { BuybackAgreement, contractsService } from '../../src/services/contracts.service';
 
 export default function FarmerHomeScreen() {
   const [isDark] = useDarkMode();
@@ -65,36 +66,104 @@ export default function FarmerHomeScreen() {
   const [photoModalVisible, setPhotoModalVisible] = useState(false);
   const [selectedFieldForPhoto, setSelectedFieldForPhoto] = useState<FieldItem | null>(null);
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
+  const { farmerId } = useAuth();
+  const [buybacks, setBuybacks] = useState<BuybackAgreement[]>([]);
+
+  const loadFarmerBuybacks = useCallback(async () => {
+    try {
+      let uid = farmerId;
+      if (!uid || uid === 'farmer-1') {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.user?.id) {
+          uid = session.user.id;
+        }
+      }
+      if (!uid) return;
+      const rows = await contractsService.getFarmerBuybacks(uid);
+      setBuybacks(rows);
+    } catch (err) {
+      console.warn('[Dashboard] Error fetching farmer buybacks:', err);
+    }
+  }, [farmerId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadFarmerBuybacks();
+    }, [loadFarmerBuybacks])
+  );
+
+  useEffect(() => {
+    const uid = farmerId && farmerId !== 'farmer-1' ? farmerId : undefined;
+    if (!uid) return;
+    const unsub = contractsService.subscribeToBuybacks(uid, () => {
+      void loadFarmerBuybacks();
+    });
+    return () => {
+      unsub();
+    };
+  }, [farmerId, loadFarmerBuybacks]);
+
+  const pendingBuybacksCount = useMemo(
+    () => buybacks.filter((b) => b.status === 'pending').length,
+    [buybacks]
+  );
+
+  const acceptedBuybacksCount = useMemo(
+    () => buybacks.filter((b) => b.status === 'active').length,
+    [buybacks]
+  );
 
   const categories = ['All', 'Carrots', 'Vegetable', 'Fruit'];
 
+  // Dynamic upcoming tasks derived from active fields
+  const upcomingTasks: UpcomingItem[] = useMemo(() => {
+    return fields
+      .filter((f) => f.daysToHarvest <= 14)
+      .map((f) => ({
+        id: `up-${f.id}`,
+        title:
+          f.daysToHarvest <= 0
+            ? `${f.cropName} is ready to harvest`
+            : `${f.cropName} approaching harvest`,
+        subtitle:
+          f.daysToHarvest <= 0 ? 'Ready today' : `Est. in ${f.daysToHarvest} days`,
+        iconType: 'stage' as const,
+        iconColor: f.daysToHarvest <= 0 ? '#166534' : '#9C6339',
+        iconBg: f.daysToHarvest <= 0 ? '#DCFCE7' : '#F9EDE3',
+        cropId: f.id,
+        route: `/harvests/${f.id}`,
+      }));
+  }, [fields]);
+
   // Staggered Entrance Animations
-  const headerFade = useRef(new Animated.Value(0)).current;
-  const headerSlide = useRef(new Animated.Value(-15)).current;
-  const weatherFade = useRef(new Animated.Value(0)).current;
-  const weatherSlide = useRef(new Animated.Value(20)).current;
-  const statsFade = useRef(new Animated.Value(0)).current;
-  const statsSlide = useRef(new Animated.Value(20)).current;
-  const actionsFade = useRef(new Animated.Value(0)).current;
-  const actionsSlide = useRef(new Animated.Value(25)).current;
-  const journeyFade = useRef(new Animated.Value(0)).current;
-  const journeySlide = useRef(new Animated.Value(30)).current;
-  const recordsFade = useRef(new Animated.Value(0)).current;
-  const recordsSlide = useRef(new Animated.Value(30)).current;
-  const upcomingFade = useRef(new Animated.Value(0)).current;
-  const upcomingSlide = useRef(new Animated.Value(30)).current;
+  const [headerFade] = useState(() => new Animated.Value(0));
+  const [headerSlide] = useState(() => new Animated.Value(-15));
+  const [weatherFade] = useState(() => new Animated.Value(0));
+  const [weatherSlide] = useState(() => new Animated.Value(20));
+  const [statsFade] = useState(() => new Animated.Value(0));
+  const [statsSlide] = useState(() => new Animated.Value(20));
+  const [actionsFade] = useState(() => new Animated.Value(0));
+  const [actionsSlide] = useState(() => new Animated.Value(25));
+  const [journeyFade] = useState(() => new Animated.Value(0));
+  const [journeySlide] = useState(() => new Animated.Value(30));
+  const [recordsFade] = useState(() => new Animated.Value(0));
+  const [recordsSlide] = useState(() => new Animated.Value(30));
+  const [upcomingFade] = useState(() => new Animated.Value(0));
+  const [upcomingSlide] = useState(() => new Animated.Value(30));
 
   // Summary numbers count-up animated values
-  const countCropsAnim = useRef(new Animated.Value(0)).current;
-  const countRecordsAnim = useRef(new Animated.Value(0)).current;
-  const countHarvestAnim = useRef(new Animated.Value(0)).current;
+  const [countCropsAnim] = useState(() => new Animated.Value(0));
+  const [countRecordsAnim] = useState(() => new Animated.Value(0));
+  const [countHarvestAnim] = useState(() => new Animated.Value(0));
 
   const [displayCrops, setDisplayCrops] = useState(0);
   const [displayRecords, setDisplayRecords] = useState(0);
   const [displayHarvest, setDisplayHarvest] = useState(0);
 
   // Button Press Feedback Animations
-  const recordBtnScale = useRef(new Animated.Value(1)).current;
+  const [recordBtnScale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     // 1. Staggered section entrances
@@ -170,6 +239,7 @@ export default function FarmerHomeScreen() {
       countRecordsAnim.removeAllListeners();
       countHarvestAnim.removeAllListeners();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Update counts whenever crops list or records update in reactive store
@@ -198,7 +268,7 @@ export default function FarmerHomeScreen() {
         useNativeDriver: false,
       }),
     ]).start();
-  }, [fields, records]);
+  }, [fields, records, countCropsAnim, countHarvestAnim, countRecordsAnim]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -207,6 +277,7 @@ export default function FarmerHomeScreen() {
         syncFarmerHarvests(),
         syncFarmerRecords(),
         refreshFarmerProfile(),
+        loadFarmerBuybacks(),
       ]);
     } catch (err) {
       console.warn('[Dashboard] Refresh error:', err);
@@ -362,15 +433,34 @@ export default function FarmerHomeScreen() {
               activeOpacity={0.8}
               onPress={() => router.push('/(farmer)/profile' as any)}
             >
-              <Image
-                source={{ uri: farmerProfile.avatarUrl || mockFarmerProfile.avatarUrl }}
-                style={styles.avatarImg}
-              />
+              {farmerProfile.avatarUrl ? (
+                <Image
+                  source={{ uri: farmerProfile.avatarUrl }}
+                  style={styles.avatarImg}
+                />
+              ) : (
+                <View
+                  style={[
+                    styles.avatarImg,
+                    {
+                      backgroundColor: isDark ? '#1C3B24' : '#1E3C25',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    },
+                  ]}
+                >
+                  <Text style={{ color: '#E5EFE7', fontWeight: '700', fontSize: 16 }}>
+                    {(farmerProfile.fullName || 'F').charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
             </TouchableOpacity>
 
             <View style={styles.greetingTextGroup}>
               <Text style={[styles.welcomeSub, isDark && styles.welcomeSubDark]}>Welcome back! 🍃</Text>
-              <Text style={[styles.farmerName, isDark && styles.farmerNameDark]}>{farmerProfile.fullName || mockFarmerProfile.fullName}</Text>
+              <Text style={[styles.farmerName, isDark && styles.farmerNameDark]}>
+                {farmerProfile.fullName || 'Farmer'}
+              </Text>
             </View>
           </View>
 
@@ -463,7 +553,7 @@ export default function FarmerHomeScreen() {
               <View style={styles.addRecordTextGroup}>
                 <Text style={styles.addRecordTitle}>Add a record</Text>
                 <Text style={styles.addRecordSubtitle}>
-                  Capture live photo evidence of today's work
+                  Capture live photo evidence of today&apos;s work
                 </Text>
               </View>
 
@@ -473,6 +563,57 @@ export default function FarmerHomeScreen() {
             </TouchableOpacity>
           </Animated.View>
         </Animated.View>
+
+        {/* 4b. Live Supplier Buyback Agreements Banner */}
+        {buybacks.length > 0 && (
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={() => router.push('/(farmer)/suppliers/buybacks' as any)}
+            style={[
+              styles.buybackBanner,
+              isDark && styles.buybackBannerDark,
+              pendingBuybacksCount > 0 && styles.buybackBannerPending,
+              pendingBuybacksCount > 0 && isDark && styles.buybackBannerPendingDark,
+            ]}
+          >
+            <View
+              style={[
+                styles.buybackIconCircle,
+                isDark && styles.buybackIconCircleDark,
+                pendingBuybacksCount > 0 && styles.buybackIconCirclePending,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="handshake-outline"
+                size={20}
+                color={
+                  pendingBuybacksCount > 0
+                    ? '#D97706'
+                    : isDark
+                      ? '#4ADE80'
+                      : '#1E4D2B'
+                }
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.buybackBannerTitle, isDark && styles.buybackBannerTitleDark]}>
+                {pendingBuybacksCount > 0
+                  ? `${pendingBuybacksCount} New Buyback Agreement${pendingBuybacksCount > 1 ? 's' : ''}`
+                  : 'Buyback Agreements'}
+              </Text>
+              <Text style={[styles.buybackBannerSub, isDark && styles.buybackBannerSubDark]}>
+                {pendingBuybacksCount > 0
+                  ? 'Tap to review terms and accept or reject'
+                  : `${acceptedBuybacksCount} accepted contract${acceptedBuybacksCount === 1 ? '' : 's'} with suppliers`}
+              </Text>
+            </View>
+            <Feather
+              name="chevron-right"
+              size={18}
+              color={isDark ? '#9CB3A0' : '#4A634E'}
+            />
+          </TouchableOpacity>
+        )}
 
         {/* 5. Three Rounded Quick Action Cards (Crops, Trace, Supplier catalogue) */}
         <Animated.View
@@ -814,9 +955,9 @@ export default function FarmerHomeScreen() {
           <Text style={[styles.upcomingSectionTitle, isDark && styles.upcomingSectionTitleDark]}>Upcoming</Text>
 
           {/* Upcoming stacked card */}
-          {mockUpcomingItems.length > 0 ? (
+          {upcomingTasks.length > 0 ? (
             <UpcomingCard
-              items={mockUpcomingItems}
+              items={upcomingTasks}
               onItemPress={(item) => {
                 if (item.route) {
                   router.push(item.route as any);
@@ -829,13 +970,13 @@ export default function FarmerHomeScreen() {
               }}
             />
           ) : (
-            <View style={styles.emptyJourneyCard}>
-              <View style={styles.emptyIconCircle}>
-                <Ionicons name="time-outline" size={24} color="#52785B" />
+            <View style={[styles.emptyJourneyCard, isDark && styles.emptyJourneyCardDark]}>
+              <View style={[styles.emptyIconCircle, isDark && styles.emptyIconCircleDark]}>
+                <Ionicons name="time-outline" size={24} color={isDark ? '#4ADE80' : '#52785B'} />
               </View>
-              <Text style={styles.emptyJourneyTitle}>No upcoming tasks</Text>
-              <Text style={styles.emptyJourneySub}>
-                Projected crop stage changes and buyer notifications will appear here.
+              <Text style={[styles.emptyJourneyTitle, isDark && styles.emptyJourneyTitleDark]}>No upcoming tasks</Text>
+              <Text style={[styles.emptyJourneySub, isDark && styles.emptyJourneySubDark]}>
+                Projected crop stage changes and harvest dates will appear here.
               </Text>
             </View>
           )}
@@ -1437,5 +1578,59 @@ const styles = StyleSheet.create({
   },
   emptyJourneySubDark: {
     color: '#9CB3A0',
+  },
+  buybackBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E5DFD2',
+  },
+  buybackBannerDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#283D2C',
+  },
+  buybackBannerPending: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  buybackBannerPendingDark: {
+    backgroundColor: '#292211',
+    borderColor: '#5C4414',
+  },
+  buybackIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#EAF4EC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buybackIconCircleDark: {
+    backgroundColor: '#223626',
+  },
+  buybackIconCirclePending: {
+    backgroundColor: '#FEF3C7',
+  },
+  buybackBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#16351E',
+  },
+  buybackBannerTitleDark: {
+    color: '#F0F5F1',
+  },
+  buybackBannerSub: {
+    fontSize: 12,
+    color: '#5B6F5F',
+    marginTop: 1,
+  },
+  buybackBannerSubDark: {
+    color: '#A5BBA8',
   },
 });

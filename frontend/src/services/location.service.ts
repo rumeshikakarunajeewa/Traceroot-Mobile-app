@@ -58,12 +58,13 @@ export function formatCoordinates(lat: number, lng: number): string {
 }
 
 /**
- * Parses a coordinates string or resolves district fallback to extract numeric lat & lng
+ * Attempts to parse a coordinates string or resolve district coordinates.
+ * Returns null when no location has been provided (never invents a default city).
  */
-export function parseCoordinates(
+export function tryParseCoordinates(
   coordinatesStr?: string | null,
   districtName?: string | null
-): { latitude: number; longitude: number } {
+): { latitude: number; longitude: number } | null {
   if (coordinatesStr && coordinatesStr.trim()) {
     // Check format like "6.9271° N, 79.8612° E" or "6.9271, 79.8612"
     const cleaned = coordinatesStr.replace(/[°NSEW]/gi, '').trim();
@@ -87,8 +88,17 @@ export function parseCoordinates(
     }
   }
 
-  // Default to Colombo center
-  return { latitude: 6.9271, longitude: 79.8612 };
+  return null;
+}
+
+/**
+ * Parses a coordinates string or resolves district fallback to extract numeric lat & lng
+ */
+export function parseCoordinates(
+  coordinatesStr?: string | null,
+  districtName?: string | null
+): { latitude: number; longitude: number } {
+  return tryParseCoordinates(coordinatesStr, districtName) ?? { latitude: 6.9271, longitude: 79.8612 };
 }
 
 /**
@@ -139,18 +149,18 @@ export async function getCurrentGpsLocation(): Promise<LocationResult> {
     const { latitude, longitude } = position.coords;
     const formattedCoords = formatCoordinates(latitude, longitude);
 
-    let district = 'Colombo';
-    let province = 'Western Province';
-    let country = 'Sri Lanka';
+    let district = '';
+    let province = '';
+    let country = '';
     let address = '';
 
     try {
       const reverseList = await Location.reverseGeocodeAsync({ latitude, longitude });
       if (reverseList && reverseList.length > 0) {
         const item = reverseList[0];
-        country = item.country || 'Sri Lanka';
-        province = item.region || item.subregion || 'Western Province';
-        district = item.city || item.subregion || item.district || 'Colombo';
+        country = item.country || '';
+        province = item.region || item.subregion || '';
+        district = item.city || item.subregion || item.district || '';
 
         const addressParts = [
           item.streetNumber,

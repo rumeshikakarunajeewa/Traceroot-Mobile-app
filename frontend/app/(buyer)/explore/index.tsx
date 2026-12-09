@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,27 +10,71 @@ import {
   Platform,
   RefreshControl,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, router } from 'expo-router';
 
-import { mockProduceListings } from '../../../src/constants/buyerMockData';
 import { ProduceListing, FarmingType } from '../../../src/types/buyer.types';
 import { BuyerMarketCard } from '../../../src/components/buyer/BuyerMarketCard';
+import { ordersService } from '../../../src/services/orders.service';
+import { useAuth } from '../../../src/store/authStore';
+import { authService } from '../../../src/services/auth.service';
+import { useDarkMode } from '../../../src/store/uiStore';
 
 type FilterType = 'all' | FarmingType;
 
 export default function BuyerExploreScreen() {
+  const [isDark] = useDarkMode();
+  const { user } = useAuth();
   const params = useLocalSearchParams<{ search?: string; crop?: string }>();
   const [searchQuery, setSearchQuery] = useState(params.search || params.crop || '');
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
+  const [listings, setListings] = useState<ProduceListing[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
 
+  // Load real produce listings from Supabase
+  const loadListings = useCallback(async () => {
+    try {
+      const data = await ordersService.fetchMarketplaceListings();
+      if (Array.isArray(data)) {
+        setListings(data);
+      }
+    } catch (err) {
+      console.warn('Failed to load marketplace listings from Supabase:', err);
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    ordersService
+      .fetchMarketplaceListings()
+      .then((data) => {
+        if (isMounted && Array.isArray(data)) {
+          setListings(data);
+        }
+      })
+      .catch((err) => {
+        console.warn('Failed to load marketplace listings from Supabase:', err);
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // Filter listings based on search input & farming type filter
   const filteredListings = useMemo(() => {
-    return mockProduceListings.filter((item) => {
+    return listings.filter((item) => {
       // 1. Farming type filter
       if (selectedFilter !== 'all' && item.farmingType !== selectedFilter) {
         return false;
@@ -45,21 +89,76 @@ export default function BuyerExploreScreen() {
         item.location.toLowerCase().includes(q)
       );
     });
-  }, [searchQuery, selectedFilter]);
+  }, [listings, searchQuery, selectedFilter]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 800);
+    loadListings();
   };
 
   const handleCardPress = (listing: ProduceListing) => {
+    const orderQty = Math.min(50, listing.quantityKg || 50);
     Alert.alert(
       listing.cropName,
-      `Farmer: ${listing.farmerName}\nLocation: ${listing.location}\nAvailable: ${listing.quantityKg} kg\nPrice: ${listing.currency} ${listing.pricePerKg}/kg\nCompleted Stages: ${listing.completedStages}/${listing.totalStages}\n\nWould you like to initiate a Forward Contract with this farmer?`,
+      `Farmer: ${listing.farmerName}\nLocation: ${listing.location}\nAvailable: ${listing.quantityKg} kg\nPrice: ${listing.currency} ${listing.pricePerKg}/kg\nCompleted Stages: ${listing.completedStages}/${listing.totalStages}\n\nWould you like to place an order or initiate a contract?`,
       [
         { text: 'Cancel', style: 'cancel' },
+        {
+          text: `Place Order (${orderQty} kg)`,
+          onPress: async () => {
+            const buyerId = user?.id || (await authService.getSession())?.user?.id;
+            if (!buyerId) {
+              Alert.alert('Authentication Required', 'Please log in as a buyer to place orders.');
+              return;
+            }
+            try {
+              const res = await ordersService.placeBuyerOrder({
+                buyerId,
+                cropId: listing.id,
+                farmerId: listing.farmerId,
+                quantity: orderQty,
+                unitPrice: listing.pricePerKg,
+                cropName: listing.cropName,
+                deadline: 'Within 7 business days',
+              });
+              if (res.success) {
+                Alert.alert(
+                  'Order Placed! 🌿',
+                  `Your order for ${orderQty} kg ${listing.cropName} (Order #${res.orderId}) has been sent to ${listing.farmerName}.`,
+                  [
+                    { text: 'Keep Browsing', style: 'cancel' },
+                    {
+                      text: 'View My Orders',
+                      onPress: () => router.push('/(buyer)/orders'),
+                    },
+                  ]
+                );
+                loadListings();
+              } else {
+                Alert.alert('Order Failed', res.error || 'Could not place order. Please try again.');
+              }
+            } catch (err: any) {
+              Alert.alert('Error', err?.message || 'Failed to place order');
+            }
+          },
+        },
+        {
+          text: 'Message Farmer',
+          onPress: () => {
+            if (listing.farmerId) {
+              router.push({
+                pathname: '/(buyer)/messages/[userId]',
+                params: {
+                  userId: listing.farmerId,
+                  name: listing.farmerName,
+                  category: 'Request',
+                },
+              } as any);
+            } else {
+              router.push('/(buyer)/messages' as any);
+            }
+          },
+        },
         {
           text: 'Initiate Contract',
           onPress: () => {
@@ -89,8 +188,8 @@ export default function BuyerExploreScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F4F1EA" />
+    <SafeAreaView style={[styles.safeArea, isDark && styles.safeAreaDark]} edges={['top']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       <ScrollView
         style={styles.scrollView}
@@ -100,7 +199,7 @@ export default function BuyerExploreScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#3E6142"
+            tintColor={isDark ? '#4ADE80' : '#3E6142'}
           />
         }
       >
@@ -110,31 +209,38 @@ export default function BuyerExploreScreen() {
         <View style={styles.header}>
           {/* Subtitle with leaf icon */}
           <View style={styles.subtitleRow}>
-            <Ionicons name="leaf-outline" size={14} color="#4A654F" />
-            <Text style={styles.subtitleText}>Verified produce from traced farms</Text>
+            <Ionicons name="leaf-outline" size={14} color={isDark ? '#4ADE80' : '#4A654F'} />
+            <Text style={[styles.subtitleText, isDark && styles.subtitleTextDark]}>
+              Verified produce from traced farms
+            </Text>
           </View>
 
           {/* Main Title */}
-          <Text style={styles.titleText}>Marketplace</Text>
+          <Text style={[styles.titleText, isDark && styles.titleTextDark]}>Marketplace</Text>
         </View>
 
         {/* ========================================================
             2. SEARCH BAR
            ======================================================== */}
-        <View style={styles.searchContainer}>
-          <Ionicons name="search-outline" size={18} color="#859787" style={styles.searchIcon} />
+        <View style={[styles.searchContainer, isDark && styles.searchContainerDark]}>
+          <Ionicons
+            name="search-outline"
+            size={18}
+            color={isDark ? '#8EA790' : '#859787'}
+            style={styles.searchIcon}
+          />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Search crops, farmers..."
-            placeholderTextColor="#859787"
-            style={styles.searchInput}
+            placeholderTextColor={isDark ? '#8EA790' : '#859787'}
+            style={[styles.searchInput, isDark && styles.searchInputDark]}
             returnKeyType="search"
             clearButtonMode="while-editing"
           />
           {searchQuery.length > 0 && Platform.OS !== 'ios' && (
             <TouchableOpacity onPress={handleClearSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close-circle" size={18} color="#859787" />
+              <Ionicons name="close-circle" size={18} color={isDark ? '#8EA790' : '#859787'} />
             </TouchableOpacity>
           )}
         </View>
@@ -149,13 +255,17 @@ export default function BuyerExploreScreen() {
             onPress={() => setSelectedFilter('all')}
             style={[
               styles.filterPill,
-              selectedFilter === 'all' ? styles.filterPillActive : styles.filterPillInactive,
+              selectedFilter === 'all'
+                ? styles.filterPillActive
+                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
             ]}
           >
             <Text
               style={[
                 styles.filterText,
-                selectedFilter === 'all' ? styles.filterTextActive : styles.filterTextInactive,
+                selectedFilter === 'all'
+                  ? styles.filterTextActive
+                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
               ]}
             >
               All Types
@@ -168,13 +278,17 @@ export default function BuyerExploreScreen() {
             onPress={() => setSelectedFilter('greenhouse')}
             style={[
               styles.filterPill,
-              selectedFilter === 'greenhouse' ? styles.filterPillActive : styles.filterPillInactive,
+              selectedFilter === 'greenhouse'
+                ? styles.filterPillActive
+                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
             ]}
           >
             <Text
               style={[
                 styles.filterText,
-                selectedFilter === 'greenhouse' ? styles.filterTextActive : styles.filterTextInactive,
+                selectedFilter === 'greenhouse'
+                  ? styles.filterTextActive
+                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
               ]}
             >
               🏡 Greenhouse
@@ -187,13 +301,17 @@ export default function BuyerExploreScreen() {
             onPress={() => setSelectedFilter('open-field')}
             style={[
               styles.filterPill,
-              selectedFilter === 'open-field' ? styles.filterPillActive : styles.filterPillInactive,
+              selectedFilter === 'open-field'
+                ? styles.filterPillActive
+                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
             ]}
           >
             <Text
               style={[
                 styles.filterText,
-                selectedFilter === 'open-field' ? styles.filterTextActive : styles.filterTextInactive,
+                selectedFilter === 'open-field'
+                  ? styles.filterTextActive
+                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
               ]}
             >
               🌽 Open-field
@@ -212,22 +330,33 @@ export default function BuyerExploreScreen() {
               setSearchQuery('');
             }}
           >
-            <Text style={styles.countText}>
+            <Text style={[styles.countText, isDark && styles.countTextDark]}>
               {filteredListings.length}{' '}
               {filteredListings.length === 1 ? 'verified listing' : 'verified listings'}
             </Text>
           </TouchableOpacity>
 
           <View style={styles.tracedBadge}>
-            <MaterialCommunityIcons name="shield-check-outline" size={15} color="#5D7060" />
-            <Text style={styles.tracedText}>All traced</Text>
+            <MaterialCommunityIcons
+              name="shield-check-outline"
+              size={15}
+              color={isDark ? '#4ADE80' : '#5D7060'}
+            />
+            <Text style={[styles.tracedText, isDark && styles.tracedTextDark]}>All traced</Text>
           </View>
         </View>
 
         {/* ========================================================
             5. PRODUCE LISTINGS CARDS
            ======================================================== */}
-        {filteredListings.length > 0 ? (
+        {isLoading && listings.length === 0 ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={isDark ? '#4ADE80' : '#3E6142'} />
+            <Text style={[styles.loadingText, isDark && styles.loadingTextDark]}>
+              Loading farmer produce...
+            </Text>
+          </View>
+        ) : filteredListings.length > 0 ? (
           filteredListings.map((listing) => (
             <BuyerMarketCard
               key={listing.id}
@@ -239,13 +368,19 @@ export default function BuyerExploreScreen() {
           ))
         ) : (
           <View style={styles.emptyContainer}>
-            <MaterialCommunityIcons name="sprout-outline" size={48} color="#9BAAA0" />
-            <Text style={styles.emptyTitle}>No matching listings found</Text>
-            <Text style={styles.emptySubtitle}>
+            <MaterialCommunityIcons
+              name="sprout-outline"
+              size={48}
+              color={isDark ? '#4ADE80' : '#9BAAA0'}
+            />
+            <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
+              No matching listings found
+            </Text>
+            <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
               Try adjusting your search query or selecting &quot;All Types&quot;
             </Text>
             <TouchableOpacity
-              style={styles.resetButton}
+              style={[styles.resetButton, isDark && styles.resetButtonDark]}
               onPress={() => {
                 setSearchQuery('');
                 setSelectedFilter('all');
@@ -391,6 +526,19 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
+  /* Loading State */
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#5B6F5E',
+    fontWeight: '500',
+  },
+
   /* Empty State */
   emptyContainer: {
     alignItems: 'center',
@@ -421,5 +569,48 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
+  },
+
+  /* Dark Mode Overrides */
+  safeAreaDark: {
+    backgroundColor: '#0E1710',
+  },
+  subtitleTextDark: {
+    color: '#98B39B',
+  },
+  titleTextDark: {
+    color: '#F0F5F1',
+  },
+  searchContainerDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  searchInputDark: {
+    color: '#F0F5F1',
+  },
+  filterPillInactiveDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  filterTextInactiveDark: {
+    color: '#98B39B',
+  },
+  countTextDark: {
+    color: '#F0F5F1',
+  },
+  tracedTextDark: {
+    color: '#98B39B',
+  },
+  loadingTextDark: {
+    color: '#98B39B',
+  },
+  emptyTitleDark: {
+    color: '#F0F5F1',
+  },
+  emptySubtitleDark: {
+    color: '#98B39B',
+  },
+  resetButtonDark: {
+    backgroundColor: '#2E6930',
   },
 });

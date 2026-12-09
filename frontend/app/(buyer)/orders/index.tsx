@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,45 +9,127 @@ import {
   Platform,
   RefreshControl,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 
-import { mockBuyerOrders } from '../../../src/constants/buyerMockData';
-import { BuyerOrderItem, OrderStatus } from '../../../src/types/buyer.types';
+import { BuyerOrderItem, BuyerOrder } from '../../../src/types/buyer.types';
 import { BuyerOrderCard } from '../../../src/components/buyer/BuyerOrderCard';
+import { ordersService } from '../../../src/services/orders.service';
+import { useAuth } from '../../../src/store/authStore';
+import { authService } from '../../../src/services/auth.service';
+import { useDarkMode } from '../../../src/store/uiStore';
 
 type FilterTab = 'All' | 'Growing' | 'Pending' | 'Delivered';
 
+function toBuyerOrderItem(order: BuyerOrder): BuyerOrderItem {
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber || order.id,
+    cropName: order.cropName,
+    quantityKg: order.quantityKg,
+    pricePerKg: order.pricePerKg,
+    totalPrice: order.totalPrice,
+    currency: order.currency || 'LKR',
+    farmerName: order.farmerName,
+    location: order.location,
+    status: order.status,
+    farmingType: order.farmingType,
+    deliveryDateEst: order.estimatedDelivery || 'In Progress',
+    progressPercentage: order.progressPercentage || 25,
+    completedStages: order.stagesCount ?? (order.status === 'Delivered' ? 5 : order.status === 'Growing' ? 3 : 1),
+    totalStages: 5,
+    lockedRecordsCount: order.recordsCount ?? 8,
+    imageUrl: order.imageUrl,
+  };
+}
+
 export default function BuyerOrdersScreen() {
+  const [isDark] = useDarkMode();
+  const { user } = useAuth();
+  const [orders, setOrders] = useState<BuyerOrderItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedFilter, setSelectedFilter] = useState<FilterTab>('All');
   const [refreshing, setRefreshing] = useState(false);
 
+  // Load live orders from Supabase
+  const loadOrders = useCallback(async () => {
+    try {
+      const buyerId = user?.id || (await authService.getSession())?.user?.id;
+      if (!buyerId) {
+        setOrders([]);
+        return;
+      }
+      const liveOrders = await ordersService.fetchBuyerOrders(buyerId);
+      if (Array.isArray(liveOrders)) {
+        setOrders(liveOrders.map(toBuyerOrderItem));
+      }
+    } catch (err) {
+      console.warn('Failed to load live buyer orders from Supabase:', err);
+    } finally {
+      setIsLoading(false);
+      setRefreshing(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    let isMounted = true;
+    (async () => {
+      const buyerId = user?.id || (await authService.getSession())?.user?.id;
+      if (!buyerId) {
+        if (isMounted) {
+          setOrders([]);
+          setIsLoading(false);
+        }
+        return;
+      }
+      try {
+        const liveOrders = await ordersService.fetchBuyerOrders(buyerId);
+        if (isMounted && Array.isArray(liveOrders)) {
+          setOrders(liveOrders.map(toBuyerOrderItem));
+        }
+      } catch (err) {
+        console.warn('Failed to load live buyer orders from Supabase:', err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    })();
+
+    // Real-time subscription to order updates made by farmers
+    const unsubscribe = ordersService.subscribeToOrders({ buyerId: user?.id }, () => {
+      loadOrders();
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [user, loadOrders]);
+
   // Counts for each tab badge
   const counts = useMemo(() => {
-    const growingCount = mockBuyerOrders.filter((o) => o.status === 'Growing').length;
-    const pendingCount = mockBuyerOrders.filter((o) => o.status === 'Pending').length;
-    const deliveredCount = mockBuyerOrders.filter((o) => o.status === 'Delivered').length;
+    const growingCount = orders.filter((o) => o.status === 'Growing').length;
+    const pendingCount = orders.filter((o) => o.status === 'Pending').length;
+    const deliveredCount = orders.filter((o) => o.status === 'Delivered').length;
     return {
-      all: mockBuyerOrders.length,
+      all: orders.length,
       growing: growingCount,
       pending: pendingCount,
       delivered: deliveredCount,
     };
-  }, []);
+  }, [orders]);
 
   // Filtered orders list
   const filteredOrders = useMemo(() => {
-    if (selectedFilter === 'All') return mockBuyerOrders;
-    return mockBuyerOrders.filter((o) => o.status === selectedFilter);
-  }, [selectedFilter]);
+    if (selectedFilter === 'All') return orders;
+    return orders.filter((o) => o.status === selectedFilter);
+  }, [orders, selectedFilter]);
 
   const onRefresh = () => {
     setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 800);
+    loadOrders();
   };
 
   const handleCropJourney = (order: BuyerOrderItem) => {
@@ -57,9 +139,9 @@ export default function BuyerOrdersScreen() {
       [
         { text: 'Close', style: 'cancel' },
         {
-          text: 'View Farm Profile',
+          text: 'View Full Timeline',
           onPress: () => {
-            router.push('/(buyer)/explore');
+            router.push(`/(buyer)/orders/${order.id}` as any);
           },
         },
       ]
@@ -75,8 +157,8 @@ export default function BuyerOrdersScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F4F1EA" />
+    <SafeAreaView style={[styles.safeArea, isDark && styles.safeAreaDark]} edges={['top']}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       <ScrollView
         style={styles.scrollView}
@@ -86,7 +168,7 @@ export default function BuyerOrdersScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#3E6142"
+            tintColor={isDark ? '#4ADE80' : '#3E6142'}
           />
         }
       >
@@ -95,17 +177,17 @@ export default function BuyerOrdersScreen() {
            ======================================================== */}
         <View style={styles.headerRow}>
           {/* Left: Basket Icon Button */}
-          <View style={styles.headerLeftBtn}>
+          <View style={[styles.headerLeftBtn, isDark && styles.headerLeftBtnDark]}>
             <MaterialCommunityIcons name="basket-outline" size={22} color="#FFFFFF" />
           </View>
 
           {/* Center: Title & Subtitle */}
           <View style={styles.headerTitleContainer}>
-            <Text style={styles.subtitleText}>Purchase history</Text>
+            <Text style={[styles.subtitleText, isDark && styles.subtitleTextDark]}>Purchase history</Text>
             <View style={styles.titleRow}>
-              <Text style={styles.titleText}>My </Text>
-              <View style={styles.highlightWrapper}>
-                <Text style={styles.titleHighlightText}>Orders</Text>
+              <Text style={[styles.titleText, isDark && styles.titleTextDark]}>My </Text>
+              <View style={[styles.highlightWrapper, isDark && styles.highlightWrapperDark]}>
+                <Text style={[styles.titleHighlightText, isDark && styles.titleHighlightTextDark]}>Orders</Text>
               </View>
             </View>
           </View>
@@ -114,7 +196,7 @@ export default function BuyerOrdersScreen() {
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => handleScanPress()}
-            style={styles.headerRightBtn}
+            style={[styles.headerRightBtn, isDark && styles.headerRightBtnDark]}
           >
             <MaterialCommunityIcons name="camera-outline" size={20} color="#FFFFFF" />
           </TouchableOpacity>
@@ -123,7 +205,7 @@ export default function BuyerOrdersScreen() {
         {/* ========================================================
             2. DARK FOREST GREEN STATS SUMMARY CARD
            ======================================================== */}
-        <View style={styles.statsCard}>
+        <View style={[styles.statsCard, isDark && styles.statsCardDark]}>
           {/* Stat 1: Orders */}
           <View style={styles.statColumn}>
             <MaterialCommunityIcons
@@ -132,7 +214,7 @@ export default function BuyerOrdersScreen() {
               color="#97AFA0"
               style={styles.statIcon}
             />
-            <Text style={styles.statValue}>3</Text>
+            <Text style={styles.statValue}>{counts.all}</Text>
             <Text style={styles.statLabel}>Orders</Text>
           </View>
 
@@ -144,7 +226,7 @@ export default function BuyerOrdersScreen() {
               color="#97AFA0"
               style={styles.statIcon}
             />
-            <Text style={styles.statValue}>1</Text>
+            <Text style={styles.statValue}>{counts.growing}</Text>
             <Text style={styles.statLabel}>Growing</Text>
           </View>
 
@@ -156,7 +238,12 @@ export default function BuyerOrdersScreen() {
               color="#C0D7C9"
               style={styles.statIcon}
             />
-            <Text style={styles.statValue}>9k</Text>
+            <Text style={styles.statValue}>
+              {(() => {
+                const total = orders.reduce((acc, o) => acc + (o.totalPrice || 0), 0);
+                return total >= 1000 ? `${Math.round(total / 1000)}k` : `${total}`;
+              })()}
+            </Text>
             <Text style={styles.statLabel}>LKR spent</Text>
           </View>
         </View>
@@ -175,7 +262,9 @@ export default function BuyerOrdersScreen() {
             onPress={() => setSelectedFilter('All')}
             style={[
               styles.filterPill,
-              selectedFilter === 'All' ? styles.filterPillActive : styles.filterPillInactive,
+              selectedFilter === 'All'
+                ? styles.filterPillActive
+                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
             ]}
           >
             <Text
@@ -183,20 +272,22 @@ export default function BuyerOrdersScreen() {
                 styles.filterPillText,
                 selectedFilter === 'All'
                   ? styles.filterTextActive
-                  : styles.filterTextInactive,
+                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
               ]}
             >
               All
             </Text>
           </TouchableOpacity>
 
-          {/* Growing 1 */}
+          {/* Growing */}
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => setSelectedFilter('Growing')}
             style={[
               styles.filterPill,
-              selectedFilter === 'Growing' ? styles.filterPillActive : styles.filterPillInactive,
+              selectedFilter === 'Growing'
+                ? styles.filterPillActive
+                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
             ]}
           >
             <Text
@@ -204,20 +295,22 @@ export default function BuyerOrdersScreen() {
                 styles.filterPillText,
                 selectedFilter === 'Growing'
                   ? styles.filterTextActive
-                  : styles.filterTextInactive,
+                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
               ]}
             >
               Growing {counts.growing}
             </Text>
           </TouchableOpacity>
 
-          {/* Pending 1 */}
+          {/* Pending */}
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => setSelectedFilter('Pending')}
             style={[
               styles.filterPill,
-              selectedFilter === 'Pending' ? styles.filterPillActive : styles.filterPillInactive,
+              selectedFilter === 'Pending'
+                ? styles.filterPillActive
+                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
             ]}
           >
             <Text
@@ -225,20 +318,22 @@ export default function BuyerOrdersScreen() {
                 styles.filterPillText,
                 selectedFilter === 'Pending'
                   ? styles.filterTextActive
-                  : styles.filterTextInactive,
+                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
               ]}
             >
               Pending {counts.pending}
             </Text>
           </TouchableOpacity>
 
-          {/* Delivered 1 */}
+          {/* Delivered */}
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => setSelectedFilter('Delivered')}
             style={[
               styles.filterPill,
-              selectedFilter === 'Delivered' ? styles.filterPillActive : styles.filterPillInactive,
+              selectedFilter === 'Delivered'
+                ? styles.filterPillActive
+                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
             ]}
           >
             <Text
@@ -246,7 +341,7 @@ export default function BuyerOrdersScreen() {
                 styles.filterPillText,
                 selectedFilter === 'Delivered'
                   ? styles.filterTextActive
-                  : styles.filterTextInactive,
+                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
               ]}
             >
               Delivered {counts.delivered}
@@ -257,14 +352,16 @@ export default function BuyerOrdersScreen() {
         {/* ========================================================
             4. ORANGE AWAITING CONFIRMATION ALERT BANNER
            ======================================================== */}
-        {(selectedFilter === 'All' || selectedFilter === 'Pending') && (
-          <View style={styles.alertBanner}>
+        {(selectedFilter === 'All' || selectedFilter === 'Pending') && counts.pending > 0 && (
+          <View style={[styles.alertBanner, isDark && styles.alertBannerDark]}>
             <View style={styles.alertIconCircle}>
               <MaterialCommunityIcons name="bell-outline" size={17} color="#FFFFFF" />
             </View>
             <View style={styles.alertTextContainer}>
-              <Text style={styles.alertTitle}>1 order awaiting confirmation</Text>
-              <Text style={styles.alertSubtitle}>
+              <Text style={[styles.alertTitle, isDark && styles.alertTitleDark]}>
+                {counts.pending} {counts.pending === 1 ? 'order' : 'orders'} awaiting confirmation
+              </Text>
+              <Text style={[styles.alertSubtitle, isDark && styles.alertSubtitleDark]}>
                 Farmers usually confirm within 24 hours
               </Text>
             </View>
@@ -275,22 +372,55 @@ export default function BuyerOrdersScreen() {
             5. ORDER CARDS LIST
            ======================================================== */}
         <View style={styles.ordersList}>
-          {filteredOrders.length > 0 ? (
+          {isLoading && orders.length === 0 ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={isDark ? '#4ADE80' : '#436647'} />
+              <Text style={[styles.loadingText, isDark && styles.loadingTextDark]}>
+                Loading your orders...
+              </Text>
+            </View>
+          ) : filteredOrders.length > 0 ? (
             filteredOrders.map((order, idx) => (
               <BuyerOrderCard
                 key={order.id}
                 order={order}
-                initiallyExpanded={idx === 0} // First order (Tomato/Growing) expanded by default as in design
+                initiallyExpanded={idx === 0}
                 onCropJourneyPress={handleCropJourney}
                 onScanPress={handleScanPress}
               />
             ))
+          ) : orders.length === 0 ? (
+            <View style={styles.emptyContainer}>
+              <MaterialCommunityIcons
+                name="clipboard-text-outline"
+                size={52}
+                color={isDark ? '#4ADE80' : '#8A9E8E'}
+              />
+              <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>No Orders Yet</Text>
+              <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
+                You haven&apos;t placed any produce orders with farmers yet. Explore our verified marketplace to source fresh harvest!
+              </Text>
+              <TouchableOpacity
+                style={[styles.browseButton, isDark && styles.browseButtonDark]}
+                activeOpacity={0.85}
+                onPress={() => router.push('/(buyer)/explore')}
+              >
+                <MaterialCommunityIcons name="basket-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                <Text style={styles.browseButtonText}>Browse Marketplace</Text>
+              </TouchableOpacity>
+            </View>
           ) : (
             <View style={styles.emptyContainer}>
-              <MaterialCommunityIcons name="basket-off-outline" size={44} color="#9BAAA0" />
-              <Text style={styles.emptyTitle}>No orders in this category</Text>
+              <MaterialCommunityIcons
+                name="basket-off-outline"
+                size={44}
+                color={isDark ? '#4ADE80' : '#9BAAA0'}
+              />
+              <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
+                No orders in this category
+              </Text>
               <TouchableOpacity
-                style={styles.resetButton}
+                style={[styles.resetButton, isDark && styles.resetButtonDark]}
                 onPress={() => setSelectedFilter('All')}
               >
                 <Text style={styles.resetButtonText}>View All Orders</Text>
@@ -511,6 +641,17 @@ const styles = StyleSheet.create({
   ordersList: {
     marginTop: 2,
   },
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#4B6350',
+    fontWeight: '500',
+  },
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -518,11 +659,38 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '600',
+    fontSize: 17,
+    fontWeight: '700',
     color: '#283D2B',
-    marginTop: 10,
-    marginBottom: 16,
+    marginTop: 12,
+    marginBottom: 6,
+  },
+  emptySubtitle: {
+    fontSize: 13,
+    color: '#657D6A',
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 20,
+    maxWidth: 300,
+  },
+  browseButton: {
+    backgroundColor: '#3E6142',
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#3E6142',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 5,
+    elevation: 3,
+  },
+  browseButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   resetButton: {
     backgroundColor: '#436647',
@@ -534,5 +702,67 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
+  },
+
+  /* Dark Mode Overrides */
+  safeAreaDark: {
+    backgroundColor: '#0E1710',
+  },
+  headerLeftBtnDark: {
+    backgroundColor: '#2E6930',
+  },
+  subtitleTextDark: {
+    color: '#98B39B',
+  },
+  titleTextDark: {
+    color: '#F0F5F1',
+  },
+  highlightWrapperDark: {
+    backgroundColor: '#203924',
+  },
+  titleHighlightTextDark: {
+    color: '#4ADE80',
+  },
+  headerRightBtnDark: {
+    backgroundColor: '#18271C',
+    borderWidth: 1,
+    borderColor: '#263B2B',
+  },
+  statsCardDark: {
+    backgroundColor: '#142517',
+    borderWidth: 1,
+    borderColor: '#263B2B',
+  },
+  filterPillInactiveDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  filterTextInactiveDark: {
+    color: '#98B39B',
+  },
+  alertBannerDark: {
+    backgroundColor: '#2B1F16',
+    borderColor: '#4A311D',
+  },
+  alertTitleDark: {
+    color: '#FDE8D7',
+  },
+  alertSubtitleDark: {
+    color: '#FDBA74',
+  },
+  loadingTextDark: {
+    color: '#98B39B',
+  },
+  emptyTitleDark: {
+    color: '#F0F5F1',
+  },
+  emptySubtitleDark: {
+    color: '#98B39B',
+  },
+  browseButtonDark: {
+    backgroundColor: '#2E6930',
+  },
+  resetButtonDark: {
+    backgroundColor: '#2E6930',
   },
 });

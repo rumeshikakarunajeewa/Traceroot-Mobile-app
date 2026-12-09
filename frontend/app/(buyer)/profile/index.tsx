@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,30 +11,194 @@ import {
   ImageBackground,
   Switch,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 
-import { mockBuyerProfile } from '../../../src/constants/buyerMockData';
+import { BuyerProfile } from '../../../src/types/buyer.types';
+import { BuyerEditProfileModal } from '../../../src/components/buyer/BuyerEditProfileModal';
+import { profilesService } from '../../../src/services/profiles.service';
+import { useAuth } from '../../../src/store/authStore';
+import { useDarkMode } from '../../../src/store/uiStore';
+import {
+  tryParseCoordinates,
+  getStaticMapUrl,
+  openInNativeMaps,
+  formatCoordinates,
+} from '../../../src/services/location.service';
+import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
 
 type ProfileTab = 'About' | 'Orders' | 'Saved' | 'Documents';
 
 export default function BuyerProfileScreen() {
-  const profile = mockBuyerProfile;
+  const { user, profile: authProfile } = useAuth();
+  const userName = authProfile?.full_name || user?.user_metadata?.full_name || 'Buyer';
+  const userInitials =
+    userName
+      .split(' ')
+      .filter(Boolean)
+      .map((p: string) => p[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase() || 'B';
+
+  const [profile, setProfile] = useState<BuyerProfile>({
+    id: user?.id || '',
+    fullName: userName,
+    initials: userInitials,
+    isVerified: false,
+    roleTitle: 'Wholesale Buyer',
+    company: '',
+    district: '',
+    province: '',
+    country: '',
+    address: '',
+    bio: '',
+    ordersCount: 0,
+    contractsCount: 0,
+    kgSourced: '0 kg',
+    trustScore: 85,
+    trustScoreLabel: 'Verified Buyer',
+    rating: 0,
+    ratingCount: 0,
+    trustScoreDetail: 'Active account on TraceRoot',
+    trustDescription: 'New active buyer account',
+    phone: authProfile?.phone || user?.phone || '',
+    email: user?.email || '',
+    businessType: 'Retailer / Wholesaler',
+    registrationId: '',
+  });
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('About');
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useDarkMode();
   const [notifications, setNotifications] = useState(true);
 
-  const handleEditPress = () => {
-    Alert.alert(
-      'Edit Profile',
-      'Update your company info, contact phone, or delivery district.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Save Changes', onPress: () => Alert.alert('Profile Updated', 'Your profile details have been saved.') },
-      ]
+  useEffect(() => {
+    let isMounted = true;
+    if (user?.id) {
+      profilesService
+        .getBuyerProfile(user.id)
+        .then((remote) => {
+          if (isMounted && remote) {
+            setProfile((prev) => ({
+              ...prev,
+              ...remote,
+            }));
+          }
+        })
+        .catch((err) => {
+          console.warn('Failed to load buyer profile from Supabase:', err);
+        });
+      const unsubRatings = ratingsService.subscribeToUserRatings(user.id, () => {
+        void profilesService.getBuyerProfile(user.id).then((remote) => {
+          if (isMounted && remote) {
+            setProfile((prev) => ({
+              ...prev,
+              ...remote,
+            }));
+          }
+        });
+      });
+      return () => {
+        isMounted = false;
+        unsubRatings();
+      };
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [user]);
+
+  const handleRefresh = async () => {
+    if (!user?.id) return;
+    setRefreshing(true);
+    try {
+      const remote = await profilesService.getBuyerProfile(user.id);
+      if (remote) {
+        setProfile((prev) => ({
+          ...prev,
+          ...remote,
+        }));
+      }
+    } catch (err) {
+      console.warn('Failed to refresh buyer profile from Supabase:', err);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const coords = tryParseCoordinates(profile.coordinates, profile.district);
+  const effectiveLat = profile.latitude ?? coords?.latitude;
+  const effectiveLng = profile.longitude ?? coords?.longitude;
+  const hasCoordinates = effectiveLat !== undefined && effectiveLng !== undefined;
+  const staticMapUrl = hasCoordinates
+    ? getStaticMapUrl(effectiveLat, effectiveLng, 13, 260, 220)
+    : null;
+  const locationLabel =
+    [profile.district, profile.province].filter((s) => s && s.trim()).join(', ') ||
+    'No location added';
+  const displayCoords =
+    profile.coordinates && profile.coordinates.trim()
+      ? profile.coordinates.trim()
+      : hasCoordinates
+      ? formatCoordinates(effectiveLat, effectiveLng)
+      : 'Tap Edit to add your location details';
+
+  const handleOpenMap = () => {
+    if (!hasCoordinates) {
+      handleEditPress();
+      return;
+    }
+    openInNativeMaps(
+      effectiveLat,
+      effectiveLng,
+      profile.company || profile.fullName || 'Buyer Location'
     );
+  };
+
+  const handleEditPress = () => {
+    setIsEditModalVisible(true);
+  };
+
+  const handleSaveProfile = async (
+    updatedProfile: Partial<BuyerProfile>,
+    localAvatarUri?: string,
+    avatarBase64?: string
+  ) => {
+    setIsSaving(true);
+    try {
+      if (user?.id) {
+        const result = await profilesService.updateBuyerProfile(
+          user.id,
+          updatedProfile,
+          localAvatarUri,
+          avatarBase64
+        );
+        if (!result.success) {
+          Alert.alert('Update Failed', result.error || 'Failed to update buyer profile.');
+          setIsSaving(false);
+          return;
+        }
+        if (result.avatarUrl) {
+          updatedProfile.avatarUrl = result.avatarUrl;
+        }
+      }
+
+      setProfile((prev) => ({
+        ...prev,
+        ...updatedProfile,
+      }));
+      setIsEditModalVisible(false);
+      Alert.alert('Profile Updated', 'Your profile details have been saved successfully.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'An unexpected error occurred while saving.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleLogout = () => {
@@ -66,13 +230,21 @@ export default function BuyerProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F4F1EA" />
+    <SafeAreaView style={[styles.safeArea, darkMode && styles.safeAreaDark]} edges={['top']}>
+      <StatusBar barStyle={darkMode ? 'light-content' : 'dark-content'} />
 
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={darkMode ? '#4ADE80' : '#436647'}
+            colors={['#436647']}
+          />
+        }
       >
         {/* ========================================================
             1. TOP HEADER WITH BACK BUTTON, TITLE & EDIT BUTTON
@@ -82,19 +254,19 @@ export default function BuyerProfileScreen() {
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => router.back()}
-            style={styles.backButton}
+            style={[styles.backButton, darkMode && styles.backButtonDark]}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Ionicons name="chevron-back" size={20} color="#1F2937" />
+            <Ionicons name="chevron-back" size={20} color={darkMode ? '#F0F5F1' : '#1F2937'} />
           </TouchableOpacity>
 
           {/* Title & Subtitle */}
           <View style={styles.titleContainer}>
-            <Text style={styles.subtitleText}>Your account 🌿</Text>
+            <Text style={[styles.subtitleText, darkMode && styles.subtitleTextDark]}>Your account 🌿</Text>
             <View style={styles.titleRow}>
-              <Text style={styles.titleText}>My </Text>
-              <View style={styles.highlightWrapper}>
-                <Text style={styles.titleHighlightText}>Profile</Text>
+              <Text style={[styles.titleText, darkMode && styles.titleTextDark]}>My </Text>
+              <View style={[styles.highlightWrapper, darkMode && styles.highlightWrapperDark]}>
+                <Text style={[styles.titleHighlightText, darkMode && styles.titleHighlightTextDark]}>Profile</Text>
               </View>
             </View>
           </View>
@@ -150,12 +322,14 @@ export default function BuyerProfileScreen() {
                   </Text>
 
                   {/* Location & Organization */}
-                  <View style={styles.heroLocRow}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={13} color="#D4E3D8" />
-                    <Text style={styles.heroLocText} numberOfLines={1}>
-                      {profile.district} · {profile.company}
-                    </Text>
-                  </View>
+                  {(profile.district?.trim() || profile.company?.trim()) ? (
+                    <View style={styles.heroLocRow}>
+                      <MaterialCommunityIcons name="map-marker-outline" size={13} color="#D4E3D8" />
+                      <Text style={styles.heroLocText} numberOfLines={1}>
+                        {[profile.district?.trim(), profile.company?.trim()].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
               </View>
 
@@ -186,27 +360,88 @@ export default function BuyerProfileScreen() {
                   <Text style={styles.statNumber}>{profile.kgSourced}</Text>
                   <Text style={styles.statLabel}>kg sourced</Text>
                 </View>
+
+                {/* Rating */}
+                <View style={styles.statColumn}>
+                  <MaterialCommunityIcons name="star-outline" size={15} color="#D4E2D8" />
+                  <Text style={styles.statNumber}>{formatRatingScore(profile.rating)}</Text>
+                  <Text style={styles.statLabel}>Rating</Text>
+                </View>
               </View>
             </View>
           </ImageBackground>
         </View>
 
         {/* ========================================================
-            3. TRUST SCORE CARD
+            3. DEEP FOREST GREEN LOCATION CARD WITH REAL SMALL MAP
            ======================================================== */}
-        <View style={styles.trustScoreCard}>
-          {/* Circular Gauge Ring */}
-          <View style={styles.gaugeCircle}>
-            <Text style={styles.gaugeNumber}>{profile.trustScore || 96}</Text>
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={handleOpenMap}
+          style={[styles.locationCard, darkMode && styles.locationCardDark]}
+        >
+          {/* Left Column info */}
+          <View style={styles.locationContent}>
+            <View style={styles.locationTagRow}>
+              <MaterialCommunityIcons
+                name="map-marker-radius-outline"
+                size={15}
+                color="#A6C5A8"
+                style={styles.locPin}
+              />
+              <Text style={styles.locationTag}>Real Location</Text>
+            </View>
+
+            <Text style={styles.locationTitle}>{locationLabel}</Text>
+            {(profile.company?.trim() || profile.province?.trim()) ? (
+              <Text style={styles.locationSubtitle} numberOfLines={2}>
+                {profile.company?.trim() || profile.province?.trim()}
+              </Text>
+            ) : null}
+            <Text style={styles.coordinates}>{displayCoords}</Text>
+
+            <View style={styles.openMapActionRow}>
+              <Text style={styles.openMapActionText}>
+                {hasCoordinates ? 'Open in Maps' : 'Add Location'}
+              </Text>
+              <MaterialCommunityIcons name="chevron-right" size={14} color="#A6C5A8" />
+            </View>
           </View>
 
-          {/* Right Trust Details */}
-          <View style={styles.trustDetailsColumn}>
-            <Text style={styles.trustKicker}>Trust score</Text>
-            <Text style={styles.trustRatingTitle}>{profile.trustRating || 'Exemplary'}</Text>
-            <Text style={styles.trustSubtitle}>{profile.trustDescription}</Text>
-          </View>
-        </View>
+          {/* Right Column: Small Map Preview of Real Location */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleOpenMap}
+            style={styles.miniMapContainer}
+            accessibilityLabel={hasCoordinates ? 'Open small map in native maps' : 'Add location details'}
+          >
+            {staticMapUrl ? (
+              <>
+                <Image
+                  source={{ uri: staticMapUrl }}
+                  style={styles.miniMapImage}
+                  resizeMode="cover"
+                />
+                <View style={styles.miniMapOverlay} />
+                {/* Centered Location Pin Marker */}
+                <View style={styles.miniMapPinWrapper}>
+                  <View style={styles.miniMapPinPulse} />
+                  <MaterialCommunityIcons name="map-marker" size={24} color="#F97316" />
+                </View>
+                {/* Small Map Tag Badge */}
+                <View style={styles.miniMapBadge}>
+                  <MaterialCommunityIcons name="open-in-new" size={10} color="#FFFFFF" style={{ marginRight: 2 }} />
+                  <Text style={styles.miniMapBadgeText}>MAP</Text>
+                </View>
+              </>
+            ) : (
+              <View style={styles.miniMapPinWrapper}>
+                <MaterialCommunityIcons name="map-marker-plus-outline" size={28} color="#A6C5A8" />
+                <Text style={[styles.miniMapBadgeText, { marginTop: 4 }]}>SET</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        </TouchableOpacity>
 
         {/* ========================================================
             4. HORIZONTAL FILTER TABS (About, Orders, Saved, Documents)
@@ -221,13 +456,17 @@ export default function BuyerProfileScreen() {
                 onPress={() => handleTabChange(tab)}
                 style={[
                   styles.tabPill,
-                  isActive ? styles.tabPillActive : styles.tabPillInactive,
+                  isActive
+                    ? styles.tabPillActive
+                    : [styles.tabPillInactive, darkMode && styles.tabPillInactiveDark],
                 ]}
               >
                 <Text
                   style={[
                     styles.tabPillText,
-                    isActive ? styles.tabTextActive : styles.tabTextInactive,
+                    isActive
+                      ? styles.tabTextActive
+                      : [styles.tabTextInactive, darkMode && styles.tabTextInactiveDark],
                   ]}
                 >
                   {tab}
@@ -240,112 +479,91 @@ export default function BuyerProfileScreen() {
         {/* ========================================================
             5. CONTACT & BUSINESS DETAILS CARD
            ======================================================== */}
-        <View style={styles.detailsCard}>
+        <View style={[styles.detailsCard, darkMode && styles.detailsCardDark]}>
           {/* Phone */}
-          <View style={styles.detailRow}>
+          <View style={[styles.detailRow, darkMode && styles.detailRowDark]}>
             <View style={styles.detailLeft}>
-              <View style={styles.detailIconCircle}>
-                <MaterialCommunityIcons name="chat-outline" size={16} color="#556D5B" />
+              <View style={[styles.detailIconCircle, darkMode && styles.detailIconCircleDark]}>
+                <MaterialCommunityIcons name="chat-outline" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
               </View>
-              <Text style={styles.detailLabel}>Phone</Text>
+              <Text style={[styles.detailLabel, darkMode && styles.detailLabelDark]}>Phone</Text>
             </View>
-            <Text style={styles.detailValue}>{profile.phone}</Text>
+            <Text style={[styles.detailValue, darkMode && styles.detailValueDark]}>{profile.phone}</Text>
           </View>
 
           {/* Email */}
-          <View style={styles.detailRow}>
+          <View style={[styles.detailRow, darkMode && styles.detailRowDark]}>
             <View style={styles.detailLeft}>
-              <View style={styles.detailIconCircle}>
-                <MaterialCommunityIcons name="email-outline" size={16} color="#556D5B" />
+              <View style={[styles.detailIconCircle, darkMode && styles.detailIconCircleDark]}>
+                <MaterialCommunityIcons name="email-outline" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
               </View>
-              <Text style={styles.detailLabel}>Email</Text>
+              <Text style={[styles.detailLabel, darkMode && styles.detailLabelDark]}>Email</Text>
             </View>
-            <Text style={styles.detailValue}>{profile.email}</Text>
+            <Text style={[styles.detailValue, darkMode && styles.detailValueDark]}>{profile.email}</Text>
           </View>
 
           {/* Business */}
-          <View style={styles.detailRow}>
+          <View style={[styles.detailRow, darkMode && styles.detailRowDark]}>
             <View style={styles.detailLeft}>
-              <View style={styles.detailIconCircle}>
-                <MaterialCommunityIcons name="storefront-outline" size={16} color="#556D5B" />
+              <View style={[styles.detailIconCircle, darkMode && styles.detailIconCircleDark]}>
+                <MaterialCommunityIcons name="storefront-outline" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
               </View>
-              <Text style={styles.detailLabel}>Business</Text>
+              <Text style={[styles.detailLabel, darkMode && styles.detailLabelDark]}>Business</Text>
             </View>
-            <Text style={styles.detailValue}>{profile.businessType}</Text>
+            <Text style={[styles.detailValue, darkMode && styles.detailValueDark]}>{profile.businessType}</Text>
           </View>
 
           {/* Reg. ID */}
           <View style={[styles.detailRow, { borderBottomWidth: 0 }]}>
             <View style={styles.detailLeft}>
-              <View style={styles.detailIconCircle}>
-                <MaterialCommunityIcons name="shield-check-outline" size={16} color="#556D5B" />
+              <View style={[styles.detailIconCircle, darkMode && styles.detailIconCircleDark]}>
+                <MaterialCommunityIcons name="shield-check-outline" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
               </View>
-              <Text style={styles.detailLabel}>Reg. ID</Text>
+              <Text style={[styles.detailLabel, darkMode && styles.detailLabelDark]}>Reg. ID</Text>
             </View>
-            <Text style={styles.detailValue}>{profile.regId}</Text>
+            <Text style={[styles.detailValue, darkMode && styles.detailValueDark]}>{profile.registrationId || profile.regId || ' '}</Text>
           </View>
         </View>
 
         {/* ========================================================
-            6. DARK GREEN LOCATION CARD WITH RADAR PIN
+            6. SETTINGS SECTION
            ======================================================== */}
-        <View style={styles.locationCard}>
-          {/* Decorative Radar Circles on the right */}
-          <View style={styles.radarRingOuter} />
-          <View style={styles.radarRingInner} />
-          <View style={styles.radarPin} />
-
-          {/* Content */}
-          <View style={styles.locationContent}>
-            <View style={styles.locationHeaderRow}>
-              <MaterialCommunityIcons name="map-marker-outline" size={14} color="#A0B6A7" />
-              <Text style={styles.locationKicker}>Location</Text>
-            </View>
-            <Text style={styles.locationTitle}>{profile.district}</Text>
-            <Text style={styles.locationSubtitle}>{profile.province}</Text>
-            <Text style={styles.coordinatesText}>{profile.coordinates}</Text>
-          </View>
-        </View>
-
-        {/* ========================================================
-            7. SETTINGS SECTION
-           ======================================================== */}
-        <Text style={styles.sectionHeader}>Settings</Text>
-        <View style={styles.settingsCard}>
+        <Text style={[styles.sectionHeader, darkMode && styles.sectionHeaderDark]}>Settings</Text>
+        <View style={[styles.settingsCard, darkMode && styles.settingsCardDark]}>
           {/* Dark Mode */}
-          <View style={styles.settingRow}>
+          <View style={[styles.settingRow, darkMode && styles.settingRowDark]}>
             <View style={styles.settingLeft}>
-              <View style={styles.detailIconCircle}>
-                <MaterialCommunityIcons name="weather-sunny" size={16} color="#556D5B" />
+              <View style={[styles.detailIconCircle, darkMode && styles.detailIconCircleDark]}>
+                <MaterialCommunityIcons name="weather-sunny" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
               </View>
               <View>
-                <Text style={styles.settingTitle}>Dark mode</Text>
-                <Text style={styles.settingSubtitle}>{darkMode ? 'On' : 'Off'}</Text>
+                <Text style={[styles.settingTitle, darkMode && styles.settingTitleDark]}>Dark mode</Text>
+                <Text style={[styles.settingSubtitle, darkMode && styles.settingSubtitleDark]}>{darkMode ? 'On' : 'Off'}</Text>
               </View>
             </View>
             <Switch
               value={darkMode}
               onValueChange={setDarkMode}
-              trackColor={{ false: '#E5E7EB', true: '#436647' }}
+              trackColor={{ false: darkMode ? '#2E4032' : '#E5E7EB', true: '#436647' }}
               thumbColor={Platform.OS === 'ios' ? undefined : '#FFFFFF'}
             />
           </View>
 
           {/* Notifications */}
-          <View style={styles.settingRow}>
+          <View style={[styles.settingRow, darkMode && styles.settingRowDark]}>
             <View style={styles.settingLeft}>
-              <View style={styles.detailIconCircle}>
-                <MaterialCommunityIcons name="bell-outline" size={16} color="#556D5B" />
+              <View style={[styles.detailIconCircle, darkMode && styles.detailIconCircleDark]}>
+                <MaterialCommunityIcons name="bell-outline" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
               </View>
               <View>
-                <Text style={styles.settingTitle}>Notifications</Text>
-                <Text style={styles.settingSubtitle}>Orders, contracts & alerts</Text>
+                <Text style={[styles.settingTitle, darkMode && styles.settingTitleDark]}>Notifications</Text>
+                <Text style={[styles.settingSubtitle, darkMode && styles.settingSubtitleDark]}>Orders, contracts & alerts</Text>
               </View>
             </View>
             <Switch
               value={notifications}
               onValueChange={setNotifications}
-              trackColor={{ false: '#E5E7EB', true: '#436647' }}
+              trackColor={{ false: darkMode ? '#2E4032' : '#E5E7EB', true: '#436647' }}
               thumbColor={Platform.OS === 'ios' ? undefined : '#FFFFFF'}
             />
           </View>
@@ -353,33 +571,43 @@ export default function BuyerProfileScreen() {
           {/* Language */}
           <View style={[styles.settingRow, { borderBottomWidth: 0 }]}>
             <View style={styles.settingLeft}>
-              <View style={styles.detailIconCircle}>
-                <MaterialCommunityIcons name="chat-processing-outline" size={16} color="#556D5B" />
+              <View style={[styles.detailIconCircle, darkMode && styles.detailIconCircleDark]}>
+                <MaterialCommunityIcons name="chat-processing-outline" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
               </View>
               <View>
-                <Text style={styles.settingTitle}>Language</Text>
-                <Text style={styles.settingSubtitle}>English</Text>
+                <Text style={[styles.settingTitle, darkMode && styles.settingTitleDark]}>Language</Text>
+                <Text style={[styles.settingSubtitle, darkMode && styles.settingSubtitleDark]}>English</Text>
               </View>
             </View>
-            <TouchableOpacity style={styles.languagePill} activeOpacity={0.8}>
-              <Text style={styles.languagePillText}>English</Text>
-              <MaterialCommunityIcons name="chevron-down" size={16} color="#556D5B" />
+            <TouchableOpacity style={[styles.languagePill, darkMode && styles.languagePillDark]} activeOpacity={0.8}>
+              <Text style={[styles.languagePillText, darkMode && styles.languagePillTextDark]}>English</Text>
+              <MaterialCommunityIcons name="chevron-down" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
             </TouchableOpacity>
           </View>
         </View>
 
         {/* ========================================================
-            8. LOG OUT BUTTON
+            7. LOG OUT BUTTON
            ======================================================== */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={handleLogout}
-          style={styles.logoutButton}
+          style={[styles.logoutButton, darkMode && styles.logoutButtonDark]}
         >
-          <MaterialCommunityIcons name="chevron-left" size={17} color="#C06637" />
-          <Text style={styles.logoutButtonText}>Log out</Text>
+          <MaterialCommunityIcons name="chevron-left" size={17} color={darkMode ? '#F87171' : '#C06637'} />
+          <Text style={[styles.logoutButtonText, darkMode && styles.logoutButtonTextDark]}>Log out</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Edit Profile Modal */}
+      <BuyerEditProfileModal
+        visible={isEditModalVisible}
+        profile={profile}
+        isDark={darkMode}
+        isSaving={isSaving}
+        onClose={() => setIsEditModalVisible(false)}
+        onSave={handleSaveProfile}
+      />
     </SafeAreaView>
   );
 }
@@ -600,57 +828,136 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 
-  /* 3. Trust Score Card */
-  trustScoreCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 16,
+  /* 3. Deep Forest Green Location Card */
+  locationCard: {
+    position: 'relative',
+    overflow: 'hidden',
+    backgroundColor: '#1B3220', // Forest dark matching Supplier & Buyer theme
+    borderRadius: 24,
+    marginBottom: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 18,
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#ECE9E2',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    justifyContent: 'space-between',
+    shadowColor: '#1B3220',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  gaugeCircle: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    borderWidth: 3.5,
-    borderColor: '#34553B',
+  locationCardDark: {
+    backgroundColor: '#152518',
+    borderColor: '#243C28',
+    borderWidth: 0.5,
+  },
+  locationContent: {
+    flex: 1,
+    zIndex: 2,
+  },
+  locationTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  locPin: {
+    marginRight: 3,
+  },
+  locationTag: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#A6C5A8',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  locationTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
+    marginBottom: 2,
+    letterSpacing: 0.2,
+  },
+  locationSubtitle: {
+    fontSize: 12,
+    color: '#D4E2D8',
+    fontWeight: '400',
+    marginBottom: 6,
+    lineHeight: 16,
+  },
+  coordinates: {
+    fontSize: 11,
+    color: '#A6C5A8',
+    fontWeight: '600',
+    fontFamily: Platform.select({ ios: 'Courier', android: 'monospace', default: 'monospace' }),
+    letterSpacing: 0.4,
+    marginBottom: 8,
+  },
+  openMapActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  openMapActionText: {
+    fontSize: 11.5,
+    color: '#A6C5A8',
+    fontWeight: '600',
+  },
+
+  /* Small Map Preview */
+  miniMapContainer: {
+    width: 104,
+    height: 104,
+    borderRadius: 18,
+    overflow: 'hidden',
+    position: 'relative',
+    marginLeft: 14,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundColor: '#0F1E13',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  gaugeNumber: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#162F1B',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
+  miniMapImage: {
+    width: '100%',
+    height: '100%',
   },
-  trustDetailsColumn: {
-    marginLeft: 16,
-    flex: 1,
+  miniMapOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.12)',
   },
-  trustKicker: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#B45309',
+  miniMapPinWrapper: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  trustRatingTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#152E1B',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-    marginVertical: 1,
+  miniMapPinPulse: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(249, 115, 22, 0.28)',
   },
-  trustSubtitle: {
-    fontSize: 12,
-    color: '#6B7E70',
-    fontWeight: '500',
+  miniMapBadge: {
+    position: 'absolute',
+    bottom: 6,
+    right: 6,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  miniMapBadgeText: {
+    fontSize: 8.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
   },
 
   /* 4. Filter Tabs */
@@ -740,82 +1047,7 @@ const styles = StyleSheet.create({
     color: '#1C3120',
   },
 
-  /* 6. Dark Green Location Card */
-  locationCard: {
-    backgroundColor: '#1C3725',
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 18,
-    position: 'relative',
-    overflow: 'hidden',
-    shadowColor: '#1C3725',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  radarRingOuter: {
-    position: 'absolute',
-    right: -25,
-    top: -15,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  radarRingInner: {
-    position: 'absolute',
-    right: -5,
-    top: 5,
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  radarPin: {
-    position: 'absolute',
-    right: 40,
-    top: 48,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#D97706',
-  },
-  locationContent: {
-    zIndex: 2,
-  },
-  locationHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 2,
-  },
-  locationKicker: {
-    fontSize: 11.5,
-    color: '#A0B6A7',
-    fontWeight: '500',
-  },
-  locationTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-    marginVertical: 1,
-  },
-  locationSubtitle: {
-    fontSize: 12.5,
-    color: '#C8D8CE',
-    marginBottom: 8,
-  },
-  coordinatesText: {
-    fontSize: 11.5,
-    color: '#97AEA0',
-    fontWeight: '500',
-  },
-
-  /* 7. Settings Section */
+  /* 6. Settings Section */
   sectionHeader: {
     fontSize: 13,
     fontWeight: '600',
@@ -894,5 +1126,79 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#C06637',
+  },
+
+  /* Dark Mode Overrides */
+  safeAreaDark: {
+    backgroundColor: '#0E1710',
+  },
+  backButtonDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  subtitleTextDark: {
+    color: '#98B39B',
+  },
+  titleTextDark: {
+    color: '#F0F5F1',
+  },
+  highlightWrapperDark: {
+    backgroundColor: '#203924',
+  },
+  titleHighlightTextDark: {
+    color: '#4ADE80',
+  },
+  tabPillInactiveDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  tabTextInactiveDark: {
+    color: '#98B39B',
+  },
+  detailsCardDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  detailRowDark: {
+    borderColor: '#243928',
+  },
+  detailIconCircleDark: {
+    backgroundColor: '#203924',
+  },
+  detailLabelDark: {
+    color: '#98B39B',
+  },
+  detailValueDark: {
+    color: '#F0F5F1',
+  },
+  sectionHeaderDark: {
+    color: '#98B39B',
+  },
+  settingsCardDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  settingRowDark: {
+    borderColor: '#243928',
+  },
+  settingTitleDark: {
+    color: '#F0F5F1',
+  },
+  settingSubtitleDark: {
+    color: '#98B39B',
+  },
+  languagePillDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  languagePillTextDark: {
+    color: '#98B39B',
+  },
+  logoutButtonDark: {
+    borderColor: '#4A2B20',
+    backgroundColor: '#1F1714',
+  },
+  logoutButtonTextDark: {
+    color: '#F87171',
   },
 });

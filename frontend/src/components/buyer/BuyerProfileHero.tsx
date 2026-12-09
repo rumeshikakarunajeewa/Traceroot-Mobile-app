@@ -11,6 +11,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { BuyerProfile } from '../../types/buyer.types';
 import { BUYER_PROFILE_HERO_BG } from '../../constants/buyerMockData';
+import { formatRatingScore } from '../../services/ratings.service';
 
 interface BuyerProfileHeroProps {
   profile: BuyerProfile;
@@ -146,6 +147,19 @@ export const BuyerProfileHero: React.FC<BuyerProfileHeroProps> = ({
               <Text style={styles.statValue}>{profile.kgSourced ?? '0 kg'}</Text>
               <Text style={styles.statLabel}>kg sourced</Text>
             </TouchableOpacity>
+
+            <View style={styles.statDivider} />
+
+            {/* Rating Metric */}
+            <View style={styles.statColumn}>
+              <MaterialCommunityIcons
+                name="star-outline"
+                size={18}
+                color="rgba(255, 255, 255, 0.85)"
+              />
+              <Text style={styles.statValue}>{formatRatingScore(profile.rating)}</Text>
+              <Text style={styles.statLabel}>Rating</Text>
+            </View>
           </View>
         </View>
       </ImageBackground>

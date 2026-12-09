@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,13 @@ import { StatusBar } from 'expo-status-bar';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { INITIAL_MOCK_ORDERS } from '../../../src/lib/api/orders';
+import { authService } from '../../../src/services/auth.service';
+import {
+  ratingsService,
+  formatRatingScore,
+  UserRatingSummary,
+} from '../../../src/services/ratings.service';
+import { RateUserModal } from '../../../src/components/common/RateUserModal';
 
 interface BuyerProfileData {
   id: string;
@@ -131,6 +138,14 @@ export default function BuyerProfileViewScreen() {
   const [isDark] = useDarkMode();
   const params = useLocalSearchParams<{ id?: string; name?: string; company?: string }>();
   const [activeTab, setActiveTab] = useState<ProfileTab>('about');
+  const [ratingSummary, setRatingSummary] = useState<UserRatingSummary>({
+    averageRating: 0,
+    totalRatings: 0,
+    reviews: [],
+  });
+  const [myRating, setMyRating] = useState<{ rating: number; reviewText: string } | null>(null);
+  const [rateModalVisible, setRateModalVisible] = useState(false);
+  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
 
   // Lookup buyer or build graceful fallback from params
   const buyer: BuyerProfileData = useMemo(() => {
@@ -195,6 +210,68 @@ export default function BuyerProfileViewScreen() {
     );
   }, [buyer]);
 
+  const isRealBuyerUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    buyer.id
+  );
+
+  const loadBuyerRatings = useCallback(async () => {
+    if (!isRealBuyerUuid) {
+      setRatingSummary({ averageRating: 0, totalRatings: 0, reviews: [] });
+      setMyRating(null);
+      return;
+    }
+    const summary = await ratingsService.getUserRatingSummary(buyer.id);
+    setRatingSummary(summary);
+    const session = await authService.getSession();
+    if (session?.user?.id) {
+      const existing = await ratingsService.getMyRatingForUser(session.user.id, buyer.id);
+      setMyRating(existing);
+    }
+  }, [buyer.id, isRealBuyerUuid]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        void loadBuyerRatings();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadBuyerRatings]);
+
+  const handleSubmitBuyerRating = async (score: number, reviewText: string) => {
+    if (!isRealBuyerUuid) {
+      Alert.alert('Demo Profile', 'Ratings can be submitted on live registered TraceRoot accounts.');
+      return;
+    }
+    setIsSubmittingRating(true);
+    const res = await ratingsService.submitUserRating({
+      targetUserId: buyer.id,
+      targetRole: 'buyer',
+      rating: score,
+      reviewText,
+      contextType: 'direct',
+    });
+    setIsSubmittingRating(false);
+
+    if (!res.success) {
+      Alert.alert('Rating Failed', res.error || 'Unable to submit rating.');
+      return;
+    }
+
+    setMyRating({ rating: score, reviewText });
+    setRateModalVisible(false);
+    Alert.alert(
+      'Rating Saved',
+      `${buyer.fullName}'s rating is now ${formatRatingScore(res.averageRating)} (${res.totalRatings} review${
+        res.totalRatings === 1 ? '' : 's'
+      }).`
+    );
+    void loadBuyerRatings();
+  };
+
   const handleCall = () => {
     Linking.openURL(`tel:${buyer.phone.replace(/\s+/g, '')}`).catch(() => {
       Alert.alert('Unable to place call', `Please dial ${buyer.phone} manually.`);
@@ -208,7 +285,18 @@ export default function BuyerProfileViewScreen() {
   };
 
   const handleMessage = () => {
-    router.push('/(farmer)/messages' as any);
+    if (buyer.id && buyer.id !== 'buyer-saman') {
+      router.push({
+        pathname: '/(farmer)/messages/[userId]',
+        params: {
+          userId: buyer.id,
+          name: buyer.fullName,
+          category: 'Request',
+        },
+      } as any);
+    } else {
+      router.push('/(farmer)/messages' as any);
+    }
   };
 
   const handleBack = () => {
@@ -337,8 +425,10 @@ export default function BuyerProfileViewScreen() {
                 </View>
                 <View style={styles.glassDivider} />
                 <View style={styles.glassStatCol}>
-                  <Text style={styles.glassStatNum}>{buyer.trustScore}</Text>
-                  <Text style={styles.glassStatLabel}>Trust Score</Text>
+                  <Text style={styles.glassStatNum}>
+                    {formatRatingScore(ratingSummary.averageRating)}
+                  </Text>
+                  <Text style={styles.glassStatLabel}>Rating</Text>
                 </View>
               </View>
             </View>
@@ -557,43 +647,81 @@ export default function BuyerProfileViewScreen() {
         {activeTab === 'reviews' && (
           <View style={styles.tabContent}>
             <View style={[styles.sectionCard, isDark && styles.sectionCardDark]}>
-              <Text style={[styles.sectionCardTitle, isDark && styles.sectionCardTitleDark]}>
-                Farmer Feedback & Ratings
-              </Text>
-
-              <View style={[styles.reviewItem, isDark && styles.reviewItemDark]}>
-                <View style={styles.reviewHeader}>
-                  <Text style={[styles.reviewAuthor, isDark && styles.reviewAuthorDark]}>
-                    Priya Kumari (Kandy Greenhouse Farm)
-                  </Text>
-                  <View style={styles.starsRow}>
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Ionicons key={s} name="star" size={13} color="#F59E0B" />
-                    ))}
-                  </View>
-                </View>
-                <Text style={[styles.reviewBody, isDark && styles.reviewBodyDark]}>
-                  &quot;Always confirms orders promptly and escrow payments are released immediately upon
-                  crate delivery inspection. Excellent long-term partner.&quot;
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 10,
+                }}
+              >
+                <Text style={[styles.sectionCardTitle, isDark && styles.sectionCardTitleDark, { marginBottom: 0 }]}>
+                  Farmer Feedback & Ratings ({ratingSummary.totalRatings})
                 </Text>
+                {isRealBuyerUuid && (
+                  <TouchableOpacity
+                    onPress={() => setRateModalVisible(true)}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: isDark ? '#253B29' : '#EBF4EC',
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 10,
+                      gap: 4,
+                    }}
+                  >
+                    <Ionicons name="star-outline" size={13} color="#D97706" />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '700',
+                        color: isDark ? '#A7CFA9' : '#255D35',
+                      }}
+                    >
+                      {myRating ? 'Edit Rating' : 'Rate Buyer'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
 
-              <View style={[styles.reviewItem, isDark && styles.reviewItemDark, { borderBottomWidth: 0 }]}>
-                <View style={styles.reviewHeader}>
-                  <Text style={[styles.reviewAuthor, isDark && styles.reviewAuthorDark]}>
-                    Roshan Silva (Nuwara Eliya Organics)
-                  </Text>
-                  <View style={styles.starsRow}>
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Ionicons key={s} name="star" size={13} color="#F59E0B" />
-                    ))}
-                  </View>
-                </View>
+              {ratingSummary.reviews.length === 0 ? (
                 <Text style={[styles.reviewBody, isDark && styles.reviewBodyDark]}>
-                  &quot;Consistent orders with fair market prices for certified organic produce. Communication
-                  via TraceRoot chat is always fast.&quot;
+                  No reviews yet.
                 </Text>
-              </View>
+              ) : (
+                ratingSummary.reviews.map((rev, idx) => (
+                  <View
+                    key={rev.id}
+                    style={[
+                      styles.reviewItem,
+                      isDark && styles.reviewItemDark,
+                      idx === ratingSummary.reviews.length - 1 && { borderBottomWidth: 0 },
+                    ]}
+                  >
+                    <View style={styles.reviewHeader}>
+                      <Text style={[styles.reviewAuthor, isDark && styles.reviewAuthorDark]}>
+                        {rev.reviewerName}
+                      </Text>
+                      <View style={styles.starsRow}>
+                        {[1, 2, 3, 4, 5].map((s) => (
+                          <Ionicons
+                            key={s}
+                            name={s <= rev.rating ? 'star' : 'star-outline'}
+                            size={13}
+                            color="#F59E0B"
+                          />
+                        ))}
+                      </View>
+                    </View>
+                    {rev.reviewText ? (
+                      <Text style={[styles.reviewBody, isDark && styles.reviewBodyDark]}>
+                        {rev.reviewText}
+                      </Text>
+                    ) : null}
+                  </View>
+                ))
+              )}
             </View>
           </View>
         )}
@@ -608,6 +736,18 @@ export default function BuyerProfileViewScreen() {
           <Text style={styles.primaryActionBtnText}>Message {buyer.fullName}</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <RateUserModal
+        visible={rateModalVisible}
+        targetName={buyer.fullName}
+        targetRoleLabel="Buyer"
+        initialRating={myRating?.rating || 0}
+        initialReview={myRating?.reviewText || ''}
+        isSubmitting={isSubmittingRating}
+        isDark={isDark}
+        onClose={() => setRateModalVisible(false)}
+        onSubmit={handleSubmitBuyerRating}
+      />
     </SafeAreaView>
   );
 }

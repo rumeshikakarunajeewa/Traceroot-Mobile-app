@@ -26,6 +26,9 @@ import {
 import { useDarkMode } from '../../../src/store/uiStore';
 import { useLanguage } from '../../../src/i18n/languageStore';
 import { SupplierOrderRequest } from '../../../src/types/supplier.types';
+import { authService } from '../../../src/services/auth.service';
+import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
+import { RateUserModal } from '../../../src/components/common/RateUserModal';
 
 type FilterTab = 'All' | 'New' | 'Packing' | 'Completed';
 
@@ -41,15 +44,27 @@ export default function SupplierOrdersScreen() {
   const [activeTab, setActiveTab] = useState<FilterTab>('All');
   const [refreshing, setRefreshing] = useState(false);
 
-  // Expanded cards set (default expanding REQ-2041 or the first order)
+  // Farmer rating modal state
+  const [rateTargetOrder, setRateTargetOrder] = useState<SupplierOrderRequest | null>(null);
+  const [existingFarmerRating, setExistingFarmerRating] = useState<{
+    rating: number;
+    reviewText: string;
+  } | null>(null);
+  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
+
+  // Expanded cards set (tracked by order id)
   const [expandedCardIds, setExpandedCardIds] = useState<Set<string>>(
-    new Set(['REQ-2041'])
+    new Set<string>()
   );
 
   const toggleExpand = (id: string) => {
     setExpandedCardIds((prev) => {
+      const isCurrentlyExpanded = prev.has(id) || (prev.size === 0 && orders[0]?.id === id);
       const next = new Set(prev);
-      if (next.has(id)) {
+      if (prev.size === 0 && orders[0]?.id) {
+        next.add(orders[0].id);
+      }
+      if (isCurrentlyExpanded) {
         next.delete(id);
       } else {
         next.add(id);
@@ -62,6 +77,18 @@ export default function SupplierOrdersScreen() {
   const newCount = orders.filter((o) => o.status === 'New').length;
   const packingCount = orders.filter((o) => o.status === 'Packing').length;
   const completedCount = orders.filter((o) => o.status === 'Completed').length;
+
+  const totalEarned = useMemo(() => {
+    return orders
+      .filter((o) => o.status === 'Completed')
+      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+  }, [orders]);
+
+  const formattedEarned = useMemo(() => {
+    if (totalEarned >= 1000000) return `${(totalEarned / 1000000).toFixed(1)}M`;
+    if (totalEarned >= 1000) return `${(totalEarned / 1000).toFixed(1)}k`;
+    return totalEarned.toLocaleString();
+  }, [totalEarned]);
 
   // Filtered orders list
   const filteredOrders = useMemo(() => {
@@ -97,6 +124,46 @@ export default function SupplierOrdersScreen() {
     } finally {
       setRefreshing(false);
     }
+  };
+
+  const handleOpenRateFarmer = async (order: SupplierOrderRequest) => {
+    if (!order.farmerId) return;
+    setRateTargetOrder(order);
+    const session = await authService.getSession();
+    if (session?.user?.id) {
+      const existing = await ratingsService.getMyRatingForUser(session.user.id, order.farmerId);
+      setExistingFarmerRating(existing);
+    } else {
+      setExistingFarmerRating(null);
+    }
+  };
+
+  const handleSubmitFarmerRating = async (score: number, reviewText: string) => {
+    if (!rateTargetOrder?.farmerId) return;
+    setIsSubmittingRating(true);
+    const res = await ratingsService.submitUserRating({
+      targetUserId: rateTargetOrder.farmerId,
+      targetRole: 'farmer',
+      rating: score,
+      reviewText,
+      contextType: 'supplier_order',
+      contextId: rateTargetOrder.dbId || rateTargetOrder.id,
+    });
+    setIsSubmittingRating(false);
+
+    if (!res.success) {
+      Alert.alert('Rating Failed', res.error || 'Could not submit farmer rating.');
+      return;
+    }
+
+    const farmerLabel = rateTargetOrder.farmerName;
+    setRateTargetOrder(null);
+    Alert.alert(
+      'Rating Saved',
+      `${farmerLabel}'s rating is now ${formatRatingScore(res.averageRating)} (${res.totalRatings} review${
+        res.totalRatings === 1 ? '' : 's'
+      }).`
+    );
   };
 
   const handleAcceptAndPack = (order: SupplierOrderRequest) => {
@@ -147,10 +214,19 @@ export default function SupplierOrdersScreen() {
   };
 
   const handleMessageFarmer = (order: SupplierOrderRequest) => {
-    router.push({
-      pathname: '/(supplier)/messages',
-      params: { farmerName: order.farmerName, requestId: order.id },
-    } as any);
+    if (order.farmerId) {
+      router.push({
+        pathname: '/(supplier)/messages/[userId]',
+        params: {
+          userId: order.farmerId,
+          name: order.farmerName,
+          category: 'Farmer',
+          role: 'farmer',
+        },
+      } as any);
+    } else {
+      router.push('/(supplier)/messages' as any);
+    }
   };
 
   return (
@@ -221,7 +297,7 @@ export default function SupplierOrdersScreen() {
           {/* Right Chat Action Button */}
           <TouchableOpacity
             activeOpacity={0.8}
-            onPress={() => router.push('/(supplier)/messages')}
+            onPress={() => router.push('/(supplier)/messages' as any)}
             style={[styles.chatButton, isDark && styles.chatButtonDark]}
             accessibilityRole="button"
             accessibilityLabel="Open messages"
@@ -305,7 +381,7 @@ export default function SupplierOrdersScreen() {
                   color="#A7CFA9"
                   style={styles.metricIcon}
                 />
-                <Text style={styles.metricValue}>6.8k</Text>
+                <Text style={styles.metricValue}>{formattedEarned}</Text>
                 <Text style={styles.metricLabel}>{t('metricLkrEarned')}</Text>
               </View>
             </View>
@@ -517,7 +593,7 @@ export default function SupplierOrdersScreen() {
             </View>
           ) : (
             filteredOrders.map((order) => {
-              const isExpanded = expandedCardIds.has(order.id);
+              const isExpanded = expandedCardIds.has(order.id) || (expandedCardIds.size === 0 && orders[0]?.id === order.id);
               const isNew = order.status === 'New';
               const isPacking = order.status === 'Packing';
               const isCompleted = order.status === 'Completed';
@@ -914,6 +990,26 @@ export default function SupplierOrdersScreen() {
                         </TouchableOpacity>
                       </View>
 
+                      {/* Farmer Notes if present */}
+                      {order.notes ? (
+                        <View style={[styles.farmerNotesCard, isDark && styles.farmerNotesCardDark]}>
+                          <View style={styles.farmerNotesHeader}>
+                            <MaterialCommunityIcons
+                              name="note-text-outline"
+                              size={15}
+                              color={isDark ? '#8EA491' : '#5E7462'}
+                              style={{ marginRight: 6 }}
+                            />
+                            <Text style={[styles.farmerNotesTitle, isDark && styles.farmerNotesTitleDark]}>
+                              Farmer Instructions & Notes
+                            </Text>
+                          </View>
+                          <Text style={[styles.farmerNotesBody, isDark && styles.farmerNotesBodyDark]}>
+                            {order.notes}
+                          </Text>
+                        </View>
+                      ) : null}
+
                       {/* Action Buttons */}
                       {isNew && (
                         <View style={styles.actionButtonsRow}>
@@ -982,6 +1078,27 @@ export default function SupplierOrdersScreen() {
                           </Text>
                         </TouchableOpacity>
                       )}
+
+                      {isCompleted && order.farmerId && (
+                        <TouchableOpacity
+                          activeOpacity={0.88}
+                          onPress={() => handleOpenRateFarmer(order)}
+                          style={[
+                            styles.fullWidthActionButton,
+                            isDark && styles.fullWidthActionButtonDark,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Rate farmer ${order.farmerName}`}
+                        >
+                          <MaterialCommunityIcons
+                            name="star-outline"
+                            size={18}
+                            color="#FFFFFF"
+                            style={{ marginRight: 6 }}
+                          />
+                          <Text style={styles.acceptButtonText}>Rate Farmer</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   )}
                 </View>
@@ -990,6 +1107,18 @@ export default function SupplierOrdersScreen() {
           )}
         </View>
       </ScrollView>
+
+      <RateUserModal
+        visible={Boolean(rateTargetOrder)}
+        targetName={rateTargetOrder?.farmerName || 'Farmer'}
+        targetRoleLabel="Farmer"
+        initialRating={existingFarmerRating?.rating || 0}
+        initialReview={existingFarmerRating?.reviewText || ''}
+        isSubmitting={isSubmittingRating}
+        isDark={isDark}
+        onClose={() => setRateTargetOrder(null)}
+        onSubmit={handleSubmitFarmerRating}
+      />
     </SafeAreaView>
   );
 }
@@ -1696,5 +1825,40 @@ const styles = StyleSheet.create({
   },
   fullWidthActionButtonDark: {
     backgroundColor: '#264B30',
+  },
+  farmerNotesCard: {
+    backgroundColor: '#FAF7EE',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E8E2D2',
+  },
+  farmerNotesCardDark: {
+    backgroundColor: '#152518',
+    borderColor: '#243C28',
+  },
+  farmerNotesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  farmerNotesTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4B6250',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  farmerNotesTitleDark: {
+    color: '#9CB7A1',
+  },
+  farmerNotesBody: {
+    fontSize: 13.5,
+    color: '#28402D',
+    lineHeight: 19,
+  },
+  farmerNotesBodyDark: {
+    color: '#DCE8DE',
   },
 });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,11 @@ import { useCropsStore } from '../../../src/store/cropStore';
 import { authService } from '../../../src/services/auth.service';
 import { setAuthState } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
+import {
+  ratingsService,
+  formatRatingScore,
+  UserRatingItem,
+} from '../../../src/services/ratings.service';
 
 type ProfileTab = 'about' | 'products' | 'reviews' | 'documents';
 
@@ -31,6 +36,37 @@ export default function FarmerProfileScreen() {
   const [darkMode, setDarkMode] = useDarkMode();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('about');
+  const [reviews, setReviews] = useState<UserRatingItem[]>([]);
+  const [liveRating, setLiveRating] = useState<number>(profile.rating ?? 0);
+
+  const loadRatings = useCallback(async () => {
+    if (!profile.id) return;
+    const summary = await ratingsService.getUserRatingSummary(profile.id);
+    setReviews(summary.reviews);
+    setLiveRating(summary.totalRatings > 0 ? summary.averageRating : profile.rating ?? 0);
+  }, [profile.id, profile.rating]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        void loadRatings();
+      }
+    });
+    if (!profile.id) {
+      return () => {
+        active = false;
+      };
+    }
+    const unsub = ratingsService.subscribeToUserRatings(profile.id, () => {
+      void loadRatings();
+      void refresh();
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [profile.id, loadRatings, refresh]);
 
   // Toggle handlers for Settings
   const handleToggleDarkMode = (val: boolean) => {
@@ -171,9 +207,13 @@ export default function FarmerProfileScreen() {
                 </Text>
 
                 <View style={styles.locationDeliveryRow}>
-                  <Ionicons name="location-sharp" size={12} color="#E8AF30" style={{ marginRight: 2 }} />
-                  <Text style={styles.locationText}>{profile.location}</Text>
-                  <Text style={styles.deliveryDot}> • </Text>
+                  {profile.location?.trim() ? (
+                    <>
+                      <Ionicons name="location-sharp" size={12} color="#E8AF30" style={{ marginRight: 2 }} />
+                      <Text style={styles.locationText}>{profile.location.trim()}</Text>
+                      <Text style={styles.deliveryDot}> • </Text>
+                    </>
+                  ) : null}
                   <Text style={styles.deliveryText}>Delivery available</Text>
                 </View>
               </View>
@@ -204,7 +244,9 @@ export default function FarmerProfileScreen() {
 
               <View style={styles.heroStatItem}>
                 <Ionicons name="sunny-outline" size={16} color="#DCEEE0" style={styles.statIcon} />
-                <Text style={styles.heroStatValue}>{profile.rating}</Text>
+                <Text style={styles.heroStatValue}>
+                  {formatRatingScore(reviews.length > 0 ? liveRating : profile.rating)}
+                </Text>
                 <Text style={styles.heroStatLabel}>Rating</Text>
               </View>
             </View>
@@ -319,9 +361,17 @@ export default function FarmerProfileScreen() {
                   <Ionicons name="location-outline" size={14} color="#A7CCA9" style={{ marginRight: 4 }} />
                   <Text style={styles.locationHeaderLabel}>Location</Text>
                 </View>
-                <Text style={styles.locationDistrictTitle}>{profile.district}</Text>
-                <Text style={styles.locationProvinceTitle}>{profile.province}, {profile.country}</Text>
-                <Text style={styles.locationCoordsText}>{profile.coordinates}</Text>
+                <Text style={styles.locationDistrictTitle}>
+                  {profile.district?.trim() || 'No location added'}
+                </Text>
+                <Text style={styles.locationProvinceTitle}>
+                  {[profile.province, profile.country]
+                    .filter((s) => s && s.trim())
+                    .join(', ') || 'Tap Edit to add your farm location'}
+                </Text>
+                {profile.coordinates?.trim() ? (
+                  <Text style={styles.locationCoordsText}>{profile.coordinates.trim()}</Text>
+                ) : null}
               </View>
 
               {/* Graphic Radar Circle with Orange Pin dot */}
@@ -443,30 +493,38 @@ export default function FarmerProfileScreen() {
         {activeTab === 'reviews' && (
           <View style={styles.tabContentContainer}>
             <View style={[styles.infoCard, darkMode && styles.infoCardDark]}>
-              <Text style={[styles.tabSectionTitle, darkMode && styles.tabSectionTitleDark]}>Buyer Ratings & Reviews</Text>
-              <View style={styles.reviewItem}>
-                <View style={styles.reviewHeader}>
-                  <Text style={[styles.reviewerName, darkMode && styles.reviewerNameDark]}>Saman Perera (Buyer)</Text>
-                  <Text style={styles.reviewRating}>⭐ 5.0</Text>
-                </View>
-                <Text style={[styles.reviewBody, darkMode && styles.reviewBodyDark]}>
-                  Exceptional quality organic tomatoes. Every batch included verifiable photo evidence on the TraceRoot timeline.
+              <Text style={[styles.tabSectionTitle, darkMode && styles.tabSectionTitleDark]}>
+                Partner Ratings & Reviews ({reviews.length})
+              </Text>
+              {reviews.length === 0 ? (
+                <Text style={[styles.emptyTabText, darkMode && styles.emptyTabTextDark]}>
+                  No reviews yet.
                 </Text>
-                <Text style={[styles.reviewDate, darkMode && styles.reviewDateDark]}>12 Sep 2026</Text>
-              </View>
-
-              <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-
-              <View style={styles.reviewItem}>
-                <View style={styles.reviewHeader}>
-                  <Text style={[styles.reviewerName, darkMode && styles.reviewerNameDark]}>Nimal Silva (Retailer)</Text>
-                  <Text style={styles.reviewRating}>⭐ 4.8</Text>
-                </View>
-                <Text style={[styles.reviewBody, darkMode && styles.reviewBodyDark]}>
-                  Fresh greenhouse carrots delivered exactly on schedule. Highly reliable producer.
-                </Text>
-                <Text style={[styles.reviewDate, darkMode && styles.reviewDateDark]}>28 Aug 2026</Text>
-              </View>
+              ) : (
+                reviews.map((rev, idx) => (
+                  <React.Fragment key={rev.id}>
+                    {idx > 0 && (
+                      <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
+                    )}
+                    <View style={styles.reviewItem}>
+                      <View style={styles.reviewHeader}>
+                        <Text style={[styles.reviewerName, darkMode && styles.reviewerNameDark]}>
+                          {rev.reviewerName} ({rev.reviewerRole})
+                        </Text>
+                        <Text style={styles.reviewRating}>⭐ {rev.rating.toFixed(1)}</Text>
+                      </View>
+                      {rev.reviewText ? (
+                        <Text style={[styles.reviewBody, darkMode && styles.reviewBodyDark]}>
+                          {rev.reviewText}
+                        </Text>
+                      ) : null}
+                      <Text style={[styles.reviewDate, darkMode && styles.reviewDateDark]}>
+                        {new Date(rev.updatedAt || rev.createdAt).toLocaleDateString()}
+                      </Text>
+                    </View>
+                  </React.Fragment>
+                ))
+              )}
             </View>
           </View>
         )}

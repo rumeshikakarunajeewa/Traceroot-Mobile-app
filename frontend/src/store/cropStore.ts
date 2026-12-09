@@ -7,9 +7,8 @@ import {
   CustomStageActivity,
   ActivityApplicabilityRecord,
   StageApplicabilityRecord,
-  JourneyStage,
 } from '../types/farmer.types';
-import { FarmingStageKey, FarmingStageKeyType } from '../constants/stages';
+import { FarmingStageKeyType } from '../constants/stages';
 import { stageIndex, stageLabel } from '../utils/stageHelpers';
 import { supabase } from '../lib/supabase';
 import { uploadHarvestImage, uploadCultivationPhoto } from '../services/storage.service';
@@ -144,6 +143,27 @@ async function loadFromStorage() {
 // Initial load attempt
 loadFromStorage();
 
+export async function resetCropsStore() {
+  currentFields = [];
+  currentRecords = [];
+  currentCustomActivities = [];
+  currentActivityApplicabilities = [];
+  currentStageApplicabilities = [];
+  isLoadedFromStorage = false;
+  try {
+    await AsyncStorage.multiRemove([
+      STORAGE_KEY_RECORDS,
+      STORAGE_KEY_FIELDS,
+      STORAGE_KEY_CUSTOM_ACTIVITIES,
+      STORAGE_KEY_ACTIVITY_APPLICABILITY,
+      STORAGE_KEY_STAGE_APPLICABILITY,
+    ]);
+  } catch (err) {
+    console.warn('Failed to clear crops storage:', err);
+  }
+  notify();
+}
+
 export interface CreateCropPayload {
   cropName: string;
   cropVariety?: string;
@@ -272,7 +292,7 @@ export async function createNewCrop(payload: CreateCropPayload): Promise<FieldIt
       current_stage: 'planting',
       description: plotDesc,
       cover_image_url: coverImageUrl,
-      is_listed: false,
+      is_listed: true,
     })
     .select()
     .single();
