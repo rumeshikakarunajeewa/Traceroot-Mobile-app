@@ -763,6 +763,7 @@ class ContractsService {
           total_commitment,
           deadline,
           status,
+          notes,
           created_at,
           profiles!buyback_agreements_farmer_id_fkey (
             id,
@@ -777,20 +778,67 @@ class ContractsService {
         return [];
       }
 
-      return data.map((d: any) => ({
-        id: d.id,
-        code: d.agreement_code || 'CF-' + d.id.substring(0, 4).toUpperCase(),
-        cropName: d.crop_name || 'Produce',
-        quantityKg: Number(d.target_quantity) || 0,
-        farmerName: d.profiles?.full_name || d.profiles?.farm_name || 'Verified Farmer',
-        dueDate: d.deadline ? `Due ${new Date(d.deadline).toLocaleDateString()}` : 'In Progress',
-        progressPercentage: d.status === 'fulfilled' ? 100 : d.status === 'active' ? 60 : 20,
-        status: d.status === 'fulfilled' ? 'Completed' : d.status === 'active' ? 'In Progress' : 'Pending',
-        coverImageUrl: 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=600&q=80',
-      }));
+      return data.map((d: any) => {
+        const cropName = d.crop_name || 'Produce';
+        const formattedMonth = d.deadline
+          ? new Date(d.deadline).toLocaleDateString('en-US', {
+              month: 'short',
+              year: 'numeric',
+            })
+          : 'TBD';
+        const isPending = d.status === 'pending';
+        const farmerDisplayName =
+          d.profiles?.full_name || d.profiles?.farm_name || '';
+
+        return {
+          id: d.id,
+          code: d.agreement_code || 'CF-' + d.id.substring(0, 4).toUpperCase(),
+          cropName,
+          farmingType: this.inferFarmingType(cropName, d.notes),
+          quantityKg: Number(d.target_quantity) || 0,
+          farmerName: farmerDisplayName || (isPending ? '' : 'Verified Farmer'),
+          farmerStatusText:
+            !farmerDisplayName && isPending ? 'Matching farmers...' : undefined,
+          dueDate: d.deadline ? `Due ${formattedMonth}` : 'In Progress',
+          deliveryMonth: formattedMonth,
+          progressPercentage:
+            d.status === 'fulfilled' ? 100 : d.status === 'active' ? 60 : 0,
+          status:
+            d.status === 'fulfilled'
+              ? 'Completed'
+              : d.status === 'active'
+                ? 'In Progress'
+                : 'Pending',
+          coverImageUrl: this.getCropCoverUrl(cropName),
+          notes: d.notes || undefined,
+          agreedPrice: Number(d.agreed_price) || undefined,
+        };
+      });
     } catch {
       return [];
     }
+  }
+
+  private inferFarmingType(cropName: string, notes?: string): 'greenhouse' | 'open-field' {
+    const combined = `${cropName} ${notes || ''}`.toLowerCase();
+    if (combined.includes('greenhouse') || combined.includes('tomato') || combined.includes('pepper')) {
+      return 'greenhouse';
+    }
+    return 'open-field';
+  }
+
+  private getCropCoverUrl(cropName: string): string {
+    const lower = cropName.toLowerCase();
+    if (lower.includes('cabbage')) {
+      return 'https://images.unsplash.com/photo-1598030304671-5aa1d6f21128?auto=format&fit=crop&w=800&q=80';
+    }
+    if (lower.includes('tomato')) {
+      return 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80';
+    }
+    if (lower.includes('broccoli')) {
+      return 'https://images.unsplash.com/photo-1459411621453-7b03977f4bfc?auto=format&fit=crop&w=800&q=80';
+    }
+    return 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=600&q=80';
   }
 
   // ── Helper mapping ──────────────────────────────────────────────
