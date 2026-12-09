@@ -2,8 +2,10 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { SupplierBottomTabBar } from '../../src/components/supplier/SupplierBottomTabBar';
 import { useDarkMode } from '../../src/store/uiStore';
+import { useRoleGuard } from '../../src/hooks/useRoleGuard';
 
 export default function SupplierLayout() {
+  useRoleGuard('supplier');
   const [isDark] = useDarkMode();
 
   return (
@@ -62,39 +64,16 @@ export default function SupplierLayout() {
         }}
       />
 
-      {/* Hidden subroutes */}
+      {/* Hidden subroutes (not in bottom tab bar, rendered on demand) */}
+      <Tabs.Screen name="catalogue/new" />
+      <Tabs.Screen name="catalogue/[id]" />
+      <Tabs.Screen name="orders/[id]" />
+      <Tabs.Screen name="buyback/index" />
+      <Tabs.Screen name="buyback/new" />
+      <Tabs.Screen name="buyback/[id]" />
+      <Tabs.Screen name="farmers/index" />
       <Tabs.Screen
-        name="catalogue/new"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="catalogue/[id]"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="orders/[id]"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="buyback/index"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="buyback/[id]"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="farmers/index"
+        name="messages/[userId]"
         options={{
           href: null,
         }}

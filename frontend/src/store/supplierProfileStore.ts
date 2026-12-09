@@ -12,14 +12,18 @@ export const DEFAULT_EMPTY_SUPPLIER_PROFILE: SupplierProfileData = {
   contactName: ' ',
   avatarUrl: undefined,
   isVerified: false,
-  district: ' ',
-  province: ' ',
-  coordinates: ' ',
+  district: '',
+  province: '',
+  coordinates: '',
+  latitude: undefined,
+  longitude: undefined,
+  address: '',
   partnerTag: 'Buy-back partner',
   bio: ' ',
   productsCount: 0,
   farmersCount: 0,
-  rating: 5.0,
+  rating: 0,
+  ratingCount: 0,
   trustScore: 94,
   trustScoreSubtitle: 'Verified agricultural supplier',
   phone: ' ',
@@ -42,6 +46,15 @@ function notify() {
 
 export function getSupplierProfile(): SupplierProfileData {
   return { ...profileState };
+}
+
+export async function resetSupplierProfileStore() {
+  profileState = { ...DEFAULT_EMPTY_SUPPLIER_PROFILE };
+  isLoaded = false;
+  try {
+    await AsyncStorage.removeItem(STORAGE_KEY);
+  } catch {}
+  notify();
 }
 
 export async function loadSupplierProfile(forceRefresh = false) {

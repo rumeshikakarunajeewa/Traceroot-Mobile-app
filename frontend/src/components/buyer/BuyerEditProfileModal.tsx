@@ -19,7 +19,7 @@ import { BuyerProfile } from '../../types/buyer.types';
 import {
   getCurrentGpsLocation,
   formatCoordinates,
-  parseCoordinates,
+  tryParseCoordinates,
   resolveDistrictInfo,
   getStaticMapUrl,
 } from '../../services/location.service';
@@ -215,13 +215,16 @@ const EditProfileForm: React.FC<{
     );
   };
 
-  const currentCoords = parseCoordinates(
+  const currentCoords = tryParseCoordinates(
     coordinates || (latitude && longitude ? `${latitude}, ${longitude}` : undefined),
     district
   );
-  const previewLat = latitude ?? currentCoords.latitude;
-  const previewLng = longitude ?? currentCoords.longitude;
-  const previewMapUrl = getStaticMapUrl(previewLat, previewLng, 13, 200, 150);
+  const previewLat = latitude ?? currentCoords?.latitude;
+  const previewLng = longitude ?? currentCoords?.longitude;
+  const hasPreviewCoords = previewLat !== undefined && previewLng !== undefined;
+  const previewMapUrl = hasPreviewCoords
+    ? getStaticMapUrl(previewLat, previewLng, 13, 200, 150)
+    : null;
 
   const currentDisplayAvatar =
     selectedAvatarUri === ''
@@ -450,24 +453,39 @@ const EditProfileForm: React.FC<{
         {/* Coordinates & Map Preview Banner */}
         <View style={[styles.modalMapPreviewBox, isDark && styles.modalMapPreviewBoxDark]}>
           <View style={styles.modalMapThumbnailContainer}>
-            <Image
-              source={{ uri: previewMapUrl }}
-              style={styles.modalMapThumbnail}
-              resizeMode="cover"
-            />
-            <MaterialCommunityIcons
-              name="map-marker"
-              size={20}
-              color="#F97316"
-              style={styles.modalMapMarkerIcon}
-            />
+            {previewMapUrl ? (
+              <>
+                <Image
+                  source={{ uri: previewMapUrl }}
+                  style={styles.modalMapThumbnail}
+                  resizeMode="cover"
+                />
+                <MaterialCommunityIcons
+                  name="map-marker"
+                  size={20}
+                  color="#F97316"
+                  style={styles.modalMapMarkerIcon}
+                />
+              </>
+            ) : (
+              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                <MaterialCommunityIcons
+                  name="map-marker-plus-outline"
+                  size={22}
+                  color={isDark ? '#6E8573' : '#7D8E80'}
+                />
+              </View>
+            )}
           </View>
           <View style={styles.modalMapPreviewTextCol}>
             <Text style={[styles.modalMapCoordsLabel, isDark && styles.modalMapCoordsLabelDark]}>
               GPS Coordinates:
             </Text>
             <Text style={[styles.modalMapCoordsVal, isDark && styles.modalMapCoordsValDark]}>
-              {coordinates || formatCoordinates(previewLat, previewLng)}
+              {coordinates ||
+                (hasPreviewCoords
+                  ? formatCoordinates(previewLat, previewLng)
+                  : 'Not set — enter district or use GPS')}
             </Text>
           </View>
         </View>

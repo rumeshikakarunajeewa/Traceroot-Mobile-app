@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -16,38 +16,55 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { contractsService, BuybackAgreement } from '../../../src/services/contracts.service';
 import { authService } from '../../../src/services/auth.service';
+import { useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 
 export default function SupplierBuybackDetailScreen() {
   const [isDark] = useDarkMode();
+  const { user } = useAuth();
+  const navigation = useNavigation<any>();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [agreement, setAgreement] = useState<BuybackAgreement | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const userId = user?.id;
+
+  const loadAgreement = useCallback(async () => {
+    if (!id) return;
+    try {
+      const supplierId = userId || (await authService.getSession())?.user?.id;
+      if (!supplierId) return;
+      const list = await contractsService.getSupplierBuybacks(supplierId);
+      const found = list.find((a) => a.id === id);
+      if (found) {
+        setAgreement(found);
+      }
+    } catch (e) {
+      console.warn('Error loading agreement detail:', e);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [id, userId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadAgreement();
+    }, [loadAgreement])
+  );
 
   useEffect(() => {
-    async function load() {
-      if (!id) return;
-      try {
-        const session = await authService.getSession();
-        const supplierId = session?.user?.id || 'supplier-1';
-        const list = await contractsService.getSupplierBuybacks(supplierId);
-        const found = list.find((a) => a.id === id);
-        if (found) {
-          setAgreement(found);
-        }
-      } catch (e) {
-        console.warn('Error loading agreement detail:', e);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    load();
-  }, [id]);
+    if (!userId || !id) return;
+    const unsubscribe = contractsService.subscribeToBuybacks(userId, () => {
+      void loadAgreement();
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [userId, id, loadAgreement]);
 
-  const handleUpdateStatus = (newStatus: 'active' | 'fulfilled' | 'cancelled') => {
+  const handleUpdateStatus = (newStatus: 'fulfilled' | 'cancelled') => {
     if (!agreement) return;
-    const label = newStatus === 'active' ? 'Activate' : newStatus === 'fulfilled' ? 'Mark Fulfilled' : 'Cancel';
+    const label = newStatus === 'fulfilled' ? 'Mark Fulfilled' : 'Cancel';
 
     Alert.alert(
       `${label} Agreement`,
@@ -87,6 +104,8 @@ export default function SupplierBuybackDetailScreen() {
         return { bg: '#DCFCE7', text: '#15803D', label: 'Active' };
       case 'fulfilled':
         return { bg: '#DBEAFE', text: '#1E40AF', label: 'Fulfilled' };
+      case 'rejected':
+        return { bg: '#FEE2E2', text: '#B91C1C', label: 'Rejected' };
       case 'cancelled':
         return { bg: '#FEE2E2', text: '#B91C1C', label: 'Cancelled' };
       case 'pending':
@@ -108,7 +127,13 @@ export default function SupplierBuybackDetailScreen() {
         {/* Back Button */}
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() => router.back()}
+          onPress={() => {
+            try {
+              navigation.navigate('buyback/index');
+            } catch {
+              router.back();
+            }
+          }}
           style={[styles.backPill, isDark && styles.backPillDark]}
         >
           <MaterialCommunityIcons
@@ -117,7 +142,7 @@ export default function SupplierBuybackDetailScreen() {
             color={isDark ? '#DCE8DE' : '#2D4030'}
           />
           <Text style={[styles.backPillText, isDark && styles.backPillTextDark]}>
-            Agreements
+            Buy-Back Programs
           </Text>
         </TouchableOpacity>
 
@@ -196,21 +221,15 @@ export default function SupplierBuybackDetailScreen() {
         {agreement.status === 'pending' && (
           <View style={styles.actionRow}>
             <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => handleUpdateStatus('active')}
-              style={styles.primaryBtn}
-            >
-              <MaterialCommunityIcons name="check-decagram" size={18} color="#FFF" />
-              <Text style={styles.primaryBtnText}>Activate Agreement</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => handleUpdateStatus('cancelled')}
               style={styles.secondaryBtn}
             >
               <Text style={styles.secondaryBtnText}>Cancel Agreement</Text>
             </TouchableOpacity>
+            <Text style={[styles.farmerMeta, isDark && styles.farmerMetaDark, { textAlign: 'center' }]}>
+              Waiting for partner farmer to accept or reject
+            </Text>
           </View>
         )}
 
@@ -243,7 +262,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: 8,
-    paddingBottom: 40,
+    paddingBottom: 110,
   },
   centerContainer: {
     flex: 1,

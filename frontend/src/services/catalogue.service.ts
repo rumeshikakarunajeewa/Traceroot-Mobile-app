@@ -4,7 +4,6 @@
 import { supabase } from '../lib/supabase';
 import { CatalogueProduct, CatalogueCategory } from '../types/supplier.types';
 import { uploadCatalogueImage } from './storage.service';
-import { mockCatalogueProducts } from '../constants/supplierCatalogueData';
 
 export interface CreateCatalogueItemParams {
   supplierId: string;
@@ -28,23 +27,26 @@ class CatalogueService {
     if (!cat) return 'seed';
     const lower = cat.toLowerCase();
     if (lower.includes('seed')) return 'seed';
+    if (lower.includes('compost')) return 'other';
     if (lower.includes('fertilizer')) return 'fertilizer';
     if (lower.includes('pesticide')) return 'pesticide';
     if (lower.includes('tool')) return 'tool';
-    if (lower.includes('compost')) return 'fertilizer';
     return 'other';
   }
 
   /**
    * Map database category back to frontend category
    */
-  toUiCategory(cat?: string): 'Seeds' | 'Fertilizers' | 'Pesticides' | 'Compost' {
+  toUiCategory(cat?: string, name?: string): 'Seeds' | 'Fertilizers' | 'Pesticides' | 'Compost' {
+    if (name && name.toLowerCase().includes('compost')) {
+      return 'Compost';
+    }
     if (!cat) return 'Seeds';
     const lower = cat.toLowerCase();
-    if (lower === 'seed') return 'Seeds';
-    if (lower === 'fertilizer') return 'Fertilizers';
-    if (lower === 'pesticide') return 'Pesticides';
-    if (lower === 'other' || lower === 'compost') return 'Compost';
+    if (lower === 'seed' || lower === 'seeds') return 'Seeds';
+    if (lower === 'pesticide' || lower === 'pesticides') return 'Pesticides';
+    if (lower === 'other' || lower === 'compost' || lower === 'tool') return 'Compost';
+    if (lower === 'fertilizer' || lower === 'fertilizers') return 'Fertilizers';
     return 'Fertilizers';
   }
 
@@ -95,18 +97,35 @@ class CatalogueService {
 
       if (error) {
         console.warn('[CatalogueService] Error fetching items:', error.message);
-        return mockCatalogueProducts;
+        return [];
       }
 
       if (!Array.isArray(data) || data.length === 0) {
-        // Fallback to sample catalogue products if database is brand new and has 0 rows
-        return mockCatalogueProducts;
+        return [];
       }
 
-      return data.map((row: any) => this.mapDbRowToProduct(row));
+      // Filter out duplicate entries (e.g. identical name + category from same supplier created simultaneously)
+      const seen = new Map<string, number>();
+      const deduplicatedRows: any[] = [];
+
+      for (const row of data) {
+        const key = `${row.supplier_id || ''}_${(row.name || '').trim().toLowerCase()}_${row.category || ''}`;
+        const rowTime = row.created_at ? new Date(row.created_at).getTime() : 0;
+        const prevTime = seen.get(key);
+
+        // If duplicate with same name and category was created within 60 seconds, skip the duplicate
+        if (prevTime !== undefined && Math.abs(prevTime - rowTime) < 60000) {
+          continue;
+        }
+
+        seen.set(key, rowTime);
+        deduplicatedRows.push(row);
+      }
+
+      return deduplicatedRows.map((row: any) => this.mapDbRowToProduct(row));
     } catch (err) {
       console.warn('[CatalogueService] getCatalogueProducts exception:', err);
-      return mockCatalogueProducts;
+      return [];
     }
   }
 
@@ -140,9 +159,7 @@ class CatalogueService {
         .single();
 
       if (error || !data) {
-        // Check mock fallback
-        const mock = mockCatalogueProducts.find((p) => p.id === id);
-        return mock || null;
+        return null;
       }
 
       return this.mapDbRowToProduct(data);
@@ -165,13 +182,10 @@ class CatalogueService {
         supplierId,
         title,
         category,
-        packageSize,
         price,
         unit,
         stock,
         description,
-        suitableFor,
-        isOrganicCertified,
       } = params;
 
       if (!supplierId) {
@@ -330,7 +344,7 @@ class CatalogueService {
 
   private mapDbRowToProduct(row: any): CatalogueProduct {
     const stock = Number(row.stock_qty) || 0;
-    const category = this.toUiCategory(row.category);
+    const category = this.toUiCategory(row.category, row.name);
     const unit = row.unit || 'kg';
     const profile = row.profiles as any;
 
@@ -351,7 +365,7 @@ class CatalogueService {
       price: Number(row.price) || 0,
       currency: 'LKR',
       stock,
-      maxStock: Math.max(stock * 2, 100),
+      maxStock: stock > 100 ? Math.ceil(stock / 50) * 50 : 100,
       isLowStock: stock < 10,
       imageUrl,
       soldPer: unit,

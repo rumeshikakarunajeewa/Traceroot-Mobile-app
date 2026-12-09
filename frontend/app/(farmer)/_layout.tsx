@@ -2,8 +2,10 @@ import React from 'react';
 import { Tabs, router } from 'expo-router';
 import { FarmerBottomTabBar } from '../../src/components/farmer/FarmerBottomTabBar';
 import { useDarkMode } from '../../src/store/uiStore';
+import { useRoleGuard } from '../../src/hooks/useRoleGuard';
 
 export default function FarmerLayout() {
+  useRoleGuard('farmer');
   const [isDark] = useDarkMode();
 
   const handleOpenAddRecord = () => {
@@ -48,9 +50,15 @@ export default function FarmerLayout() {
         }}
       />
       <Tabs.Screen
-        name="messages"
+        name="messages/index"
         options={{
           title: 'Messages',
+        }}
+      />
+      <Tabs.Screen
+        name="messages/[userId]"
+        options={{
+          href: null,
         }}
       />
       {/* Subroutes rendered without bottom bar */}

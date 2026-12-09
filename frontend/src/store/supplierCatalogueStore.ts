@@ -1,15 +1,20 @@
 import { useState, useEffect } from 'react';
 import { CatalogueProduct } from '../types/supplier.types';
-import { mockCatalogueProducts } from '../constants/supplierCatalogueData';
 import { catalogueService } from '../services/catalogue.service';
 import { authService } from '../services/auth.service';
 
-let catalogueProducts: CatalogueProduct[] = [...mockCatalogueProducts];
+let catalogueProducts: CatalogueProduct[] = [];
 const listeners = new Set<(products: CatalogueProduct[]) => void>();
 let isInitialized = false;
 
 function notify() {
   listeners.forEach((listener) => listener([...catalogueProducts]));
+}
+
+export function resetSupplierCatalogueStore() {
+  catalogueProducts = [];
+  isInitialized = false;
+  notify();
 }
 
 export function getCatalogueProducts(): CatalogueProduct[] {
@@ -31,10 +36,14 @@ export async function loadCatalogueProducts(supplierId?: string, force = false):
 
     const data = await catalogueService.getCatalogueProducts(targetSupplierId);
     if (data && data.length > 0) {
-      catalogueProducts = data;
+      const unique = Array.from(new Map(data.map((item) => [item.id, item])).values());
+      catalogueProducts = unique;
+    } else {
+      catalogueProducts = [];
     }
   } catch (err) {
     console.warn('[supplierCatalogueStore] Error loading products:', err);
+    catalogueProducts = [];
   }
 
   notify();
@@ -46,26 +55,52 @@ export function addCatalogueProduct(newProduct: Omit<CatalogueProduct, 'id'> & {
     ...newProduct,
     id: newProduct.id || `cat-${Date.now()}`,
   };
-  catalogueProducts = [created, ...catalogueProducts.filter((p) => p.id !== created.id)];
+
+  // Prevent duplicate insertion: remove matching ID or matching fallback entry
+  catalogueProducts = [
+    created,
+    ...catalogueProducts.filter(
+      (p) =>
+        p.id !== created.id &&
+        !(
+          p.title.trim().toLowerCase() === created.title.trim().toLowerCase() &&
+          p.category === created.category &&
+          (p.id.startsWith('cat-') || created.id.startsWith('cat-'))
+        )
+    ),
+  ];
   notify();
 
-  // Async persist to Supabase in background
-  authService.getSession().then((session) => {
-    const supplierId = newProduct.supplierId || session?.user?.id;
-    if (supplierId) {
-      catalogueService.createCatalogueProduct({
-        supplierId,
-        title: newProduct.title,
-        category: newProduct.category,
-        price: newProduct.price,
-        unit: newProduct.soldPer || 'kg',
-        stock: newProduct.stock,
-        description: newProduct.description,
-        suitableFor: newProduct.suitableFor,
-        isOrganicCertified: newProduct.isOrganicCertified,
-      }).catch((err) => console.warn('Error saving catalogue product to Supabase:', err));
-    }
-  });
+  // ONLY persist to Supabase if this is a brand new local product without a remote backend ID
+  const isAlreadySavedToBackend = Boolean(newProduct.id && !newProduct.id.startsWith('cat-'));
+  if (!isAlreadySavedToBackend) {
+    authService.getSession().then((session) => {
+      const supplierId = newProduct.supplierId || session?.user?.id;
+      if (supplierId) {
+        catalogueService
+          .createCatalogueProduct({
+            supplierId,
+            title: newProduct.title,
+            category: newProduct.category,
+            price: newProduct.price,
+            unit: newProduct.soldPer || 'kg',
+            stock: newProduct.stock,
+            description: newProduct.description,
+            suitableFor: newProduct.suitableFor,
+            isOrganicCertified: newProduct.isOrganicCertified,
+          })
+          .then((res) => {
+            if (res.success && res.product) {
+              catalogueProducts = catalogueProducts.map((p) =>
+                p.id === created.id ? res.product! : p
+              );
+              notify();
+            }
+          })
+          .catch((err) => console.warn('Error saving catalogue product to Supabase:', err));
+      }
+    });
+  }
 
   return created;
 }
@@ -79,17 +114,37 @@ export function removeCatalogueProduct(id: string) {
   });
 }
 
-export function updateCatalogueProduct(id: string, updates: Partial<CatalogueProduct>) {
+export function updateCatalogueProduct(
+  id: string,
+  updates: Partial<CatalogueProduct>,
+  imageUri?: string,
+  imageBase64?: string
+) {
+  const mergedUpdates: Partial<CatalogueProduct> = {
+    ...updates,
+    ...(imageUri ? { imageUrl: { uri: imageUri } } : {}),
+  };
+
   catalogueProducts = catalogueProducts.map((p) =>
-    p.id === id ? { ...p, ...updates } : p
+    p.id === id ? { ...p, ...mergedUpdates } : p
   );
   notify();
 
   authService.getSession().then((session) => {
     const supplierId = session?.user?.id || 'supplier-1';
-    catalogueService.updateCatalogueProduct(id, supplierId, updates).catch((err) => {
-      console.warn('Error updating catalogue product in Supabase:', err);
-    });
+    catalogueService
+      .updateCatalogueProduct(id, supplierId, updates, imageUri, imageBase64)
+      .then((res) => {
+        if (res.success && res.product) {
+          catalogueProducts = catalogueProducts.map((p) =>
+            p.id === id ? { ...p, ...res.product } : p
+          );
+          notify();
+        }
+      })
+      .catch((err) => {
+        console.warn('Error updating catalogue product in Supabase:', err);
+      });
   });
 }
 
