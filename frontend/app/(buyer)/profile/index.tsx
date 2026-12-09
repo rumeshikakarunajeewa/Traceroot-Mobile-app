@@ -1,34 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import React, { useEffect, useState } from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  StatusBar,
-  Platform,
+  Alert,
   Image,
   ImageBackground,
-  Switch,
-  Alert,
+  Platform,
   RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 
-import { BuyerProfile } from '../../../src/types/buyer.types';
 import { BuyerEditProfileModal } from '../../../src/components/buyer/BuyerEditProfileModal';
-import { profilesService } from '../../../src/services/profiles.service';
-import { useAuth } from '../../../src/store/authStore';
-import { useDarkMode } from '../../../src/store/uiStore';
 import {
-  tryParseCoordinates,
+  formatCoordinates,
   getStaticMapUrl,
   openInNativeMaps,
-  formatCoordinates,
+  tryParseCoordinates,
 } from '../../../src/services/location.service';
-import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
+import { profilesService } from '../../../src/services/profiles.service';
+import { formatRatingScore, ratingsService } from '../../../src/services/ratings.service';
+import { useAuth } from '../../../src/store/authStore';
+import { useDarkMode } from '../../../src/store/uiStore';
+import { BuyerProfile } from '../../../src/types/buyer.types';
 
 type ProfileTab = 'About' | 'Orders' | 'Saved' | 'Documents';
 
@@ -145,8 +145,8 @@ export default function BuyerProfileScreen() {
     profile.coordinates && profile.coordinates.trim()
       ? profile.coordinates.trim()
       : hasCoordinates
-      ? formatCoordinates(effectiveLat, effectiveLng)
-      : 'Tap Edit to add your location details';
+        ? formatCoordinates(effectiveLat, effectiveLng)
+        : 'Tap Edit to add your location details';
 
   const handleOpenMap = () => {
     if (!hasCoordinates) {
