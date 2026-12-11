@@ -16,8 +16,42 @@ import { router } from 'expo-router';
 import { useDarkMode } from '@/store/uiStore';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
 
+type AboutDetailItem = {
+  label: string;
+  value: string;
+  iconLibrary: 'feather' | 'mci';
+  iconName: string;
+};
+
+const ABOUT_DETAILS: AboutDetailItem[] = [
+  {
+    label: 'Phone',
+    value: '+94 11 555 0192',
+    iconLibrary: 'feather',
+    iconName: 'phone',
+  },
+  {
+    label: 'Email',
+    value: 'dilani@traceroot.lk',
+    iconLibrary: 'feather',
+    iconName: 'mail',
+  },
+  {
+    label: 'Team',
+    value: 'Trust & Verification',
+    iconLibrary: 'feather',
+    iconName: 'users',
+  },
+  {
+    label: 'Staff ID',
+    value: 'ADM-007',
+    iconLibrary: 'mci',
+    iconName: 'shield-check-outline',
+  },
+];
+
 /**
- * Admin Profile Screen (Upper Section)
+ * Admin Profile Screen
  * UI-only design preview featuring Dilani Fernando (sample persona).
  * Adheres strictly to the design reference:
  * - Circular back button with safe fallback to Admin Overview
@@ -33,6 +67,8 @@ import { AdminTabBar } from '@/components/admin/AdminTabBar';
 export default function AdminProfileScreen() {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
+  const [activeSectionTab, setActiveSectionTab] =
+    React.useState<'About' | 'Activity' | 'Permissions'>('About');
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -221,6 +257,179 @@ export default function AdminProfileScreen() {
             </LinearGradient>
           </ImageBackground>
         </View>
+
+        {/* Trust Score Card */}
+        <View style={[styles.trustCard, isDark && styles.trustCardDark]}>
+          {/* Circular Score Indicator */}
+          <View style={[styles.scoreCircle, isDark && styles.scoreCircleDark]}>
+            <Text style={[styles.scoreNumber, isDark && styles.scoreNumberDark]}>
+              100
+            </Text>
+          </View>
+
+          {/* Details Column */}
+          <View style={styles.trustInfoCol}>
+            <Text style={styles.trustCategoryLabel}>Trust score</Text>
+            <Text style={[styles.trustHeading, isDark && styles.trustHeadingDark]}>
+              Exemplary
+            </Text>
+            <Text
+              style={[
+                styles.trustSubtitle,
+                isDark && styles.trustSubtitleDark,
+              ]}
+              numberOfLines={2}
+            >
+              Sample: Two-factor authentication enabled
+            </Text>
+          </View>
+        </View>
+
+        {/* Profile Section Tabs */}
+        <View style={styles.sectionTabsRow}>
+          {(['About', 'Activity', 'Permissions'] as const).map((tab) => {
+            const isActive = activeSectionTab === tab;
+            return (
+              <TouchableOpacity
+                key={tab}
+                style={[
+                  styles.sectionTabPill,
+                  isActive
+                    ? styles.sectionTabPillActive
+                    : [styles.sectionTabPillInactive, isDark && styles.sectionTabPillInactiveDark],
+                ]}
+                activeOpacity={0.8}
+                onPress={() => setActiveSectionTab(tab)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
+                accessibilityLabel={`${tab} tab`}
+              >
+                <Text
+                  style={[
+                    styles.sectionTabText,
+                    isActive
+                      ? styles.sectionTabTextActive
+                      : [styles.sectionTabTextInactive, isDark && styles.sectionTabTextInactiveDark],
+                  ]}
+                >
+                  {tab}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Section Content */}
+        {activeSectionTab === 'About' ? (
+          <>
+            {/* About Details Card */}
+            <View style={[styles.contactCard, isDark && styles.contactCardDark]}>
+              {ABOUT_DETAILS.map((item, index) => (
+                <React.Fragment key={item.label}>
+                  {index > 0 && (
+                    <View
+                      style={[
+                        styles.contactDivider,
+                        isDark && styles.contactDividerDark,
+                      ]}
+                    />
+                  )}
+                  <View style={styles.contactRow}>
+                    <View
+                      style={[
+                        styles.contactIconCircle,
+                        isDark && styles.contactIconCircleDark,
+                      ]}
+                    >
+                      {item.iconLibrary === 'feather' ? (
+                        <Feather
+                          name={item.iconName as React.ComponentProps<typeof Feather>['name']}
+                          size={16}
+                          color={isDark ? '#78B285' : '#3A6843'}
+                        />
+                      ) : (
+                        <MaterialCommunityIcons
+                          name={
+                            item.iconName as React.ComponentProps<
+                              typeof MaterialCommunityIcons
+                            >['name']
+                          }
+                          size={17}
+                          color={isDark ? '#78B285' : '#3A6843'}
+                        />
+                      )}
+                    </View>
+                    <Text
+                      style={[
+                        styles.contactLabel,
+                        isDark && styles.contactLabelDark,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.contactValue,
+                        isDark && styles.contactValueDark,
+                      ]}
+                      numberOfLines={2}
+                      selectable={false}
+                    >
+                      {item.value}
+                    </Text>
+                  </View>
+                </React.Fragment>
+              ))}
+            </View>
+
+            {/* Location Card */}
+            <View style={[styles.locationCard, isDark && styles.locationCardDark]}>
+              {/* Decorative Right Concentric Ring & Dot */}
+              <View style={styles.locationGraphic} pointerEvents="none">
+                <View style={styles.locationRing}>
+                  <View style={styles.locationDot} />
+                </View>
+              </View>
+
+              <View style={styles.locationContent}>
+                <View style={styles.locationEyebrowRow}>
+                  <Feather name="map-pin" size={12} color="#B5CEBA" />
+                  <Text style={styles.locationEyebrowText}>Location</Text>
+                </View>
+                <Text style={styles.locationTitle}>Colombo HQ</Text>
+                <Text style={styles.locationSubtitle}>
+                  Western Province, Sri Lanka
+                </Text>
+                <Text style={styles.locationCoords}>
+                  6.9271° N, 79.8612° E
+                </Text>
+              </View>
+            </View>
+          </>
+        ) : (
+          /* Unavailable Preview State for Activity & Permissions */
+          <View
+            style={[
+              styles.unavailablePreviewCard,
+              isDark && styles.unavailablePreviewCardDark,
+            ]}
+          >
+            <Feather
+              name={activeSectionTab === 'Activity' ? 'activity' : 'shield'}
+              size={24}
+              color={isDark ? '#78B285' : '#4C7A53'}
+              style={styles.unavailableIcon}
+            />
+            <Text
+              style={[
+                styles.unavailableText,
+                isDark && styles.unavailableTextDark,
+              ]}
+            >
+              This section is not available in the design preview.
+            </Text>
+          </View>
+        )}
       </ScrollView>
 
       {/* Floating Bottom Navigation Tab Bar */}
@@ -506,5 +715,303 @@ const styles = StyleSheet.create({
     width: 1,
     height: 28,
     backgroundColor: 'rgba(255, 255, 255, 0.16)',
+  },
+
+  /* Trust Score Card */
+  trustCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    marginTop: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#EAEFE9',
+  },
+  trustCardDark: {
+    backgroundColor: '#142517',
+    borderColor: '#243C29',
+    shadowOpacity: 0.25,
+  },
+  scoreCircle: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 3.5,
+    borderColor: '#3A6843',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  scoreCircleDark: {
+    borderColor: '#5B9367',
+  },
+  scoreNumber: {
+    fontSize: 19,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    color: '#183821',
+  },
+  scoreNumberDark: {
+    color: '#EAF3EC',
+  },
+  trustInfoCol: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  trustCategoryLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#C86228',
+    letterSpacing: 0.2,
+    marginBottom: 2,
+  },
+  trustHeading: {
+    fontSize: 18,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    color: '#183821',
+    letterSpacing: -0.2,
+    marginBottom: 2,
+  },
+  trustHeadingDark: {
+    color: '#EAF3EC',
+  },
+  trustSubtitle: {
+    fontSize: 12,
+    color: '#657E6B',
+    lineHeight: 16,
+  },
+  trustSubtitleDark: {
+    color: '#8CAE93',
+  },
+
+  /* Profile Section Tabs */
+  sectionTabsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 18,
+    marginBottom: 12,
+  },
+  sectionTabPill: {
+    paddingVertical: 9,
+    paddingHorizontal: 18,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionTabPillActive: {
+    backgroundColor: '#3E6646',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  sectionTabPillInactive: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DFE7DD',
+  },
+  sectionTabPillInactiveDark: {
+    backgroundColor: '#162A1B',
+    borderColor: '#28462F',
+  },
+  sectionTabText: {
+    fontSize: 13,
+  },
+  sectionTabTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  sectionTabTextInactive: {
+    color: '#47684E',
+    fontWeight: '600',
+  },
+  sectionTabTextInactiveDark: {
+    color: '#A0BEA7',
+  },
+
+  /* About Contact Card */
+  contactCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#EAEFE9',
+  },
+  contactCardDark: {
+    backgroundColor: '#142517',
+    borderColor: '#243C29',
+    shadowOpacity: 0.25,
+  },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  contactIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#E4EFE5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  contactIconCircleDark: {
+    backgroundColor: '#1F3825',
+  },
+  contactLabel: {
+    fontSize: 13,
+    color: '#657E6B',
+    fontWeight: '500',
+    marginRight: 12,
+  },
+  contactLabelDark: {
+    color: '#8CAE93',
+  },
+  contactValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#183821',
+  },
+  contactValueDark: {
+    color: '#EAF3EC',
+  },
+  contactDivider: {
+    height: 1,
+    backgroundColor: '#EEF3EE',
+    marginVertical: 10,
+  },
+  contactDividerDark: {
+    backgroundColor: '#203926',
+  },
+
+  /* Location Card */
+  locationCard: {
+    backgroundColor: '#1B3923',
+    borderRadius: 22,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    marginTop: 14,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  locationCardDark: {
+    backgroundColor: '#142B1A',
+    borderWidth: 1,
+    borderColor: '#24422B',
+  },
+  locationGraphic: {
+    position: 'absolute',
+    right: -12,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  locationRing: {
+    width: 118,
+    height: 118,
+    borderRadius: 59,
+    borderWidth: 16,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  locationDot: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#B56B2D',
+  },
+  locationContent: {
+    paddingRight: 76,
+    zIndex: 1,
+  },
+  locationEyebrowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  locationEyebrowText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#B5CEBA',
+  },
+  locationTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    color: '#FFFFFF',
+    letterSpacing: -0.2,
+    marginTop: 6,
+    marginBottom: 2,
+  },
+  locationSubtitle: {
+    fontSize: 13,
+    fontWeight: '400',
+    color: '#C7DBC9',
+    marginBottom: 12,
+  },
+  locationCoords: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: '#9FB9A4',
+  },
+
+  /* Unavailable Preview State for Activity & Permissions */
+  unavailablePreviewCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#EAEFE9',
+  },
+  unavailablePreviewCardDark: {
+    backgroundColor: '#142517',
+    borderColor: '#243C29',
+    shadowOpacity: 0.25,
+  },
+  unavailableIcon: {
+    marginBottom: 10,
+    opacity: 0.8,
+  },
+  unavailableText: {
+    fontSize: 13,
+    color: '#657E6B',
+    textAlign: 'center',
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  unavailableTextDark: {
+    color: '#8CAE93',
   },
 });
