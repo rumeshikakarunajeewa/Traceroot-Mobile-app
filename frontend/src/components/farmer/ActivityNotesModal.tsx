@@ -32,7 +32,8 @@ interface ActivityNotesModalProps {
     notes: string,
     photoUri?: string,
     details?: Record<string, string>,
-    inputs?: string[]
+    inputs?: string[],
+    photoBase64?: string
   ) => void;
 }
 
@@ -48,7 +49,8 @@ interface ActivityNotesFormProps {
     notes: string,
     photoUri?: string,
     details?: Record<string, string>,
-    inputs?: string[]
+    inputs?: string[],
+    photoBase64?: string
   ) => void;
 }
 
@@ -303,6 +305,7 @@ const ActivityNotesForm: React.FC<ActivityNotesFormProps> = ({
   // Common fields
   const [notes, setNotes] = useState('');
   const [photoUri, setPhotoUri] = useState<string | undefined>(undefined);
+  const [photoBase64, setPhotoBase64] = useState<string | undefined>(undefined);
   const [notesError, setNotesError] = useState<string | null>(null);
   const [showAddAnother, setShowAddAnother] = useState(existingRecords.length === 0);
 
@@ -514,9 +517,11 @@ const ActivityNotesForm: React.FC<ActivityNotesFormProps> = ({
         mediaTypes: ['images'],
         allowsEditing: true,
         quality: 0.8,
+        base64: true,
       });
       if (!result.canceled && result.assets?.[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
+        setPhotoBase64(result.assets[0].base64 || undefined);
       }
     } catch {
       Alert.alert('Error', 'Could not open image picker.');
@@ -899,10 +904,12 @@ const ActivityNotesForm: React.FC<ActivityNotesFormProps> = ({
       notes.trim(),
       photoUri,
       Object.keys(details).length > 0 ? details : undefined,
-      inputs.length > 0 ? inputs : undefined
+      inputs.length > 0 ? inputs : undefined,
+      photoBase64
     );
     setNotes('');
     setPhotoUri(undefined);
+    setPhotoBase64(undefined);
     setNotesError(null);
     onClose();
   };
