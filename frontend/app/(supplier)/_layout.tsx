@@ -50,7 +50,7 @@ export default function SupplierLayout() {
 
       {/* 4. Messages Screen */}
       <Tabs.Screen
-        name="messages/index"
+        name="messages"
         options={{
           title: 'Messages',
         }}
@@ -72,12 +72,6 @@ export default function SupplierLayout() {
       <Tabs.Screen name="buyback/new" />
       <Tabs.Screen name="buyback/[id]" />
       <Tabs.Screen name="farmers/index" />
-      <Tabs.Screen
-        name="messages/[userId]"
-        options={{
-          href: null,
-        }}
-      />
     </Tabs>
   );
 }

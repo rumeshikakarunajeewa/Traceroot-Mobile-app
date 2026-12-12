@@ -107,10 +107,17 @@ export const SupplierBottomTabBar: React.FC<SupplierBottomTabBarProps> = ({
     };
   }, [user?.id]);
 
-  const currentRouteName = state?.routes?.[state?.index]?.name || 'index';
+  const activeRoute = state?.routes?.[state?.index];
+  const currentRouteName = activeRoute?.name || 'index';
+  const nestedRouteName =
+    activeRoute?.state?.routes?.[activeRoute?.state?.index ?? 0]?.name;
 
-  // Hide floating tab bar inside full-screen chat view
-  if (currentRouteName === 'messages/[userId]') {
+  // Hide floating tab bar inside full-screen chat view and contact selector
+  if (
+    currentRouteName === 'messages/[userId]' ||
+    (currentRouteName === 'messages' &&
+      (nestedRouteName === '[userId]' || nestedRouteName === 'select'))
+  ) {
     return null;
   }
 

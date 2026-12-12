@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { authService } from '../services/auth.service';
 import { messagesService, ChatMessageItem } from '../services/messages.service';
 
@@ -41,6 +41,7 @@ export function useChatThread({
   fallbackRoute,
   logPrefix,
 }: UseChatThreadOptions) {
+  const navigation = useNavigation<any>();
   const [resolvedUserId, setResolvedUserId] = useState<string | undefined>(authUserId);
   const [messages, setMessages] = useState<ChatBubbleItem[]>([]);
   const [inputMessage, setInputMessage] = useState('');
@@ -120,6 +121,7 @@ export function useChatThread({
     if (!userId || !otherUserId) {
       Promise.resolve().then(() => {
         setMessages([]);
+        setInputMessage('');
         setSendError(null);
       });
       return;
@@ -130,6 +132,7 @@ export function useChatThread({
     Promise.resolve().then(() => {
       if (active) {
         setMessages([]);
+        setInputMessage('');
         setSendError(null);
         setIsLoading(true);
         void loadHistory();
@@ -219,12 +222,12 @@ export function useChatThread({
   }, [inputMessage, userId, otherUserId, loadHistory, logPrefix]);
 
   const handleGoBack = useCallback(() => {
-    if (router.canGoBack()) {
-      router.back();
+    if (navigation.canGoBack()) {
+      navigation.goBack();
     } else {
       router.replace(fallbackRoute as any);
     }
-  }, [fallbackRoute]);
+  }, [navigation, fallbackRoute]);
 
   return {
     userId,

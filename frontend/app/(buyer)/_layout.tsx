@@ -50,7 +50,7 @@ export default function BuyerTabsLayout() {
 
       {/* 4. Messages Screen */}
       <Tabs.Screen
-        name="messages/index"
+        name="messages"
         options={{
           title: 'Messages',
         }}
@@ -99,12 +99,6 @@ export default function BuyerTabsLayout() {
       />
       <Tabs.Screen
         name="orders/[id]"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="messages/[userId]"
         options={{
           href: null,
         }}

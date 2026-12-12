@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useNavigation } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useDarkMode } from '../../../src/store/uiStore';
@@ -23,7 +23,6 @@ import { useChatThread } from '../../../src/hooks/useChatThread';
 export default function SupplierMessageDetailScreen() {
   const [isDark] = useDarkMode();
   const { user } = useAuth();
-  const navigation = useNavigation<any>();
   const params = useLocalSearchParams<{
     userId?: string;
     name?: string;
@@ -115,13 +114,7 @@ export default function SupplierMessageDetailScreen() {
       {/* Header */}
       <View style={[styles.header, isDark && styles.headerDark]}>
         <TouchableOpacity
-          onPress={() => {
-            try {
-              navigation.navigate('messages/index');
-            } catch {
-              handleGoBack();
-            }
-          }}
+          onPress={handleGoBack}
           style={styles.backButton}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >

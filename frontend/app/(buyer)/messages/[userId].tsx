@@ -14,11 +14,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { useAuth } from '../../../src/store/authStore';
 import { messagesService } from '../../../src/services/messages.service';
 import { useChatThread } from '../../../src/hooks/useChatThread';
-import { StatusBar } from 'expo-status-bar';
 
 export default function BuyerMessageDetailScreen() {
   const [isDark] = useDarkMode();
@@ -35,20 +35,26 @@ export default function BuyerMessageDetailScreen() {
     id: string;
     name: string;
     avatar: string;
-    role?: string;
+    role: string;
   } | null>(null);
-  const partnerRole =
-    params.role ||
-    (fetchedPartner && fetchedPartner.id === params.userId ? fetchedPartner.role : '');
+
   const recipientName =
     params.name ||
     (fetchedPartner && fetchedPartner.id === params.userId ? fetchedPartner.name : '') ||
-    (partnerRole === 'supplier' ? 'TraceRoot Supplier' : 'TraceRoot Farmer');
+    'TraceRoot Partner';
   const recipientAvatar =
     params.avatar ||
     (fetchedPartner && fetchedPartner.id === params.userId ? fetchedPartner.avatar : '') ||
     '';
-  const isRequest = (params.category || 'Request') === 'Request';
+  const partnerRole =
+    params.role ||
+    (fetchedPartner && fetchedPartner.id === params.userId ? fetchedPartner.role : '');
+  const roleBadgeLabel =
+    partnerRole === 'supplier'
+      ? 'Supplier'
+      : partnerRole === 'farmer'
+      ? 'Farmer'
+      : params.category || 'Partner';
 
   const scrollViewRef = useRef<any>(null);
   const otherUserId = params.userId;
@@ -81,7 +87,7 @@ export default function BuyerMessageDetailScreen() {
           id: partner.id,
           name: partner.fullName,
           avatar: partner.avatarUrl || '',
-          role: partner.role,
+          role: partner.role || '',
         });
       }
     });
@@ -91,7 +97,6 @@ export default function BuyerMessageDetailScreen() {
   }, [otherUserId, params.name, params.avatar, params.role]);
 
   useEffect(() => {
-    // Scroll to end when messages load
     if (messages.length > 0) {
       setTimeout(() => {
         scrollViewRef.current?.scrollToEnd({ animated: true });
@@ -104,12 +109,9 @@ export default function BuyerMessageDetailScreen() {
       style={[styles.safeArea, isDark && styles.safeAreaDark]}
       edges={['top', 'bottom']}
     >
-      <StatusBar
-        style={isDark ? 'light' : 'dark'}
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      />
-
-      {/* Header Bar */}
+      {/* Header */}
       <View style={[styles.header, isDark && styles.headerDark]}>
         <TouchableOpacity
           onPress={handleGoBack}
@@ -134,48 +136,26 @@ export default function BuyerMessageDetailScreen() {
         )}
 
         <View style={styles.headerTextGroup}>
-          <Text
-            style={[styles.headerName, isDark && styles.headerNameDark]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.headerName, isDark && styles.headerNameDark]} numberOfLines={1}>
             {recipientName}
           </Text>
           <View style={styles.statusBadgeRow}>
             <View
               style={[
                 styles.categoryTag,
-                isRequest ? styles.categoryTagRequest : styles.categoryTagNote,
+                partnerRole === 'supplier' ? styles.categoryTagSupplier : styles.categoryTagFarmer,
               ]}
             >
-              <Text style={styles.categoryTagText}>
-                {partnerRole === 'supplier' ? 'Supplier' : params.category || 'Request'}
-              </Text>
+              <Text style={styles.categoryTagText}>{roleBadgeLabel}</Text>
             </View>
-            <Text
-              style={[
-                styles.onlineStatusText,
-                isDark && styles.onlineStatusTextDark,
-              ]}
-            >
-              • Active now
+            <Text style={[styles.onlineStatusText, isDark && styles.onlineStatusTextDark]}>
+              • Connected
             </Text>
           </View>
         </View>
-
-        <TouchableOpacity
-          style={[styles.headerActionBtn, isDark && styles.headerActionBtnDark]}
-          onPress={() => {}}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <MaterialCommunityIcons
-            name="phone-outline"
-            size={22}
-            color={isDark ? '#4ADE80' : '#162C1A'}
-          />
-        </TouchableOpacity>
       </View>
 
-      {/* Chat Messages */}
+      {/* Messages */}
       <KeyboardAvoidingView
         style={styles.flexOne}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -187,7 +167,11 @@ export default function BuyerMessageDetailScreen() {
           style={[styles.messagesList, isDark && styles.messagesListDark]}
           contentContainerStyle={[
             styles.messagesContent,
-            (showLoading || messages.length === 0) && { flex: 1, justifyContent: 'center', alignItems: 'center' },
+            (showLoading || messages.length === 0) && {
+              flex: 1,
+              justifyContent: 'center',
+              alignItems: 'center',
+            },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -200,19 +184,31 @@ export default function BuyerMessageDetailScreen() {
                 size={40}
                 color={isDark ? '#7E9B82' : '#8C9E8D'}
               />
-              <Text style={{ fontSize: 15, fontWeight: '600', color: isDark ? '#F0F5F1' : '#162C1A', marginTop: 12 }}>
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: '600',
+                  color: isDark ? '#F0F5F1' : '#162C1A',
+                  marginTop: 12,
+                }}
+              >
                 Start a conversation
               </Text>
-              <Text style={{ fontSize: 13, color: isDark ? '#7E9B82' : '#758876', textAlign: 'center', marginTop: 4 }}>
-                Send your message to {recipientName}.
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: isDark ? '#7E9B82' : '#758876',
+                  textAlign: 'center',
+                  marginTop: 4,
+                }}
+              >
+                Share supply updates or coordinate directly with {recipientName}.
               </Text>
             </View>
           ) : (
             <>
               <View style={[styles.dateStamp, isDark && styles.dateStampDark]}>
-                <Text
-                  style={[styles.dateStampText, isDark && styles.dateStampTextDark]}
-                >
+                <Text style={[styles.dateStampText, isDark && styles.dateStampTextDark]}>
                   Messages
                 </Text>
               </View>
@@ -240,10 +236,7 @@ export default function BuyerMessageDetailScreen() {
                           styles.messageText,
                           isMe
                             ? styles.messageTextMe
-                            : [
-                                styles.messageTextOther,
-                                isDark && styles.messageTextOtherDark,
-                              ],
+                            : [styles.messageTextOther, isDark && styles.messageTextOtherDark],
                         ]}
                       >
                         {item.text}
@@ -253,10 +246,7 @@ export default function BuyerMessageDetailScreen() {
                           styles.timestampText,
                           isMe
                             ? styles.timestampMe
-                            : [
-                                styles.timestampOther,
-                                isDark && styles.timestampOtherDark,
-                              ],
+                            : [styles.timestampOther, isDark && styles.timestampOtherDark],
                         ]}
                       >
                         {item.time}
@@ -276,18 +266,23 @@ export default function BuyerMessageDetailScreen() {
           style={[styles.quickChipsBar, isDark && styles.quickChipsBarDark]}
           contentContainerStyle={styles.quickChipsContent}
         >
-          {['Any harvest update?', 'Confirming delivery', 'Great produce quality!'].map((chip) => (
-            <TouchableOpacity
-              key={chip}
-              activeOpacity={0.8}
-              onPress={() => setInputMessage(chip)}
-              style={[styles.quickChip, isDark && styles.quickChipDark]}
-            >
-              <Text style={[styles.quickChipText, isDark && styles.quickChipTextDark]}>{chip}</Text>
-            </TouchableOpacity>
-          ))}
+          {['Stock ready for dispatch', 'Order confirmed', 'Delivery schedule updated'].map(
+            (chip) => (
+              <TouchableOpacity
+                key={chip}
+                activeOpacity={0.8}
+                onPress={() => setInputMessage(chip)}
+                style={[styles.quickChip, isDark && styles.quickChipDark]}
+              >
+                <Text style={[styles.quickChipText, isDark && styles.quickChipTextDark]}>
+                  {chip}
+                </Text>
+              </TouchableOpacity>
+            )
+          )}
         </ScrollView>
 
+        {/* Error Banner if sending failed */}
         {sendError ? (
           <View
             style={{
@@ -312,7 +307,7 @@ export default function BuyerMessageDetailScreen() {
         <View style={[styles.inputContainer, isDark && styles.inputContainerDark]}>
           <TextInput
             style={[styles.textInput, isDark && styles.textInputDark]}
-            placeholder="Type your message..."
+            placeholder="Message farmer or supplier..."
             placeholderTextColor={isDark ? '#768B78' : '#8C9E8D'}
             value={inputMessage}
             onChangeText={(val) => {
@@ -382,7 +377,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#2E6930',
+    backgroundColor: '#845E38',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -417,11 +412,11 @@ const styles = StyleSheet.create({
     paddingVertical: 1.5,
     borderRadius: 4,
   },
-  categoryTagRequest: {
-    backgroundColor: '#D9822B',
+  categoryTagFarmer: {
+    backgroundColor: '#1E4D2B',
   },
-  categoryTagNote: {
-    backgroundColor: '#1E382B',
+  categoryTagSupplier: {
+    backgroundColor: '#D9822B',
   },
   categoryTagText: {
     color: '#FFFFFF',
@@ -435,19 +430,6 @@ const styles = StyleSheet.create({
   },
   onlineStatusTextDark: {
     color: '#4ADE80',
-  },
-  headerActionBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#EDEAE0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerActionBtnDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#263B2B',
-    borderWidth: 1,
   },
   messagesList: {
     flex: 1,
@@ -540,6 +522,41 @@ const styles = StyleSheet.create({
   timestampOtherDark: {
     color: '#98B39B',
   },
+  quickChipsBar: {
+    flexGrow: 0,
+    backgroundColor: '#F7F5EE',
+    borderTopWidth: 1,
+    borderTopColor: '#ECE9E2',
+  },
+  quickChipsBarDark: {
+    backgroundColor: '#0E1710',
+    borderTopColor: '#1E3323',
+  },
+  quickChipsContent: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  quickChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: '#EAF3E9',
+    borderWidth: 1,
+    borderColor: '#D4E6D3',
+  },
+  quickChipDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  quickChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E4D2B',
+  },
+  quickChipTextDark: {
+    color: '#98B39B',
+  },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -584,40 +601,5 @@ const styles = StyleSheet.create({
   },
   sendButtonActiveDark: {
     backgroundColor: '#2EB854',
-  },
-  quickChipsBar: {
-    flexGrow: 0,
-    backgroundColor: '#F7F5EE',
-    borderTopWidth: 1,
-    borderTopColor: '#ECE9E2',
-  },
-  quickChipsBarDark: {
-    backgroundColor: '#0E1710',
-    borderTopColor: '#1E3323',
-  },
-  quickChipsContent: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    gap: 8,
-  },
-  quickChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: '#EAF3E9',
-    borderWidth: 1,
-    borderColor: '#D4E6D3',
-  },
-  quickChipDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#263B2B',
-  },
-  quickChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1E4D2B',
-  },
-  quickChipTextDark: {
-    color: '#98B39B',
   },
 });
