@@ -13,18 +13,45 @@ export interface UploadResult {
 
 /**
  * Reads a local device URI and converts it to an ArrayBuffer for Supabase Storage.
+ * Uses XMLHttpRequest fallback when fetch() fails or produces an empty buffer on mobile file:// URIs.
  */
 async function uriToArrayBuffer(localUri: string): Promise<ArrayBuffer> {
-  const response = await fetch(localUri);
-  if (typeof response.arrayBuffer === 'function') {
-    return await response.arrayBuffer();
+  try {
+    const response = await fetch(localUri);
+    if (response.ok) {
+      if (typeof response.arrayBuffer === 'function') {
+        const buf = await response.arrayBuffer();
+        if (buf && buf.byteLength > 0) return buf;
+      }
+      const blob = await response.blob();
+      if (blob && blob.size > 0) {
+        const buf = await new Promise<ArrayBuffer>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as ArrayBuffer);
+          reader.onerror = reject;
+          reader.readAsArrayBuffer(blob);
+        });
+        if (buf && buf.byteLength > 0) return buf;
+      }
+    }
+  } catch {
+    // Fall through to XMLHttpRequest binary read for mobile file:// or content:// URIs
   }
-  const blob = await response.blob();
+
   return new Promise<ArrayBuffer>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = reject;
-    reader.readAsArrayBuffer(blob);
+    const xhr = new XMLHttpRequest();
+    xhr.onload = () => {
+      const buf = xhr.response as ArrayBuffer | null;
+      if (buf && buf.byteLength > 0) {
+        resolve(buf);
+      } else {
+        reject(new Error('Loaded empty image buffer from local URI'));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Failed to read local image URI'));
+    xhr.responseType = 'arraybuffer';
+    xhr.open('GET', localUri, true);
+    xhr.send(null);
   });
 }
 
@@ -127,16 +154,30 @@ export async function uploadAvatar(
 export async function uploadCultivationPhoto(
   farmerId: string,
   harvestId: string,
-  localUri: string
+  localUri: string,
+  base64Data?: string
 ): Promise<UploadResult> {
   try {
-    const extension = localUri.split('.').pop()?.toLowerCase() || 'jpg';
+    const extension = localUri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'jpg';
     const cleanExt = ['jpg', 'jpeg', 'png', 'webp'].includes(extension) ? extension : 'jpg';
     const mimeType = cleanExt === 'png' ? 'image/png' : cleanExt === 'webp' ? 'image/webp' : 'image/jpeg';
     const fileName = `evidence-${Date.now()}.${cleanExt}`;
     const filePath = `${farmerId}/${harvestId}/${fileName}`;
 
-    const arrayBuffer = await uriToArrayBuffer(localUri);
+    let arrayBuffer: ArrayBuffer;
+    if (base64Data) {
+      arrayBuffer = base64ToArrayBuffer(base64Data);
+    } else {
+      arrayBuffer = await uriToArrayBuffer(localUri);
+    }
+
+    if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+      return {
+        url: null,
+        path: null,
+        error: 'Image payload is empty; please retake or re-select the photo.',
+      };
+    }
 
     const { error } = await supabase.storage
       .from('cultivation-photos')
@@ -156,7 +197,7 @@ export async function uploadCultivationPhoto(
       .createSignedUrl(filePath, 60 * 60 * 24 * 365);
 
     return {
-      url: signedData?.signedUrl || filePath,
+      url: signedData?.signedUrl || null,
       path: filePath,
       error: signError?.message || null,
     };
@@ -171,21 +212,73 @@ export async function uploadCultivationPhoto(
 }
 
 /**
+ * Resolves a stored cultivation photo reference (signed URL, public URL on private bucket,
+ * or bare storage object path) into a fresh displayable URL.
+ */
+export async function resolveCultivationPhotoUrl(rawUrl?: string | null): Promise<string | null> {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  // Local device previews or inline data URIs
+  if (/^(file|content|ph|assets-library|data|blob):/i.test(trimmed)) {
+    return trimmed;
+  }
+
+  // Determine storage object path inside `cultivation-photos` if applicable
+  let objectPath: string | null = null;
+  if (!/^https?:\/\//i.test(trimmed)) {
+    objectPath = trimmed.replace(/^\/+/, '').replace(/^cultivation-photos\//, '');
+  } else {
+    const match = trimmed.match(/\/storage\/v1\/object\/(?:sign|public|authenticated)\/cultivation-photos\/([^?]+)/i);
+    if (match?.[1]) {
+      try {
+        objectPath = decodeURIComponent(match[1]);
+      } catch {
+        objectPath = match[1];
+      }
+    }
+  }
+
+  if (objectPath) {
+    try {
+      const { data: signedData, error } = await supabase.storage
+        .from('cultivation-photos')
+        .createSignedUrl(objectPath, 60 * 60 * 24 * 7);
+      if (!error && signedData?.signedUrl) {
+        return signedData.signedUrl;
+      }
+    } catch {
+      // Fall back to existing HTTP(S) URL below if available
+    }
+  }
+
+  return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+}
+
+/**
  * Upload a public harvest crop cover image.
  */
 export async function uploadHarvestImage(
   farmerId: string,
   harvestId: string,
-  localUri: string
+  localUri: string,
+  base64Data?: string
 ): Promise<UploadResult> {
   try {
-    const extension = localUri.split('.').pop()?.toLowerCase() || 'jpg';
+    const extension = localUri.split('.').pop()?.split('?')[0]?.toLowerCase() || 'jpg';
     const cleanExt = ['jpg', 'jpeg', 'png', 'webp'].includes(extension) ? extension : 'jpg';
     const mimeType = cleanExt === 'png' ? 'image/png' : cleanExt === 'webp' ? 'image/webp' : 'image/jpeg';
     const fileName = `crop-${Date.now()}.${cleanExt}`;
     const filePath = `${farmerId}/${harvestId}/${fileName}`;
 
-    const arrayBuffer = await uriToArrayBuffer(localUri);
+    const arrayBuffer = base64Data
+      ? base64ToArrayBuffer(base64Data)
+      : await uriToArrayBuffer(localUri);
+
+    if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+      return { url: null, path: null, error: 'Image payload is empty.' };
+    }
 
     const { error } = await supabase.storage
       .from('harvest-images')

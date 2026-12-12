@@ -598,7 +598,7 @@ export default function FarmerHomeScreen() {
             <View style={{ flex: 1 }}>
               <Text style={[styles.buybackBannerTitle, isDark && styles.buybackBannerTitleDark]}>
                 {pendingBuybacksCount > 0
-                  ? `${pendingBuybacksCount} New Buyback Agreement${pendingBuybacksCount > 1 ? 's' : ''}`
+                  ? `${pendingBuybacksCount} New Buyback Agreement${pendingBuybacksCount > 1 ? 's' : ''} from Supplier`
                   : 'Buyback Agreements'}
               </Text>
               <Text style={[styles.buybackBannerSub, isDark && styles.buybackBannerSubDark]}>

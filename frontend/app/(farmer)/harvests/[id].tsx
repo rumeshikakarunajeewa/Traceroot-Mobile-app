@@ -43,10 +43,10 @@ export default function CropFarmingJourneyScreen() {
 
   useEffect(() => {
     if (!field && id) {
-      syncCrops().catch(() => {});
+      syncCrops().catch(() => { });
     }
     if (id) {
-      syncFarmerRecords(id).catch(() => {});
+      syncFarmerRecords(id).catch(() => { });
     }
   }, [id, field]);
 
@@ -155,6 +155,7 @@ export default function CropFarmingJourneyScreen() {
     date: string;
     notes?: string;
     photoUri?: string;
+    photoBase64?: string;
   }) => {
     if (field) {
       await addRecordToCrop(field.id, record);
@@ -462,11 +463,6 @@ export default function CropFarmingJourneyScreen() {
               <Text style={styles.statLabel}>Evidence</Text>
             </View>
           </View>
-
-          {/* Informational Subtitle Paragraph */}
-          <Text style={styles.infoParagraph}>
-            Greenhouse tomatoes now in flowering. Every stage below is backed by immutable, live-captured records.
-          </Text>
 
           {/* Section: Farming Journey */}
           <Text style={styles.sectionHeading}>Farming Journey</Text>
@@ -870,7 +866,7 @@ const styles = StyleSheet.create({
   statsCardsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: 24,
     gap: 8,
   },
   statCard: {
@@ -900,15 +896,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
     color: '#768B7C',
-  },
-
-  /* Info Paragraph */
-  infoParagraph: {
-    fontSize: 13.5,
-    color: '#657E6B',
-    lineHeight: 20,
-    marginBottom: 24,
-    fontWeight: '400',
   },
 
   /* Farming Journey Section */

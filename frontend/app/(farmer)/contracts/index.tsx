@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Modal,
   Alert,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,11 +20,12 @@ import { useCropsStore } from '../../../src/store/cropStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { FieldItem, RecentRecordItem } from '../../../src/types/farmer.types';
 import { stageIndex } from '../../../src/utils/stageHelpers';
+import { resolveCultivationPhotoUrl } from '../../../src/services/storage.service';
 
 export default function TraceabilityTimelineScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ id?: string }>();
-  const { fields, records, getFieldById } = useCropsStore();
+  const { fields, records, getFieldById, syncFarmerRecords } = useCropsStore();
   const [isDark] = useDarkMode();
 
   // Selected crop ID (defaults to passed id or first crop)
@@ -32,6 +34,9 @@ export default function TraceabilityTimelineScreen() {
   // QR Modal and Record Detail Modal state
   const [qrModalVisible, setQrModalVisible] = useState(false);
   const [selectedRecordForDetail, setSelectedRecordForDetail] = useState<RecentRecordItem | null>(null);
+  const [resolvedModalPhotoUrl, setResolvedModalPhotoUrl] = useState<string | null>(null);
+  const [modalPhotoLoading, setModalPhotoLoading] = useState(false);
+  const [modalPhotoError, setModalPhotoError] = useState(false);
 
   // Expanded stages state (default: Flowering stage [idx 2] is expanded, matching screenshot)
   const [expandedStages, setExpandedStages] = useState<Record<number, boolean>>({
@@ -54,6 +59,41 @@ export default function TraceabilityTimelineScreen() {
     const targetId = selectedCropId || params.id || fields[0]?.id;
     return fields.find((f) => f.id === targetId) || getFieldById(targetId) || fields[0];
   }, [fields, selectedCropId, params.id, getFieldById]);
+
+  useEffect(() => {
+    if (crop?.id) {
+      syncFarmerRecords(crop.id).catch(() => { });
+    }
+  }, [crop?.id, syncFarmerRecords]);
+
+  const openRecordDetail = (rec: RecentRecordItem) => {
+    setSelectedRecordForDetail(rec);
+    const rawUrl = rec.photoUrl;
+    if (!rawUrl) {
+      setResolvedModalPhotoUrl(null);
+      setModalPhotoLoading(false);
+      setModalPhotoError(false);
+      return;
+    }
+
+    setModalPhotoLoading(true);
+    setModalPhotoError(false);
+    setResolvedModalPhotoUrl(null);
+
+    resolveCultivationPhotoUrl(rawUrl)
+      .then((freshUrl) => {
+        const finalUrl = freshUrl || (/^(https?|file|content|ph|data|blob):/i.test(rawUrl) ? rawUrl : null);
+        setResolvedModalPhotoUrl(finalUrl);
+        if (!finalUrl) {
+          setModalPhotoLoading(false);
+          setModalPhotoError(true);
+        }
+      })
+      .catch(() => {
+        setModalPhotoLoading(false);
+        setModalPhotoError(true);
+      });
+  };
 
   // Current stage index (1..5, default 3 for Flowering)
   const currentStageIndex = crop?.currentStageIndex ?? 3;
@@ -241,262 +281,262 @@ export default function TraceabilityTimelineScreen() {
           <>
             {/* ─── Hero Crop Card (Screenshot Match) ─── */}
             <View style={styles.heroCardContainer}>
-          <Image
-            source={{
-              uri:
-                crop.imageUrl ||
-                'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80',
-            }}
-            style={styles.heroImageBg}
-          />
-          <LinearGradient
-            colors={['rgba(10, 25, 14, 0.35)', 'rgba(15, 38, 22, 0.75)', 'rgba(8, 24, 12, 0.95)']}
-            style={styles.heroGradient}
-          >
-            {/* Top Row: All records locked badge & 3/5 progress ring */}
-            <View style={styles.heroTopRow}>
-              <View style={styles.lockedBadgePill}>
-                <Ionicons name="shield-checkmark" size={13} color="#1B4226" style={{ marginRight: 5 }} />
-                <Text style={styles.lockedBadgeText}>All records locked</Text>
-              </View>
+              <Image
+                source={{
+                  uri:
+                    crop.imageUrl ||
+                    'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80',
+                }}
+                style={styles.heroImageBg}
+              />
+              <LinearGradient
+                colors={['rgba(10, 25, 14, 0.35)', 'rgba(15, 38, 22, 0.75)', 'rgba(8, 24, 12, 0.95)']}
+                style={styles.heroGradient}
+              >
+                {/* Top Row: All records locked badge & 3/5 progress ring */}
+                <View style={styles.heroTopRow}>
+                  <View style={styles.lockedBadgePill}>
+                    <Ionicons name="shield-checkmark" size={13} color="#1B4226" style={{ marginRight: 5 }} />
+                    <Text style={styles.lockedBadgeText}>All records locked</Text>
+                  </View>
 
-              {/* Circular Progress Ring 3/5 */}
-              <View style={styles.ringWrapper}>
-                <View style={styles.ringCircle}>
-                  <Text style={styles.ringText}>{currentStageIndex}/5</Text>
+                  {/* Circular Progress Ring 3/5 */}
+                  <View style={styles.ringWrapper}>
+                    <View style={styles.ringCircle}>
+                      <Text style={styles.ringText}>{currentStageIndex}/5</Text>
+                    </View>
+                  </View>
                 </View>
-              </View>
+
+                {/* Middle: Crop Name & Planting Subtitle */}
+                <View style={styles.heroMiddleGroup}>
+                  <Text style={styles.heroCropName}>{crop.cropName}</Text>
+                  <Text style={styles.heroSubtitle}>
+                    {crop.environmentType || 'Greenhouse'} · Planted {crop.startDate || '15 Aug 2026'}
+                  </Text>
+                </View>
+
+                {/* Bottom Frosted Glass Box: 3 Stats */}
+                <View style={styles.frostedStatsBox}>
+                  {/* Stat 1: Records */}
+                  <View style={styles.statCol}>
+                    <Ionicons name="document-text-outline" size={16} color="#FFFFFF" style={{ marginBottom: 4 }} />
+                    <Text style={styles.statColValue}>
+                      {cropRecords.length > 0 ? cropRecords.length : crop.recordCount || 8}
+                    </Text>
+                    <Text style={styles.statColLabel}>Records</Text>
+                  </View>
+
+                  <View style={styles.statDivider} />
+
+                  {/* Stat 2: With photo */}
+                  <View style={styles.statCol}>
+                    <Ionicons name="camera-outline" size={16} color="#FFFFFF" style={{ marginBottom: 4 }} />
+                    <Text style={styles.statColValue}>
+                      {photoRecordsCount > 0 ? photoRecordsCount : crop.evidenceCount || 6}
+                    </Text>
+                    <Text style={styles.statColLabel}>With photo</Text>
+                  </View>
+
+                  <View style={styles.statDivider} />
+
+                  {/* Stat 3: Days grown */}
+                  <View style={styles.statCol}>
+                    <Ionicons name="sunny-outline" size={16} color="#FFFFFF" style={{ marginBottom: 4 }} />
+                    <Text style={styles.statColValue}>{crop.daysCount || 34}</Text>
+                    <Text style={styles.statColLabel}>Days grown</Text>
+                  </View>
+                </View>
+              </LinearGradient>
             </View>
 
-            {/* Middle: Crop Name & Planting Subtitle */}
-            <View style={styles.heroMiddleGroup}>
-              <Text style={styles.heroCropName}>{crop.cropName}</Text>
-              <Text style={styles.heroSubtitle}>
-                {crop.environmentType || 'Greenhouse'} · Planted {crop.startDate || '15 Aug 2026'}
-              </Text>
+            {/* ─── Horizontal Stage Stepper Track (Screenshot Match) ─── */}
+            <View style={styles.horizontalTrackContainer}>
+              <View style={styles.horizontalLine} />
+              {timelineStages.map((stage) => {
+                const isCompleted = stage.stageNumber < currentStageIndex;
+                const isCurrent = stage.stageNumber === currentStageIndex;
+
+                return (
+                  <View key={`htrack-${stage.stageNumber}`} style={styles.horizontalNodeWrap}>
+                    {isCompleted ? (
+                      <View style={styles.hNodeCompleted} />
+                    ) : isCurrent ? (
+                      <View style={styles.hNodeCurrent} />
+                    ) : (
+                      <View style={styles.hNodeUpcoming} />
+                    )}
+                  </View>
+                );
+              })}
             </View>
 
-            {/* Bottom Frosted Glass Box: 3 Stats */}
-            <View style={styles.frostedStatsBox}>
-              {/* Stat 1: Records */}
-              <View style={styles.statCol}>
-                <Ionicons name="document-text-outline" size={16} color="#FFFFFF" style={{ marginBottom: 4 }} />
-                <Text style={styles.statColValue}>
-                  {cropRecords.length > 0 ? cropRecords.length : crop.recordCount || 8}
-                </Text>
-                <Text style={styles.statColLabel}>Records</Text>
-              </View>
+            {/* ─── Connected Vertical Stepper Timeline (Screenshot Match) ─── */}
+            <View style={styles.timelineList}>
+              {timelineStages.map((stage) => {
+                const isCompleted = stage.stageNumber < currentStageIndex;
+                const isCurrent = stage.stageNumber === currentStageIndex;
+                const isUpcoming = stage.stageNumber > currentStageIndex;
+                const isLast = stage.stageNumber === 5;
+                const isExpanded = !!expandedStages[stage.idx];
 
-              <View style={styles.statDivider} />
+                const stageRecs = getRecordsForStage(stage.canonicalName, stage.stageNumber);
+                const displayRecordCount =
+                  stageRecs.length > 0 ? stageRecs.length : stage.defaultRecordCount;
 
-              {/* Stat 2: With photo */}
-              <View style={styles.statCol}>
-                <Ionicons name="camera-outline" size={16} color="#FFFFFF" style={{ marginBottom: 4 }} />
-                <Text style={styles.statColValue}>
-                  {photoRecordsCount > 0 ? photoRecordsCount : crop.evidenceCount || 6}
-                </Text>
-                <Text style={styles.statColLabel}>With photo</Text>
-              </View>
-
-              <View style={styles.statDivider} />
-
-              {/* Stat 3: Days grown */}
-              <View style={styles.statCol}>
-                <Ionicons name="sunny-outline" size={16} color="#FFFFFF" style={{ marginBottom: 4 }} />
-                <Text style={styles.statColValue}>{crop.daysCount || 34}</Text>
-                <Text style={styles.statColLabel}>Days grown</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </View>
-
-        {/* ─── Horizontal Stage Stepper Track (Screenshot Match) ─── */}
-        <View style={styles.horizontalTrackContainer}>
-          <View style={styles.horizontalLine} />
-          {timelineStages.map((stage) => {
-            const isCompleted = stage.stageNumber < currentStageIndex;
-            const isCurrent = stage.stageNumber === currentStageIndex;
-
-            return (
-              <View key={`htrack-${stage.stageNumber}`} style={styles.horizontalNodeWrap}>
-                {isCompleted ? (
-                  <View style={styles.hNodeCompleted} />
-                ) : isCurrent ? (
-                  <View style={styles.hNodeCurrent} />
-                ) : (
-                  <View style={styles.hNodeUpcoming} />
-                )}
-              </View>
-            );
-          })}
-        </View>
-
-        {/* ─── Connected Vertical Stepper Timeline (Screenshot Match) ─── */}
-        <View style={styles.timelineList}>
-          {timelineStages.map((stage) => {
-            const isCompleted = stage.stageNumber < currentStageIndex;
-            const isCurrent = stage.stageNumber === currentStageIndex;
-            const isUpcoming = stage.stageNumber > currentStageIndex;
-            const isLast = stage.stageNumber === 5;
-            const isExpanded = !!expandedStages[stage.idx];
-
-            const stageRecs = getRecordsForStage(stage.canonicalName, stage.stageNumber);
-            const displayRecordCount =
-              stageRecs.length > 0 ? stageRecs.length : stage.defaultRecordCount;
-
-            return (
-              <View key={stage.title} style={styles.timelineItemRow}>
-                {/* Left Node & Vertical Connector Line */}
-                <View style={styles.trackCol}>
-                  {/* Node Circle */}
-                  {isCompleted ? (
-                    <View style={styles.nodeCompletedCircle}>
-                      <Feather name="check" size={14} color="#FFFFFF" />
-                    </View>
-                  ) : isCurrent ? (
-                    <View style={styles.nodeCurrentSunCircle}>
-                      <Feather name="sun" size={16} color="#FFFFFF" />
-                    </View>
-                  ) : (
-                    <View style={styles.nodeUpcomingDashedCircle}>
-                      {stage.stageNumber === 4 ? (
-                        <MaterialCommunityIcons name="sprout" size={14} color="#94A597" />
+                return (
+                  <View key={stage.title} style={styles.timelineItemRow}>
+                    {/* Left Node & Vertical Connector Line */}
+                    <View style={styles.trackCol}>
+                      {/* Node Circle */}
+                      {isCompleted ? (
+                        <View style={styles.nodeCompletedCircle}>
+                          <Feather name="check" size={14} color="#FFFFFF" />
+                        </View>
+                      ) : isCurrent ? (
+                        <View style={styles.nodeCurrentSunCircle}>
+                          <Feather name="sun" size={16} color="#FFFFFF" />
+                        </View>
                       ) : (
-                        <MaterialCommunityIcons name="basket-outline" size={14} color="#94A597" />
+                        <View style={styles.nodeUpcomingDashedCircle}>
+                          {stage.stageNumber === 4 ? (
+                            <MaterialCommunityIcons name="sprout" size={14} color="#94A597" />
+                          ) : (
+                            <MaterialCommunityIcons name="basket-outline" size={14} color="#94A597" />
+                          )}
+                        </View>
+                      )}
+
+                      {/* Vertical Connector Line */}
+                      {!isLast && (
+                        <View
+                          style={[
+                            styles.trackConnector,
+                            isCompleted ? styles.connectorCompleted : styles.connectorUpcoming,
+                          ]}
+                        />
                       )}
                     </View>
-                  )}
 
-                  {/* Vertical Connector Line */}
-                  {!isLast && (
-                    <View
-                      style={[
-                        styles.trackConnector,
-                        isCompleted ? styles.connectorCompleted : styles.connectorUpcoming,
-                      ]}
-                    />
-                  )}
-                </View>
-
-                {/* Right Stage Section */}
-                <View style={styles.stageContentCol}>
-                  {/* Stage Header Row (Clickable to toggle expand) */}
-                  <TouchableOpacity
-                    style={styles.stageHeaderRow}
-                    activeOpacity={0.75}
-                    onPress={() => toggleStage(stage.idx)}
-                  >
-                    <View style={styles.stageTitleWrap}>
-                      <View style={styles.titleWithBadge}>
-                        <Text
-                          style={[
-                            styles.stageTitleText,
-                            isUpcoming && styles.stageTitleTextUpcoming,
-                          ]}
-                        >
-                          {stage.title}
-                        </Text>
-                        {isCurrent && (
-                          <View style={styles.nowBadgePill}>
-                            <Text style={styles.nowBadgeText}>NOW</Text>
-                          </View>
-                        )}
-                      </View>
-
-                      {/* Subtitle Date & Record Count */}
-                      <Text
-                        style={[
-                          styles.stageDateSubtitle,
-                          isUpcoming && styles.stageDateSubtitleUpcoming,
-                        ]}
+                    {/* Right Stage Section */}
+                    <View style={styles.stageContentCol}>
+                      {/* Stage Header Row (Clickable to toggle expand) */}
+                      <TouchableOpacity
+                        style={styles.stageHeaderRow}
+                        activeOpacity={0.75}
+                        onPress={() => toggleStage(stage.idx)}
                       >
-                        {isUpcoming
-                          ? 'Upcoming'
-                          : `${stage.dateRange} · ${displayRecordCount} records`}
-                      </Text>
-                    </View>
-
-                    {/* Chevron Icon (Up/Down) */}
-                    <View style={styles.chevronWrap}>
-                      <Feather
-                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                        size={18}
-                        color={isUpcoming ? '#9BAEA1' : '#496350'}
-                      />
-                    </View>
-                  </TouchableOpacity>
-
-                  {/* Expanded Stage Records (Shown on Photo 3) */}
-                  {isExpanded && !isUpcoming && (
-                    <View style={styles.expandedRecordsContainer}>
-                      {stageRecs.length > 0 ? (
-                        stageRecs.map((rec) => {
-                          const isGrowth =
-                            rec.title.toLowerCase().includes('growth') ||
-                            rec.title.toLowerCase().includes('observ');
-
-                          return (
-                            <TouchableOpacity
-                              key={rec.id || rec.recordCode}
-                              style={styles.recordCard}
-                              activeOpacity={0.85}
-                              onPress={() => setSelectedRecordForDetail(rec)}
+                        <View style={styles.stageTitleWrap}>
+                          <View style={styles.titleWithBadge}>
+                            <Text
+                              style={[
+                                styles.stageTitleText,
+                                isUpcoming && styles.stageTitleTextUpcoming,
+                              ]}
                             >
-                              {/* Left Icon in tinted square */}
-                              <View style={styles.recordIconSquare}>
-                                {isGrowth ? (
-                                  <MaterialCommunityIcons name="sprout" size={18} color="#255D35" />
-                                ) : (
-                                  <MaterialCommunityIcons
-                                    name="bottle-tonic-outline"
-                                    size={18}
-                                    color="#255D35"
-                                  />
-                                )}
+                              {stage.title}
+                            </Text>
+                            {isCurrent && (
+                              <View style={styles.nowBadgePill}>
+                                <Text style={styles.nowBadgeText}>NOW</Text>
                               </View>
+                            )}
+                          </View>
 
-                              {/* Center Title & Metadata */}
-                              <View style={styles.recordTextCol}>
-                                <Text style={styles.recordTitleText}>{rec.title}</Text>
-                                <Text style={styles.recordMetaText}>
-                                  {rec.recordCode} · {rec.date} {rec.time ? `· ${rec.time}` : ''}
-                                </Text>
-                              </View>
-
-                              {/* Right Shield & Photo Pill */}
-                              <View style={styles.recordRightCol}>
-                                <MaterialCommunityIcons
-                                  name="shield-check"
-                                  size={16}
-                                  color="#67836E"
-                                  style={{ marginBottom: 3 }}
-                                />
-                                {(rec.photoEvidenceAttached || rec.photoUrl) && (
-                                  <View style={styles.photoIndicatorPill}>
-                                    <Feather name="camera" size={11} color="#2A5936" style={{ marginRight: 3 }} />
-                                    <Text style={styles.photoIndicatorText}>Photo</Text>
-                                  </View>
-                                )}
-                              </View>
-                            </TouchableOpacity>
-                          );
-                        })
-                      ) : (
-                        <View style={styles.noRecordsBox}>
-                          <Text style={styles.noRecordsText}>
-                            {displayRecordCount} verified records logged for {stage.title}.
+                          {/* Subtitle Date & Record Count */}
+                          <Text
+                            style={[
+                              styles.stageDateSubtitle,
+                              isUpcoming && styles.stageDateSubtitleUpcoming,
+                            ]}
+                          >
+                            {isUpcoming
+                              ? 'Upcoming'
+                              : `${stage.dateRange} · ${displayRecordCount} records`}
                           </Text>
+                        </View>
+
+                        {/* Chevron Icon (Up/Down) */}
+                        <View style={styles.chevronWrap}>
+                          <Feather
+                            name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                            size={18}
+                            color={isUpcoming ? '#9BAEA1' : '#496350'}
+                          />
+                        </View>
+                      </TouchableOpacity>
+
+                      {/* Expanded Stage Records (Shown on Photo 3) */}
+                      {isExpanded && !isUpcoming && (
+                        <View style={styles.expandedRecordsContainer}>
+                          {stageRecs.length > 0 ? (
+                            stageRecs.map((rec) => {
+                              const isGrowth =
+                                rec.title.toLowerCase().includes('growth') ||
+                                rec.title.toLowerCase().includes('observ');
+
+                              return (
+                                <TouchableOpacity
+                                  key={rec.id || rec.recordCode}
+                                  style={styles.recordCard}
+                                  activeOpacity={0.85}
+                                  onPress={() => openRecordDetail(rec)}
+                                >
+                                  {/* Left Icon in tinted square */}
+                                  <View style={styles.recordIconSquare}>
+                                    {isGrowth ? (
+                                      <MaterialCommunityIcons name="sprout" size={18} color="#255D35" />
+                                    ) : (
+                                      <MaterialCommunityIcons
+                                        name="bottle-tonic-outline"
+                                        size={18}
+                                        color="#255D35"
+                                      />
+                                    )}
+                                  </View>
+
+                                  {/* Center Title & Metadata */}
+                                  <View style={styles.recordTextCol}>
+                                    <Text style={styles.recordTitleText}>{rec.title}</Text>
+                                    <Text style={styles.recordMetaText}>
+                                      {rec.recordCode} · {rec.date} {rec.time ? `· ${rec.time}` : ''}
+                                    </Text>
+                                  </View>
+
+                                  {/* Right Shield & Photo Pill */}
+                                  <View style={styles.recordRightCol}>
+                                    <MaterialCommunityIcons
+                                      name="shield-check"
+                                      size={16}
+                                      color="#67836E"
+                                      style={{ marginBottom: 3 }}
+                                    />
+                                    {(rec.photoEvidenceAttached || rec.photoUrl) && (
+                                      <View style={styles.photoIndicatorPill}>
+                                        <Feather name="camera" size={11} color="#2A5936" style={{ marginRight: 3 }} />
+                                        <Text style={styles.photoIndicatorText}>Photo</Text>
+                                      </View>
+                                    )}
+                                  </View>
+                                </TouchableOpacity>
+                              );
+                            })
+                          ) : (
+                            <View style={styles.noRecordsBox}>
+                              <Text style={styles.noRecordsText}>
+                                {displayRecordCount} verified records logged for {stage.title}.
+                              </Text>
+                            </View>
+                          )}
                         </View>
                       )}
                     </View>
-                  )}
-                </View>
-              </View>
-            );
-          })}
-        </View>
-        </>
-      )}
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        )}
       </ScrollView>
 
       {/* ─── Bottom Floating Button: Generate QR Traceability Card (Photo 3) ─── */}
@@ -621,7 +661,7 @@ export default function TraceabilityTimelineScreen() {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={{ maxHeight: 350 }} showsVerticalScrollIndicator={false}>
+              <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
                 <View style={styles.detailRowItem}>
                   <Text style={styles.detailRowLabel}>Stage:</Text>
                   <Text style={styles.detailRowVal}>{selectedRecordForDetail.stage}</Text>
@@ -644,13 +684,40 @@ export default function TraceabilityTimelineScreen() {
                   </View>
                 ) : null}
 
-                {selectedRecordForDetail.photoUrl && (
+                {(selectedRecordForDetail.photoUrl || selectedRecordForDetail.photoEvidenceAttached) && (
                   <View style={{ marginTop: 12 }}>
                     <Text style={styles.notesBlockLabel}>Photo Evidence Attached:</Text>
-                    <Image
-                      source={{ uri: selectedRecordForDetail.photoUrl }}
-                      style={styles.recordModalPhoto}
-                    />
+                    <View style={styles.recordModalPhotoContainer}>
+                      {resolvedModalPhotoUrl && !modalPhotoError ? (
+                        <Image
+                          source={{ uri: resolvedModalPhotoUrl }}
+                          style={styles.recordModalPhoto}
+                          resizeMode="cover"
+                          onLoadStart={() => setModalPhotoLoading(true)}
+                          onLoad={() => setModalPhotoLoading(false)}
+                          onError={() => {
+                            setModalPhotoLoading(false);
+                            setModalPhotoError(true);
+                          }}
+                        />
+                      ) : null}
+
+                      {modalPhotoLoading && (
+                        <View style={styles.recordModalPhotoOverlay}>
+                          <ActivityIndicator size="small" color="#2A5C37" />
+                          <Text style={styles.recordModalPhotoHint}>Loading evidence photo...</Text>
+                        </View>
+                      )}
+
+                      {!modalPhotoLoading && (modalPhotoError || !resolvedModalPhotoUrl) && (
+                        <View style={styles.recordModalPhotoOverlay}>
+                          <Feather name="image" size={24} color="#76907C" />
+                          <Text style={styles.recordModalPhotoHint}>
+                            Unable to load evidence image preview.
+                          </Text>
+                        </View>
+                      )}
+                    </View>
                   </View>
                 )}
 
@@ -1376,11 +1443,37 @@ const styles = StyleSheet.create({
     color: '#1B3722',
     lineHeight: 18,
   },
-  recordModalPhoto: {
+  recordModalPhotoContainer: {
     width: '100%',
-    height: 140,
+    height: 185,
     borderRadius: 12,
     marginTop: 6,
+    backgroundColor: '#EEF4EF',
+    borderWidth: 1,
+    borderColor: '#DCE8DF',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  recordModalPhoto: {
+    width: '100%',
+    height: '100%',
+  },
+  recordModalPhotoOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    gap: 6,
+  },
+  recordModalPhotoHint: {
+    fontSize: 12,
+    color: '#5B7662',
+    textAlign: 'center',
+    fontWeight: '500',
   },
   recordLockNotice: {
     flexDirection: 'row',

@@ -26,6 +26,7 @@ interface AddRecordModalProps {
     date: string;
     notes?: string;
     photoUri?: string;
+    photoBase64?: string;
     stage?: string;
   }) => void;
 }
@@ -60,6 +61,7 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
   const [recordDate, setRecordDate] = useState<string>(todayFormatted);
   const [notes, setNotes] = useState<string>('');
   const [photoUri, setPhotoUri] = useState<string | undefined>(undefined);
+  const [photoBase64, setPhotoBase64] = useState<string | undefined>(undefined);
 
   // Validation errors
   const [typeError, setTypeError] = useState<string | null>(null);
@@ -70,6 +72,7 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
     setRecordDate(todayFormatted);
     setNotes('');
     setPhotoUri(undefined);
+    setPhotoBase64(undefined);
     setTypeError(null);
     setDateError(null);
   };
@@ -113,9 +116,11 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.85,
+        base64: true,
       });
       if (!result.canceled && result.assets && result.assets[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
+        setPhotoBase64(result.assets[0].base64 || undefined);
       }
     } catch (e) {
       console.error('Error taking photo:', e);
@@ -138,9 +143,11 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
         allowsEditing: true,
         aspect: [4, 3],
         quality: 0.85,
+        base64: true,
       });
       if (!result.canceled && result.assets && result.assets[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
+        setPhotoBase64(result.assets[0].base64 || undefined);
       }
     } catch (e) {
       console.error('Error choosing gallery photo:', e);
@@ -171,6 +178,7 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
       date: recordDate.trim(),
       notes: notes.trim() || undefined,
       photoUri,
+      photoBase64,
       stage: initialStage,
     });
 
@@ -291,7 +299,10 @@ export const AddRecordModal: React.FC<AddRecordModalProps> = ({
                       <TouchableOpacity
                         style={styles.removePhotoBtn}
                         activeOpacity={0.8}
-                        onPress={() => setPhotoUri(undefined)}
+                        onPress={() => {
+                          setPhotoUri(undefined);
+                          setPhotoBase64(undefined);
+                        }}
                       >
                         <Feather name="trash-2" size={14} color="#FFFFFF" />
                         <Text style={styles.removePhotoText}>Remove</Text>
