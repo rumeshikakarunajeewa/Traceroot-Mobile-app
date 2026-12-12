@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,23 +12,18 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { useAuth } from '../../../src/store/authStore';
 import { messagesService } from '../../../src/services/messages.service';
-
-interface ChatMessage {
-  id: string;
-  sender: 'other' | 'me';
-  text: string;
-  time: string;
-}
+import { useChatThread } from '../../../src/hooks/useChatThread';
 
 export default function SupplierMessageDetailScreen() {
   const [isDark] = useDarkMode();
   const { user } = useAuth();
+  const navigation = useNavigation<any>();
   const params = useLocalSearchParams<{
     userId?: string;
     name?: string;
@@ -62,14 +57,26 @@ export default function SupplierMessageDetailScreen() {
       ? 'Farmer'
       : params.category || 'Partner';
 
-  const [inputMessage, setInputMessage] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSending, setIsSending] = useState(false);
   const scrollViewRef = useRef<any>(null);
-
-  const userId = user?.id;
   const otherUserId = params.userId;
+
+  const {
+    userId,
+    messages,
+    inputMessage,
+    setInputMessage,
+    isLoading,
+    sendError,
+    setSendError,
+    handleSend,
+    handleGoBack,
+  } = useChatThread({
+    authUserId: user?.id,
+    otherUserId,
+    fallbackRoute: '/(supplier)/messages',
+    logPrefix: 'SupplierMessageDetail',
+  });
+
   const showLoading = isLoading && Boolean(userId && otherUserId);
 
   useEffect(() => {
@@ -90,113 +97,13 @@ export default function SupplierMessageDetailScreen() {
     };
   }, [otherUserId, params.name, params.avatar, params.role]);
 
-  const loadHistory = useCallback(async () => {
-    if (!userId || !otherUserId) {
-      setIsLoading(false);
-      return;
-    }
-    try {
-      const items = await messagesService.fetchMessagesBetween(userId, otherUserId);
-      const mapped: ChatMessage[] = items.map((m) => {
-        const isMe = m.senderId === userId;
-        const d = new Date(m.createdAt);
-        const time = !isNaN(d.getTime())
-          ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : 'Just now';
-        return {
-          id: m.id,
-          sender: isMe ? 'me' : 'other',
-          text: m.content,
-          time,
-        };
-      });
-      setMessages(mapped);
-      await messagesService.markConversationAsRead(userId, otherUserId);
-    } catch (err) {
-      console.warn('[SupplierMessageDetail] Error loading chat:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [userId, otherUserId]);
-
-  useEffect(() => {
-    let isMounted = true;
-    if (!userId || !otherUserId) {
-      return;
-    }
-
-    messagesService
-      .fetchMessagesBetween(userId, otherUserId)
-      .then((items) => {
-        if (!isMounted) return;
-        const mapped: ChatMessage[] = items.map((m) => {
-          const isMe = m.senderId === userId;
-          const d = new Date(m.createdAt);
-          const time = !isNaN(d.getTime())
-            ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : 'Just now';
-          return {
-            id: m.id,
-            sender: isMe ? 'me' : 'other',
-            text: m.content,
-            time,
-          };
-        });
-        setMessages(mapped);
-        setIsLoading(false);
-        messagesService.markConversationAsRead(userId, otherUserId);
-      })
-      .catch((err) => {
-        console.warn('[SupplierMessageDetail] Error loading chat:', err);
-        if (isMounted) setIsLoading(false);
-      });
-
-    const unsubscribe = messagesService.subscribeToMessages(userId, (newMsg: any) => {
-      if (newMsg.sender_id === otherUserId || newMsg.receiver_id === otherUserId) {
-        loadHistory();
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      unsubscribe();
-    };
-  }, [userId, otherUserId, loadHistory]);
-
   useEffect(() => {
     if (messages.length > 0) {
       setTimeout(() => {
         scrollViewRef.current?.scrollToEnd({ animated: true });
-      }, 100);
+      }, 80);
     }
   }, [messages.length]);
-
-  const handleSend = async () => {
-    const trimmed = inputMessage.trim();
-    if (!trimmed || !user?.id || !params.userId || isSending) return;
-
-    setInputMessage('');
-    setIsSending(true);
-
-    const tempId = `temp-${Date.now()}`;
-    const optimisticMsg: ChatMessage = {
-      id: tempId,
-      sender: 'me',
-      text: trimmed,
-      time: 'Just now',
-    };
-    setMessages((prev) => [...prev, optimisticMsg]);
-
-    const res = await messagesService.sendMessage(user.id, params.userId, trimmed);
-    setIsSending(false);
-
-    if (!res.success) {
-      console.warn('[SupplierMessageDetail] Failed to send message:', res.error);
-      setMessages((prev) => prev.filter((m) => m.id !== tempId));
-    } else {
-      loadHistory();
-    }
-  };
 
   return (
     <SafeAreaView
@@ -208,7 +115,13 @@ export default function SupplierMessageDetailScreen() {
       {/* Header */}
       <View style={[styles.header, isDark && styles.headerDark]}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={() => {
+            try {
+              navigation.navigate('messages/index');
+            } catch {
+              handleGoBack();
+            }
+          }}
           style={styles.backButton}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
@@ -252,10 +165,12 @@ export default function SupplierMessageDetailScreen() {
       {/* Messages */}
       <KeyboardAvoidingView
         style={styles.flexOne}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
           ref={scrollViewRef}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
           style={[styles.messagesList, isDark && styles.messagesListDark]}
           contentContainerStyle={[
             styles.messagesContent,
@@ -374,6 +289,27 @@ export default function SupplierMessageDetailScreen() {
           )}
         </ScrollView>
 
+        {/* Error Banner if sending failed */}
+        {sendError ? (
+          <View
+            style={{
+              backgroundColor: isDark ? '#3F1D1D' : '#FEE2E2',
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={{ color: isDark ? '#FCA5A5' : '#B91C1C', fontSize: 12.5, flex: 1 }}>
+              {sendError}
+            </Text>
+            <TouchableOpacity onPress={() => setSendError(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <MaterialCommunityIcons name="close" size={16} color={isDark ? '#FCA5A5' : '#B91C1C'} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
         {/* Input Bar */}
         <View style={[styles.inputContainer, isDark && styles.inputContainerDark]}>
           <TextInput
@@ -381,7 +317,11 @@ export default function SupplierMessageDetailScreen() {
             placeholder="Message farmer or buyer..."
             placeholderTextColor={isDark ? '#768B78' : '#8C9E8D'}
             value={inputMessage}
-            onChangeText={setInputMessage}
+            onChangeText={(val) => {
+              setInputMessage(val);
+              if (sendError) setSendError(null);
+            }}
+            blurOnSubmit={false}
             multiline
           />
           <TouchableOpacity
