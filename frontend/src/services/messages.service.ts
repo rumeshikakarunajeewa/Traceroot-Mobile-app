@@ -419,7 +419,7 @@ class MessagesService {
     senderId: string,
     receiverId: string,
     content: string
-  ): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  ): Promise<{ success: boolean; messageId?: string; message?: ChatMessageItem; error?: string }> {
     try {
       if (!isValidUuid(senderId) || !isValidUuid(receiverId)) {
         return { success: false, error: 'Invalid sender or recipient account ID.' };
@@ -440,14 +440,27 @@ class MessagesService {
           is_read: false,
           created_at: new Date().toISOString(),
         })
-        .select('id')
+        .select('id, sender_id, receiver_id, content, is_read, created_at')
         .single();
 
       if (error) {
         return { success: false, error: error.message };
       }
 
-      return { success: true, messageId: data?.id };
+      return {
+        success: true,
+        messageId: data?.id,
+        message: data
+          ? {
+              id: data.id,
+              senderId: data.sender_id,
+              receiverId: data.receiver_id,
+              content: data.content,
+              isRead: data.is_read ?? false,
+              createdAt: data.created_at,
+            }
+          : undefined,
+      };
     } catch (err: any) {
       return { success: false, error: err?.message || 'Failed to send message.' };
     }

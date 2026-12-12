@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -31,6 +31,7 @@ export default function SupplierMessagesScreen() {
   const [isDark] = useDarkMode();
   const { t } = useLanguage();
   const { user } = useAuth();
+  const navigation = useNavigation<any>();
   const userId = user?.id;
 
   const [activeTab, setActiveTab] = useState<MessageFilterTab>('All');
@@ -83,7 +84,13 @@ export default function SupplierMessagesScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadConversations();
+      void loadConversations();
+      const pollTimer = setInterval(() => {
+        void loadConversations();
+      }, 6000);
+      return () => {
+        clearInterval(pollTimer);
+      };
     }, [loadConversations])
   );
 
@@ -124,18 +131,40 @@ export default function SupplierMessagesScreen() {
     loadConversations();
   };
 
+  const openChatScreen = useCallback(
+    (chatParams: {
+      userId: string;
+      name: string;
+      category: string;
+      role: string;
+      avatar: string;
+    }) => {
+      try {
+        navigation.navigate('messages/[userId]', chatParams);
+      } catch {
+        router.navigate({
+          pathname: '/(supplier)/messages/[userId]',
+          params: chatParams,
+        } as any);
+      }
+    },
+    [navigation]
+  );
+
   const handleOpenThread = (thread: BuyerMessageItem) => {
     if (!thread.senderId) return;
-    router.push({
-      pathname: '/(supplier)/messages/[userId]',
-      params: {
-        userId: thread.senderId,
-        name: thread.senderName,
-        category: thread.partnerRole === 'buyer' ? 'Buyer' : thread.partnerRole === 'farmer' ? 'Farmer' : thread.tag,
-        role: thread.partnerRole || '',
-        avatar: thread.avatarUrl || '',
-      },
-    } as any);
+    openChatScreen({
+      userId: thread.senderId,
+      name: thread.senderName,
+      category:
+        thread.partnerRole === 'buyer'
+          ? 'Buyer'
+          : thread.partnerRole === 'farmer'
+          ? 'Farmer'
+          : thread.tag,
+      role: thread.partnerRole || '',
+      avatar: thread.avatarUrl || '',
+    });
   };
 
   const handleOpenContactsPicker = async (defaultRole?: ContactRoleTab) => {
@@ -164,18 +193,17 @@ export default function SupplierMessagesScreen() {
   };
 
   const handleSelectContact = (contact: MessagingContact) => {
+    if (!contact?.id) return;
+    const targetParams = {
+      userId: contact.id,
+      name: contact.fullName,
+      category: contact.role === 'buyer' ? 'Buyer' : 'Farmer',
+      role: contact.role,
+      avatar: contact.avatarUrl || '',
+    };
     setContactsModalVisible(false);
     setContactSearch('');
-    router.push({
-      pathname: '/(supplier)/messages/[userId]',
-      params: {
-        userId: contact.id,
-        name: contact.fullName,
-        category: contact.role === 'buyer' ? 'Buyer' : 'Farmer',
-        role: contact.role,
-        avatar: contact.avatarUrl || '',
-      },
-    } as any);
+    openChatScreen(targetParams);
   };
 
   const farmerContactsCount = useMemo(
@@ -355,6 +383,7 @@ export default function SupplierMessagesScreen() {
       <ScrollView
         style={styles.listScroll}
         contentContainerStyle={styles.listContent}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -440,7 +469,7 @@ export default function SupplierMessagesScreen() {
       {/* CONTACT FARMER OR BUYER MODAL */}
       <Modal
         visible={contactsModalVisible}
-        animationType="slide"
+        animationType="fade"
         transparent
         onRequestClose={() => setContactsModalVisible(false)}
       >
@@ -559,7 +588,11 @@ export default function SupplierMessagesScreen() {
               />
             </View>
 
-            <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={styles.modalList}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
               {loadingContacts ? (
                 <ActivityIndicator
                   size="large"
