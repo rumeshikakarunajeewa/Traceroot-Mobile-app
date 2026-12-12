@@ -24,7 +24,7 @@ export interface AdminTabBarProps {
 export const AdminTabBar: React.FC<AdminTabBarProps> = ({ activeTab = 'overview' }) => {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
-  const bottomMargin = Platform.OS === 'ios' ? Math.max(insets.bottom, 12) : 16;
+  const bottomMargin = Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 16);
 
   const navigateTo = (tab: 'overview' | 'users' | 'records' | 'reports' | 'profile') => {
     if (tab === activeTab) return;
@@ -133,9 +133,9 @@ export const AdminTabBar: React.FC<AdminTabBarProps> = ({ activeTab = 'overview'
           accessibilityState={{ selected: activeTab === 'profile' }}
           accessibilityLabel="Profile tab"
         >
-          <Feather
-            name="user"
-            size={20}
+          <MaterialCommunityIcons
+            name="account-cowboy-hat-outline"
+            size={22}
             color={activeTab === 'profile' ? '#FFFFFF' : '#88A38E'}
           />
           <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]}>
@@ -185,9 +185,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingTop: 6,
   },
-  tabItemDisabled: {
-    opacity: 0.45,
-  },
   tabLabel: {
     fontSize: 10,
     marginTop: 2,
@@ -199,16 +196,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   activeIndicator: {
-    width: 14,
-    height: 3,
-    borderRadius: 1.5,
+    width: 16,
+    height: 3.5,
+    borderRadius: 1.75,
     marginTop: 3,
     backgroundColor: '#E57338',
   },
   inactiveIndicator: {
-    width: 14,
-    height: 3,
-    borderRadius: 1.5,
+    width: 16,
+    height: 3.5,
+    borderRadius: 1.75,
     marginTop: 3,
     backgroundColor: 'transparent',
   },
