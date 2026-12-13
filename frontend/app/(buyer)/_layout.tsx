@@ -24,6 +24,14 @@ export default function BuyerTabsLayout() {
         },
       }}
     >
+      {/* Hidden QR Scanner Screen */}
+      <Tabs.Screen
+        name="scan-qr"
+        options={{
+          href: null,
+        }}
+      />
+
       {/* 1. Home Screen */}
       <Tabs.Screen
         name="index"

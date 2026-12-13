@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,10 @@ import {
   TouchableOpacity,
   Alert,
   RefreshControl,
+  Modal,
 } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
@@ -196,12 +199,40 @@ export default function BuyerHomeScreen() {
     }
   };
 
+  const [scannerVisible, setScannerVisible] = useState(false);
+  const [scanned, setScanned] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+
+  useEffect(() => {
+    if (scannerVisible && permission && !permission.granted && permission.canAskAgain) {
+      requestPermission();
+    }
+  }, [scannerVisible, permission, requestPermission]);
+
   const handleOpenScanner = () => {
-    Alert.alert(
-      'TraceRoot QR Scanner',
-      'Point your camera at any TraceRoot produce QR code to verify its immutable cultivation chain.',
-      [{ text: 'OK' }]
+    setScanned(false);
+    setScannerVisible(true);
+  };
+
+  const handleBarcodeScanned = ({ data }: { data: string }) => {
+    if (scanned) return;
+    setScanned(true);
+    const trimmed = data.trim();
+    const traceMatch = trimmed.match(/\/trace\/([a-zA-Z0-9_-]+)/);
+    const uuidMatch = trimmed.match(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
     );
+    const traceId = traceMatch?.[1] || (uuidMatch ? trimmed : null);
+    if (traceId) {
+      setScannerVisible(false);
+      router.push(`/trace/${traceId}` as any);
+    } else {
+      Alert.alert(
+        'Invalid QR Code',
+        'This QR code is not a valid TraceRoot farming journey tag.',
+        [{ text: 'Scan Again', onPress: () => setScanned(false) }]
+      );
+    }
   };
 
   const handleListingPress = (listing: ProduceListing) => {
@@ -349,6 +380,109 @@ export default function BuyerHomeScreen() {
         {/* Extra Bottom Spacing for Tab Bar clearance */}
         <View style={styles.bottomSpacer} />
       </ScrollView>
+
+      <Modal
+        visible={scannerVisible}
+        animationType="slide"
+        onRequestClose={() => setScannerVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: '#0F2415' }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingTop: 50,
+              paddingHorizontal: 16,
+              paddingBottom: 12,
+            }}
+          >
+            <TouchableOpacity
+              onPress={() => setScannerVisible(false)}
+              style={{ padding: 6, marginRight: 10 }}
+            >
+              <Feather name="x" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: '#FFFFFF' }}>
+              Scan TraceRoot QR
+            </Text>
+          </View>
+
+          {!permission?.granted ? (
+            <View
+              style={{
+                flex: 1,
+                justifyContent: 'center',
+                alignItems: 'center',
+                padding: 24,
+              }}
+            >
+              <Text
+                style={{
+                  color: '#E5EDE6',
+                  fontSize: 14,
+                  textAlign: 'center',
+                  marginBottom: 16,
+                }}
+              >
+                Camera access is required to scan TraceRoot produce QR codes.
+              </Text>
+              <TouchableOpacity
+                onPress={requestPermission}
+                style={{
+                  backgroundColor: '#2A5C37',
+                  paddingHorizontal: 20,
+                  paddingVertical: 12,
+                  borderRadius: 10,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>
+                  Allow Camera
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={{ flex: 1, position: 'relative' }}>
+              <CameraView
+                style={StyleSheet.absoluteFill}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
+              />
+              <View
+                style={{
+                  ...StyleSheet.absoluteFill,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <View
+                  style={{
+                    width: 240,
+                    height: 240,
+                    borderWidth: 2,
+                    borderColor: '#FFFFFF',
+                    borderRadius: 16,
+                  }}
+                />
+                <Text
+                  style={{
+                    marginTop: 20,
+                    color: '#FFFFFF',
+                    fontSize: 13,
+                    fontWeight: '600',
+                    backgroundColor: 'rgba(0,0,0,0.5)',
+                    paddingHorizontal: 14,
+                    paddingVertical: 6,
+                    borderRadius: 8,
+                  }}
+                >
+                  Align the TraceRoot QR code inside the frame
+                </Text>
+              </View>
+            </View>
+          )}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
