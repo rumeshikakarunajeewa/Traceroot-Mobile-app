@@ -30,8 +30,6 @@ import {
 } from '../../../src/services/location.service';
 import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
 
-type ProfileTab = 'About' | 'Orders' | 'Saved' | 'Documents';
-
 export default function BuyerProfileScreen() {
   const { user, profile: authProfile } = useAuth();
   const userName = authProfile?.full_name || user?.user_metadata?.full_name || 'Buyer';
@@ -73,7 +71,6 @@ export default function BuyerProfileScreen() {
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeTab, setActiveTab] = useState<ProfileTab>('About');
   const [darkMode, setDarkMode] = useDarkMode();
   const [notifications, setNotifications] = useState(true);
 
@@ -216,17 +213,6 @@ export default function BuyerProfileScreen() {
         },
       ]
     );
-  };
-
-  const handleTabChange = (tab: ProfileTab) => {
-    setActiveTab(tab);
-    if (tab === 'Orders') {
-      router.push('/(buyer)/orders');
-    } else if (tab === 'Saved') {
-      router.push('/(buyer)/explore');
-    } else if (tab === 'Documents') {
-      Alert.alert('Documents', '4 verified trade certifications & trade licenses on file.');
-    }
   };
 
   return (
@@ -443,37 +429,8 @@ export default function BuyerProfileScreen() {
           </TouchableOpacity>
         </TouchableOpacity>
 
-        {/* ========================================================
-            4. HORIZONTAL FILTER TABS (About, Orders, Saved, Documents)
-           ======================================================== */}
-        <View style={styles.tabsRow}>
-          {(['About', 'Orders', 'Saved', 'Documents'] as ProfileTab[]).map((tab) => {
-            const isActive = activeTab === tab;
-            return (
-              <TouchableOpacity
-                key={tab}
-                activeOpacity={0.8}
-                onPress={() => handleTabChange(tab)}
-                style={[
-                  styles.tabPill,
-                  isActive
-                    ? styles.tabPillActive
-                    : [styles.tabPillInactive, darkMode && styles.tabPillInactiveDark],
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.tabPillText,
-                    isActive
-                      ? styles.tabTextActive
-                      : [styles.tabTextInactive, darkMode && styles.tabTextInactiveDark],
-                  ]}
-                >
-                  {tab}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+        <View style={styles.aboutBadge}>
+          <Text style={styles.aboutText}>About</Text>
         </View>
 
         {/* ========================================================
@@ -960,21 +917,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  /* 4. Filter Tabs */
-  tabsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  aboutBadge: {
+    alignSelf: 'flex-start',
     marginBottom: 14,
-  },
-  tabPill: {
     paddingHorizontal: 16,
     height: 38,
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  tabPillActive: {
     backgroundColor: '#3E6142',
     shadowColor: '#3E6142',
     shadowOffset: { width: 0, height: 2 },
@@ -982,22 +932,11 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-  tabPillInactive: {
-    backgroundColor: '#FAF7F1',
-    borderWidth: 1,
-    borderColor: '#D8D1C3',
-  },
-  tabPillText: {
+  aboutText: {
     fontSize: 13,
     letterSpacing: 0.1,
-  },
-  tabTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
-  },
-  tabTextInactive: {
-    color: '#283C2A',
-    fontWeight: '500',
   },
 
   /* 5. Contact & Business Details Card */
@@ -1147,13 +1086,6 @@ const styles = StyleSheet.create({
   },
   titleHighlightTextDark: {
     color: '#4ADE80',
-  },
-  tabPillInactiveDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#263B2B',
-  },
-  tabTextInactiveDark: {
-    color: '#98B39B',
   },
   detailsCardDark: {
     backgroundColor: '#18271C',
