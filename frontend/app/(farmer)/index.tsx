@@ -19,6 +19,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { FarmerWeatherCard } from '../../src/components/farmer/FarmerWeatherCard';
+import { getFarmerLocationAndWeather } from '../../src/services/weather.service';
+import { WeatherMetrics } from '../../src/types/farmer.types';
 import { FieldCard } from '../../src/components/farmer/FieldCard';
 import { ActiveJourneyCard } from '../../src/components/farmer/ActiveJourneyCard';
 import { RecentRecordCard } from '../../src/components/farmer/RecentRecordCard';
@@ -67,6 +69,7 @@ export default function FarmerHomeScreen() {
   const [selectedFieldForPhoto, setSelectedFieldForPhoto] = useState<FieldItem | null>(null);
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
   const { farmerId } = useAuth();
+  const [resolvedFarmerId, setResolvedFarmerId] = useState<string>('');
   const [buybacks, setBuybacks] = useState<BuybackAgreement[]>([]);
 
   const loadFarmerBuybacks = useCallback(async () => {
@@ -80,7 +83,8 @@ export default function FarmerHomeScreen() {
           uid = session.user.id;
         }
       }
-      if (!uid) return;
+      if (!uid || uid === 'farmer-1') return;
+      setResolvedFarmerId(uid);
       const rows = await contractsService.getFarmerBuybacks(uid);
       setBuybacks(rows);
     } catch (err) {
@@ -95,7 +99,9 @@ export default function FarmerHomeScreen() {
   );
 
   useEffect(() => {
-    const uid = farmerId && farmerId !== 'farmer-1' ? farmerId : undefined;
+    const uid =
+      resolvedFarmerId ||
+      (farmerId && farmerId !== 'farmer-1' ? farmerId : undefined);
     if (!uid) return;
     const unsub = contractsService.subscribeToBuybacks(uid, () => {
       void loadFarmerBuybacks();
@@ -103,7 +109,7 @@ export default function FarmerHomeScreen() {
     return () => {
       unsub();
     };
-  }, [farmerId, loadFarmerBuybacks]);
+  }, [resolvedFarmerId, farmerId, loadFarmerBuybacks]);
 
   const pendingBuybacksCount = useMemo(
     () => buybacks.filter((b) => b.status === 'pending').length,
@@ -136,6 +142,25 @@ export default function FarmerHomeScreen() {
         route: `/harvests/${f.id}`,
       }));
   }, [fields]);
+
+  // Live Weather State (falls back to mockWeatherMetrics if offline or permission denied)
+  const [weather, setWeather] = useState<WeatherMetrics>(mockWeatherMetrics);
+
+  useEffect(() => {
+    let active = true;
+    getFarmerLocationAndWeather()
+      .then(({ weather: liveWeather }) => {
+        if (active && liveWeather) {
+          setWeather(liveWeather);
+        }
+      })
+      .catch((err) => {
+        console.warn('Weather fetch failed, using fallback:', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Staggered Entrance Animations
   const [headerFade] = useState(() => new Animated.Value(0));
@@ -496,7 +521,7 @@ export default function FarmerHomeScreen() {
             },
           ]}
         >
-          <FarmerWeatherCard weather={mockWeatherMetrics} isFocused={isFocused} />
+          <FarmerWeatherCard weather={weather} isFocused={isFocused} />
         </Animated.View>
 
         {/* 3. Three Summary Metrics Cards (Active crops, Records, Ready to harvest) */}
@@ -568,6 +593,14 @@ export default function FarmerHomeScreen() {
         {buybacks.length > 0 && (
           <TouchableOpacity
             activeOpacity={0.88}
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={
+              pendingBuybacksCount > 0
+                ? `${pendingBuybacksCount} New Buyback Agreement${pendingBuybacksCount > 1 ? 's' : ''} from Supplier`
+                : `Buyback Agreements from Supplier, ${buybacks.length} received`
+            }
+            accessibilityHint="Opens your received supplier buyback agreements summary"
             onPress={() => router.push('/(farmer)/suppliers/buybacks' as any)}
             style={[
               styles.buybackBanner,
@@ -599,12 +632,14 @@ export default function FarmerHomeScreen() {
               <Text style={[styles.buybackBannerTitle, isDark && styles.buybackBannerTitleDark]}>
                 {pendingBuybacksCount > 0
                   ? `${pendingBuybacksCount} New Buyback Agreement${pendingBuybacksCount > 1 ? 's' : ''} from Supplier`
-                  : 'Buyback Agreements'}
+                  : 'Buyback Agreements from Supplier'}
               </Text>
               <Text style={[styles.buybackBannerSub, isDark && styles.buybackBannerSubDark]}>
                 {pendingBuybacksCount > 0
                   ? 'Tap to review terms and accept or reject'
-                  : `${acceptedBuybacksCount} accepted contract${acceptedBuybacksCount === 1 ? '' : 's'} with suppliers`}
+                  : acceptedBuybacksCount > 0
+                    ? `${acceptedBuybacksCount} active · ${buybacks.length} received agreement${buybacks.length === 1 ? '' : 's'}`
+                    : `${buybacks.length} received agreement${buybacks.length === 1 ? '' : 's'}`}
               </Text>
             </View>
             <Feather

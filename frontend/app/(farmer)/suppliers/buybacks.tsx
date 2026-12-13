@@ -1,5 +1,5 @@
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -7,6 +7,7 @@ import {
   Alert,
   Image,
   Platform,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -25,7 +26,15 @@ import {
 } from '../../../src/services/contracts.service';
 import { useDarkMode } from '../../../src/store/uiStore';
 
-type FarmerAgreementFilter = 'All' | 'Pending' | 'Accepted' | 'Rejected' | 'Fulfilled';
+type FarmerAgreementFilter = 'All' | 'Pending' | 'Active' | 'Fulfilled' | 'Rejected';
+
+const FILTER_TABS: FarmerAgreementFilter[] = [
+  'All',
+  'Pending',
+  'Active',
+  'Fulfilled',
+  'Rejected',
+];
 
 const SERIF_FONT = Platform.select({
   ios: 'Georgia',
@@ -36,12 +45,21 @@ const SERIF_FONT = Platform.select({
 export default function FarmerBuybackAgreementsScreen() {
   const [isDark] = useDarkMode();
   const { farmerId } = useAuth();
+  const params = useLocalSearchParams<{ filter?: string }>();
+
+  const initialFilter: FarmerAgreementFilter = useMemo(() => {
+    const raw = typeof params.filter === 'string' ? params.filter : '';
+    return FILTER_TABS.includes(raw as FarmerAgreementFilter)
+      ? (raw as FarmerAgreementFilter)
+      : 'All';
+  }, [params.filter]);
 
   const [agreements, setAgreements] = useState<BuybackAgreement[]>([]);
   const [resolvedFarmerId, setResolvedFarmerId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<FarmerAgreementFilter>('All');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeFilter, setActiveFilter] = useState<FarmerAgreementFilter>(initialFilter);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const loadAgreements = useCallback(
@@ -49,6 +67,7 @@ export default function FarmerBuybackAgreementsScreen() {
       try {
         if (isRefresh) setRefreshing(true);
         else setLoading(true);
+        setLoadError(null);
 
         let uid = farmerId;
         if (!uid || uid === 'farmer-1') {
@@ -60,16 +79,22 @@ export default function FarmerBuybackAgreementsScreen() {
           }
         }
 
-        if (!uid) {
+        if (!uid || uid === 'farmer-1') {
           setAgreements([]);
+          setLoadError('Please sign in with a farmer account to view your buyback agreements.');
           return;
         }
 
         setResolvedFarmerId(uid);
-        const rows = await contractsService.getFarmerBuybacks(uid);
+        const { agreements: rows, error } =
+          await contractsService.getFarmerBuybacksWithResult(uid);
+        if (error) {
+          setLoadError(error);
+        }
         setAgreements(rows);
-      } catch (err) {
+      } catch (err: any) {
         console.warn('[FarmerBuybacks] Error loading buyback agreements:', err);
+        setLoadError(err?.message || 'Unable to load buyback agreements.');
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -105,20 +130,45 @@ export default function FarmerBuybackAgreementsScreen() {
   );
 
   const filteredAgreements = useMemo(() => {
-    if (activeFilter === 'All') return agreements;
+    if (activeFilter === 'All') {
+      // Keep new/pending offers surfaced first when viewing All
+      return [...agreements].sort((a, b) => {
+        if (a.status === 'pending' && b.status !== 'pending') return -1;
+        if (a.status !== 'pending' && b.status === 'pending') return 1;
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+    }
     if (activeFilter === 'Pending') {
       return agreements.filter((a) => a.status === 'pending');
     }
-    if (activeFilter === 'Accepted') {
+    if (activeFilter === 'Active') {
       return agreements.filter((a) => a.status === 'active');
     }
-    if (activeFilter === 'Rejected') {
-      return agreements.filter(
-        (a) => a.status === 'rejected' || a.status === 'cancelled'
-      );
+    if (activeFilter === 'Fulfilled') {
+      return agreements.filter((a) => a.status === 'fulfilled');
     }
-    return agreements.filter((a) => a.status === 'fulfilled');
+    return agreements.filter(
+      (a) => a.status === 'rejected' || a.status === 'cancelled'
+    );
   }, [agreements, activeFilter]);
+
+  const handleOpenSupplierView = (agreement: BuybackAgreement) => {
+    if (!agreement.supplierId) {
+      Alert.alert(
+        'Supplier Unavailable',
+        'Supplier details for this buyback agreement are currently unavailable.'
+      );
+      return;
+    }
+
+    router.push({
+      pathname: '/(farmer)/suppliers/[supplierId]',
+      params: {
+        supplierId: agreement.supplierId,
+        agreementId: agreement.id,
+      },
+    } as any);
+  };
 
   const handleAcceptAgreement = (agreement: BuybackAgreement) => {
     if (agreement.status !== 'pending' || !resolvedFarmerId) return;
@@ -223,7 +273,7 @@ export default function FarmerBuybackAgreementsScreen() {
         return {
           bg: isDark ? '#10351D' : '#DCFCE7',
           text: isDark ? '#4ADE80' : '#15803D',
-          label: 'Accepted',
+          label: 'Active',
         };
       case 'fulfilled':
         return {
@@ -243,7 +293,7 @@ export default function FarmerBuybackAgreementsScreen() {
         return {
           bg: isDark ? '#3B2C0A' : '#FEF3C7',
           text: isDark ? '#FBBF24' : '#B45309',
-          label: 'Pending Review',
+          label: 'Pending',
         };
     }
   };
@@ -267,12 +317,14 @@ export default function FarmerBuybackAgreementsScreen() {
 
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>
-            Buyback Agreements
+            Your Agreements
           </Text>
           <Text style={[styles.headerSubtitle, isDark && styles.headerSubtitleDark]}>
             {pendingCount > 0
-              ? `${pendingCount} offer${pendingCount > 1 ? 's' : ''} awaiting your response`
-              : 'Guaranteed supplier harvest contracts'}
+              ? `${pendingCount} new offer${pendingCount > 1 ? 's' : ''} awaiting your response`
+              : agreements.length > 0
+                ? `${agreements.length} supplier buyback agreement${agreements.length === 1 ? '' : 's'}`
+                : 'Guaranteed supplier harvest contracts'}
           </Text>
         </View>
       </View>
@@ -284,14 +336,14 @@ export default function FarmerBuybackAgreementsScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filtersList}
         >
-          {(
-            ['All', 'Pending', 'Accepted', 'Rejected', 'Fulfilled'] as FarmerAgreementFilter[]
-          ).map((tab) => {
+          {FILTER_TABS.map((tab) => {
             const isSelected = activeFilter === tab;
             return (
               <TouchableOpacity
                 key={tab}
                 activeOpacity={0.8}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isSelected }}
                 onPress={() => setActiveFilter(tab)}
                 style={[
                   styles.filterChip,
@@ -336,6 +388,27 @@ export default function FarmerBuybackAgreementsScreen() {
               Loading buyback agreements...
             </Text>
           </View>
+        ) : loadError && agreements.length === 0 ? (
+          <View style={styles.centerBox}>
+            <MaterialCommunityIcons
+              name="alert-circle-outline"
+              size={48}
+              color={isDark ? '#F87171' : '#B91C1C'}
+            />
+            <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
+              Unable to load agreements
+            </Text>
+            <Text style={[styles.emptySub, isDark && styles.emptySubDark]}>
+              {loadError}
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => void loadAgreements()}
+              style={styles.retryBtn}
+            >
+              <Text style={styles.retryBtnText}>Try Again</Text>
+            </TouchableOpacity>
+          </View>
         ) : filteredAgreements.length > 0 ? (
           filteredAgreements.map((agreement) => {
             const badge = getBadgeStyle(agreement.status);
@@ -344,10 +417,34 @@ export default function FarmerBuybackAgreementsScreen() {
               agreement.status === 'active' || agreement.status === 'fulfilled';
             const isBusy = updatingId === agreement.id;
 
+            const webKeyProps: Record<string, any> =
+              Platform.OS === 'web'
+                ? {
+                    onKeyDown: (e: any) => {
+                      if (e?.key === 'Enter' || e?.key === ' ') {
+                        e.preventDefault?.();
+                        handleOpenSupplierView(agreement);
+                      }
+                    },
+                  }
+                : {};
+
             return (
-              <View
+              <Pressable
                 key={agreement.id}
-                style={[styles.card, isDark && styles.cardDark]}
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={`${agreement.agreementCode}, ${agreement.cropName}, Supplier ${agreement.supplierName}, status ${badge.label}`}
+                accessibilityHint="Opens the supplier page for the issuer of this agreement"
+                onPress={() => handleOpenSupplierView(agreement)}
+                {...webKeyProps}
+                style={({ pressed }) => [
+                  styles.card,
+                  isDark && styles.cardDark,
+                  isPending && styles.cardPendingHighlight,
+                  isPending && isDark && styles.cardPendingHighlightDark,
+                  pressed && styles.cardPressed,
+                ]}
               >
                 <View style={styles.cardTopRow}>
                   <View style={{ flex: 1 }}>
@@ -389,19 +486,24 @@ export default function FarmerBuybackAgreementsScreen() {
                   )}
 
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.supplierName, isDark && styles.supplierNameDark]}>
-                      {agreement.supplierName}
+                    <Text
+                      style={[styles.supplierName, isDark && styles.supplierNameDark]}
+                      numberOfLines={1}
+                    >
+                      Supplier: {agreement.supplierName}
+                      {agreement.supplierDistrict ? ` (${agreement.supplierDistrict})` : ''}
                     </Text>
-                    {!!agreement.farmerDistrict && (
-                      <Text style={[styles.supplierSub, isDark && styles.supplierSubDark]}>
-                        Supplier Offer
-                      </Text>
-                    )}
+                    <Text style={[styles.supplierSub, isDark && styles.supplierSubDark]}>
+                      Tap card to view supplier & terms
+                    </Text>
                   </View>
 
                   <TouchableOpacity
                     activeOpacity={0.8}
-                    onPress={() =>
+                    accessibilityRole="button"
+                    accessibilityLabel={`Chat with ${agreement.supplierName}`}
+                    onPress={(e) => {
+                      e.stopPropagation?.();
                       router.push({
                         pathname: '/(farmer)/messages/[userId]',
                         params: {
@@ -411,8 +513,8 @@ export default function FarmerBuybackAgreementsScreen() {
                           role: 'supplier',
                           avatar: agreement.supplierAvatar || '',
                         },
-                      } as any)
-                    }
+                      } as any);
+                    }}
                     style={[styles.chatBtn, isDark && styles.chatBtnDark]}
                   >
                     <Ionicons
@@ -446,7 +548,7 @@ export default function FarmerBuybackAgreementsScreen() {
                   </View>
                   <View style={styles.metricCol}>
                     <Text style={[styles.metricLabel, isDark && styles.metricLabelDark]}>
-                      Total Value
+                      Commitment
                     </Text>
                     <Text style={[styles.metricHighlight, isDark && styles.metricHighlightDark]}>
                       LKR {agreement.totalCommitment.toLocaleString()}
@@ -454,11 +556,27 @@ export default function FarmerBuybackAgreementsScreen() {
                   </View>
                 </View>
 
-                {!!agreement.deadline && (
-                  <Text style={[styles.metaNote, isDark && styles.metaNoteDark]}>
-                    Target Harvest Date: {agreement.deadline}
-                  </Text>
-                )}
+                <View style={styles.cardFooterMeta}>
+                  {agreement.deadline ? (
+                    <Text style={[styles.metaNote, isDark && styles.metaNoteDark]}>
+                      Harvest Target: {agreement.deadline}
+                    </Text>
+                  ) : (
+                    <Text style={[styles.metaNote, isDark && styles.metaNoteDark]}>
+                      Issued {new Date(agreement.createdAt).toLocaleDateString()}
+                    </Text>
+                  )}
+                  <View style={styles.viewSupplierLink}>
+                    <Text style={[styles.viewSupplierText, isDark && styles.viewSupplierTextDark]}>
+                      View Supplier
+                    </Text>
+                    <Feather
+                      name="chevron-right"
+                      size={14}
+                      color={isDark ? '#4ADE80' : '#1E462C'}
+                    />
+                  </View>
+                </View>
 
                 {!!agreement.notes && (
                   <View style={[styles.notesBox, isDark && styles.notesBoxDark]}>
@@ -474,7 +592,10 @@ export default function FarmerBuybackAgreementsScreen() {
                     <TouchableOpacity
                       disabled={isBusy}
                       activeOpacity={0.82}
-                      onPress={() => handleRejectAgreement(agreement)}
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        handleRejectAgreement(agreement);
+                      }}
                       style={[styles.rejectBtn, isDark && styles.rejectBtnDark]}
                     >
                       {isBusy ? (
@@ -490,7 +611,10 @@ export default function FarmerBuybackAgreementsScreen() {
                     <TouchableOpacity
                       disabled={isBusy}
                       activeOpacity={0.85}
-                      onPress={() => handleAcceptAgreement(agreement)}
+                      onPress={(e) => {
+                        e.stopPropagation?.();
+                        handleAcceptAgreement(agreement);
+                      }}
                       style={styles.acceptBtn}
                     >
                       {isBusy ? (
@@ -517,7 +641,7 @@ export default function FarmerBuybackAgreementsScreen() {
                     </Text>
                   </View>
                 )}
-              </View>
+              </Pressable>
             );
           })
         ) : (
@@ -677,6 +801,50 @@ const styles = StyleSheet.create({
   cardDark: {
     backgroundColor: '#17261B',
     borderColor: '#253B2A',
+  },
+  cardPendingHighlight: {
+    borderColor: '#EBD38A',
+    backgroundColor: '#FFFDF7',
+  },
+  cardPendingHighlightDark: {
+    borderColor: '#665018',
+    backgroundColor: '#1D291C',
+  },
+  cardPressed: {
+    opacity: 0.92,
+    transform: [{ scale: 0.992 }],
+  },
+  retryBtn: {
+    marginTop: 14,
+    backgroundColor: '#1E462C',
+    paddingHorizontal: 18,
+    paddingVertical: 9,
+    borderRadius: 16,
+  },
+  retryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  cardFooterMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  viewSupplierLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  viewSupplierText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1E462C',
+  },
+  viewSupplierTextDark: {
+    color: '#4ADE80',
   },
   cardTopRow: {
     flexDirection: 'row',

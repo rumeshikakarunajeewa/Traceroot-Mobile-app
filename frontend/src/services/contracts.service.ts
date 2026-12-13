@@ -75,6 +75,8 @@ export interface BuybackAgreement {
   programId?: string;
   supplierId: string;
   supplierName: string;
+  supplierCompany?: string;
+  supplierDistrict?: string;
   supplierAvatar?: string;
   farmerId: string;
   farmerName: string;
@@ -454,12 +456,66 @@ class ContractsService {
     }
   }
 
-  /**
-   * Fetch all buyback agreements belonging to a Farmer.
-   */
-  async getFarmerBuybacks(farmerId: string): Promise<BuybackAgreement[]> {
+  private isValidUuid(value?: string): boolean {
+    if (!value || typeof value !== 'string') return false;
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      value.trim()
+    );
+  }
+
+  private async enrichSupplierMetadata(
+    agreements: BuybackAgreement[]
+  ): Promise<BuybackAgreement[]> {
+    const supplierIds = Array.from(
+      new Set(agreements.map((a) => a.supplierId).filter((id) => this.isValidUuid(id)))
+    );
+    if (supplierIds.length === 0) return agreements;
+
     try {
-      if (!farmerId) return [];
+      const { data, error } = await supabase
+        .from('supplier_profiles')
+        .select('id, supplier_name, company_name, district, province')
+        .in('id', supplierIds);
+
+      if (error || !Array.isArray(data) || data.length === 0) {
+        return agreements;
+      }
+
+      const byId = new Map<string, any>();
+      for (const row of data) {
+        byId.set(row.id, row);
+      }
+
+      return agreements.map((item) => {
+        const sp = byId.get(item.supplierId);
+        if (!sp) return item;
+        const companyName = sp.company_name?.trim();
+        const supplierLabel =
+          companyName || sp.supplier_name?.trim() || item.supplierName;
+        const locationLabel =
+          sp.district?.trim() || sp.province?.trim() || item.supplierDistrict;
+        return {
+          ...item,
+          supplierName: supplierLabel,
+          supplierCompany: companyName || item.supplierCompany,
+          supplierDistrict: locationLabel,
+        };
+      });
+    } catch {
+      return agreements;
+    }
+  }
+
+  /**
+   * Fetch all buyback agreements belonging to a Farmer along with explicit error state.
+   */
+  async getFarmerBuybacksWithResult(
+    farmerId: string
+  ): Promise<{ agreements: BuybackAgreement[]; error: string | null }> {
+    try {
+      if (!farmerId || !this.isValidUuid(farmerId)) {
+        return { agreements: [], error: null };
+      }
 
       const { data, error } = await supabase
         .from('buyback_agreements')
@@ -491,15 +547,105 @@ class ContractsService {
 
       if (error) {
         console.warn('[ContractsService] Error fetching farmer buybacks:', error.message);
-        return [];
+        return {
+          agreements: [],
+          error: error.message || 'Unable to fetch buyback agreements.',
+        };
       }
 
-      if (!Array.isArray(data)) return [];
+      if (!Array.isArray(data)) return { agreements: [], error: null };
 
-      return data.map((row) => this.mapDbRowToBuyback(row, 'supplier'));
-    } catch (err) {
-      console.warn('[ContractsService] getFarmerBuybacks exception:', err);
-      return [];
+      const mapped = data.map((row) => this.mapDbRowToBuyback(row, 'supplier'));
+      const enriched = await this.enrichSupplierMetadata(mapped);
+      return { agreements: enriched, error: null };
+    } catch (err: any) {
+      console.warn('[ContractsService] getFarmerBuybacksWithResult exception:', err);
+      return {
+        agreements: [],
+        error: err?.message || 'Unable to load buyback agreements.',
+      };
+    }
+  }
+
+  /**
+   * Fetch all buyback agreements belonging to a Farmer.
+   */
+  async getFarmerBuybacks(farmerId: string): Promise<BuybackAgreement[]> {
+    const res = await this.getFarmerBuybacksWithResult(farmerId);
+    return res.agreements;
+  }
+
+  /**
+   * Fetch a single buyback agreement for an authenticated Farmer, enforcing ownership.
+   */
+  async getFarmerAgreementById(
+    agreementId: string,
+    farmerId: string
+  ): Promise<{
+    agreement?: BuybackAgreement;
+    error?: string;
+    unauthorized?: boolean;
+    notFound?: boolean;
+  }> {
+    try {
+      if (!this.isValidUuid(agreementId)) {
+        return { notFound: true, error: 'Invalid buyback agreement identifier.' };
+      }
+      if (!this.isValidUuid(farmerId)) {
+        return { unauthorized: true, error: 'Authentication required to view this agreement.' };
+      }
+
+      const { data, error } = await supabase
+        .from('buyback_agreements')
+        .select(`
+          id,
+          agreement_code,
+          supplier_id,
+          farmer_id,
+          crop_name,
+          target_quantity,
+          unit,
+          agreed_price,
+          total_commitment,
+          deadline,
+          status,
+          notes,
+          created_at,
+          profiles!buyback_agreements_supplier_id_fkey (
+            id,
+            full_name,
+            farm_name,
+            district,
+            province,
+            avatar_url
+          )
+        `)
+        .eq('id', agreementId)
+        .maybeSingle();
+
+      if (error) {
+        return { error: error.message || 'Unable to verify buyback agreement.' };
+      }
+
+      if (!data) {
+        return {
+          notFound: true,
+          error: 'This buyback agreement could not be found or is no longer available.',
+        };
+      }
+
+      if (data.farmer_id !== farmerId) {
+        return {
+          unauthorized: true,
+          error: 'You are not authorized to view this buyback agreement.',
+        };
+      }
+
+      const mapped = this.mapDbRowToBuyback(data, 'supplier');
+      const [enriched] = await this.enrichSupplierMetadata([mapped]);
+      return { agreement: enriched };
+    } catch (err: any) {
+      return { error: err?.message || 'Unable to load buyback agreement.' };
     }
   }
 
@@ -819,6 +965,7 @@ class ContractsService {
     const profile = row.profiles as any;
     const qty = Number(row.target_quantity) || 0;
     const price = Number(row.agreed_price) || 0;
+    const locationText = profile?.district || profile?.province || undefined;
 
     return {
       id: row.id,
@@ -828,6 +975,7 @@ class ContractsService {
         counterparty === 'supplier'
           ? profile?.farm_name || profile?.full_name || 'Verified Supplier'
           : 'AgriSupply Co.',
+      supplierDistrict: counterparty === 'supplier' ? locationText : undefined,
       supplierAvatar: counterparty === 'supplier' ? profile?.avatar_url : undefined,
       farmerId: row.farmer_id,
       farmerName:
@@ -835,8 +983,7 @@ class ContractsService {
           ? profile?.full_name || profile?.farm_name || 'Registered Farmer'
           : 'Farmer',
       farmerAvatar: counterparty === 'farmer' ? profile?.avatar_url : undefined,
-      farmerDistrict:
-        profile?.district || profile?.province || 'Sri Lanka',
+      farmerDistrict: locationText || 'Sri Lanka',
       cropName: row.crop_name,
       targetQuantity: qty,
       unit: row.unit || 'kg',
