@@ -53,6 +53,13 @@ export interface FarmerProfile {
   avatarUrl?: string;
 }
 
+export interface WeatherForecastItem {
+  dtTxt: string;
+  tempC: number;
+  condition: string;
+  popPercent: number;
+}
+
 export interface WeatherMetrics {
   location: string;
   farmerType: string;
@@ -63,6 +70,13 @@ export interface WeatherMetrics {
   humidityPercent: number;
   precipitationPercent: number;
   windSpeedKmh: number;
+  feelsLikeC?: number;
+  pressureHpa?: number;
+  rainMm?: number;
+  iconCode?: string;
+  updatedAt?: string;
+  forecast?: WeatherForecastItem[];
+  advisories?: string[];
 }
 
 export interface FarmerSummaryStats {
