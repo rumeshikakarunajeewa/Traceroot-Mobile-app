@@ -1,2 +1,0 @@
-# Traceroot-Mobile-app
-
