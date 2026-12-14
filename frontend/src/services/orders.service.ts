@@ -3,6 +3,7 @@
 // Provides real-time order queries, placement, inventory management, status transitions, and subscriptions.
 
 import { supabase } from '../lib/supabase';
+import { uniqueChannelName } from '../lib/realtimeChannelName';
 import { Order, OrderStatus } from '../lib/api/orders';
 import {
   BuyerOrder,
@@ -554,7 +555,7 @@ class OrdersService {
     filter: { farmerId?: string; buyerId?: string },
     onUpdate: (payload: any) => void
   ) {
-    const channelName = `orders-realtime-${filter.farmerId || filter.buyerId || 'all'}-${Date.now()}`;
+    const channelName = uniqueChannelName(`orders-realtime-${filter.farmerId || filter.buyerId || 'all'}`);
 
     const channel = supabase
       .channel(channelName)
@@ -671,6 +672,7 @@ class OrdersService {
       stagesCount: 4,
       progressPercentage,
       batchId: row.linked_crop_batch || `BATCH-${row.id}`,
+      harvestId: row.crop_id || undefined,
       estimatedDelivery: row.deadline || 'Estimated 5-7 days',
       deliveryAddress: 'TraceRoot Buyer Receiving Hub',
       courierName: 'TraceRoot Direct Cold Logistics',

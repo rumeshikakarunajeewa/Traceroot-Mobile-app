@@ -3,6 +3,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
+import { uniqueChannelName } from '../lib/realtimeChannelName';
 import { ActiveContractItem } from '../types/buyer.types';
 
 export type BuybackProgramStatus = 'draft' | 'active' | 'closed';
@@ -367,7 +368,7 @@ class ContractsService {
    */
   subscribeToPrograms(userId: string, onUpdate: () => void) {
     const channel = supabase
-      .channel(`buyback-programs-${userId}-${Date.now()}`)
+      .channel(uniqueChannelName(`buyback-programs-${userId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'buyback_programs' },
@@ -873,7 +874,7 @@ class ContractsService {
    */
   subscribeToBuybacks(userId: string, onUpdate: () => void) {
     const channel = supabase
-      .channel(`buybacks-${userId}-${Date.now()}`)
+      .channel(uniqueChannelName(`buybacks-${userId}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'buyback_agreements' },

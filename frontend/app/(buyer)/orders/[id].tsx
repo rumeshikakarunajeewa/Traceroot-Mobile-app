@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
+import { openTraceScanner } from '../../../src/utils/openTraceScanner';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { BuyerOrder } from '../../../src/types/buyer.types';
@@ -145,10 +146,8 @@ export default function OrderDetailScreen() {
   const grandTotal = subtotal + transportFee + platformFee;
 
   const handleVerifyQR = () => {
-    Alert.alert(
-      'Immutable Batch Verification',
-      `Batch ${order.batchId} has ${order.recordsCount} tamper-proof verification blocks recorded on-chain with zero discrepancies.`,
-      [{ text: 'Great' }]
+    openTraceScanner(
+      order.harvestId ? { harvestId: order.harvestId, orderNumber: order.orderNumber } : undefined
     );
   };
 

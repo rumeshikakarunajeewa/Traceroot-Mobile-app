@@ -2,6 +2,7 @@
 // Supabase Service for Supplier Catalogue Items & Inventory
 
 import { supabase } from '../lib/supabase';
+import { uniqueChannelName } from '../lib/realtimeChannelName';
 import { CatalogueProduct, CatalogueCategory } from '../types/supplier.types';
 import { uploadCatalogueImage } from './storage.service';
 
@@ -325,7 +326,7 @@ class CatalogueService {
    */
   subscribeToCatalogue(onUpdate: (payload: any) => void) {
     const channel = supabase
-      .channel(`catalogue-changes-${Date.now()}`)
+      .channel(uniqueChannelName('catalogue-changes'))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'catalogue_items' },

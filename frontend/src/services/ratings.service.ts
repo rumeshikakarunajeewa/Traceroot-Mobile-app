@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { uniqueChannelName } from '../lib/realtimeChannelName';
 import { authService } from './auth.service';
 
 export type RatableRole = 'farmer' | 'buyer' | 'supplier';
@@ -256,7 +257,7 @@ class RatingsService {
     if (!targetUserId) return () => {};
 
     const channel = supabase
-      .channel(`user-ratings-${targetUserId}`)
+      .channel(uniqueChannelName(`user-ratings-${targetUserId}`))
       .on(
         'postgres_changes',
         {
