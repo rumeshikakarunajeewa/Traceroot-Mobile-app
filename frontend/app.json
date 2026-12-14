@@ -24,6 +24,16 @@
       "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "TraceRoot uses the camera to scan produce QR codes and capture cultivation evidence photos.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
+    ],
     // "plugins": [
     //   "expo-router",
     //   [

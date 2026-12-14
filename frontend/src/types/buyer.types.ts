@@ -126,6 +126,8 @@ export interface BuyerOrder {
   stagesCount?: number;
   progressPercentage: number;
   batchId: string;
+  /** harvests.id this order was placed against (orders.crop_id); matches the id in the farmer's QR code */
+  harvestId?: string;
   estimatedDelivery: string;
   deliveryAddress: string;
   courierName?: string;
@@ -170,6 +172,7 @@ export interface BuyerOrderItem {
   totalStages: number;
   lockedRecordsCount: number;
   imageUrl: string;
+  harvestId?: string;
 }
 
 export type MessageTagType = 'Request' | 'Note';

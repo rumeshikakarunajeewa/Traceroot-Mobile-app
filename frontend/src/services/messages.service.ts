@@ -2,6 +2,7 @@
 // Supabase Real-Time Messaging Service for TraceRoot Participants
 
 import { supabase } from '../lib/supabase';
+import { uniqueChannelName } from '../lib/realtimeChannelName';
 import { BuyerMessageThread } from '../types/buyer.types';
 
 export interface ChatMessageItem {
@@ -472,7 +473,7 @@ class MessagesService {
   subscribeToMessages(userId: string, onMessageEvent: (message: any) => void) {
     if (!userId) return () => {};
 
-    const channelName = `user-messages-${userId}-${Date.now()}`;
+    const channelName = uniqueChannelName(`user-messages-${userId}`);
     const channel = supabase
       .channel(channelName)
       .on(
