@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seed to Success</title>
+<style>
+body { margin:0; display:grid; place-items:center; min-height:100vh; background:#0b1912 }
+svg { width:min(100%, 740px); display:block }
+.light { animation: drift 7s ease-in-out infinite alternate }
+.drop { animation: fall 1.5s ease-in infinite both }
+.plant { animation: grow 7.5s ease-in-out infinite both }
+.leaf { animation: unfold 7.5s ease-in-out infinite both }
+.glint { animation: rise 4.5s ease-out infinite both }
+.seed { animation: pulse 2s infinite alternate; transform-origin:34px 147px }
+@keyframes drift { to { transform:translate(12px,-8px); filter:brightness(1.3) } }
+@keyframes fall { 0%,100% { opacity:0 } 10%,85% { opacity:1 } 100% { transform:translateY(110px) } }
+@keyframes grow { 0%,100% { transform:scaleY(0); opacity:0 } 4%,75% { opacity:1 } 20%,78% { transform:scaleY(1) } 90% { opacity:0; transform:scaleY(1) } }
+@keyframes unfold { 0%,6% { transform:rotate(-65deg) scale(.1) } 22%,100% { transform:none } }
+@keyframes rise { 0%,85%,100% { opacity:0 } 30% { opacity:1 } 100% { transform:translateY(-55px) } }
+@keyframes pulse { to { transform:scale(1.18) } }
+@media(prefers-reduced-motion:reduce) { svg * { animation:none!important } .drop { opacity:0 } }
+</style>
+<svg viewBox="0 0 370 212" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A seed and four growing sprouts with falling water and rising sparks">
+<defs>
+<linearGradient id="bg" x2="0" y2="1"><stop stop-color="#2E5236"/><stop offset=".7" stop-color="#1B3A28"/><stop offset="1" stop-color="#102418"/></linearGradient>
+<linearGradient id="soil" x2="0" y2="1"><stop stop-color="#3A2A1C"/><stop offset="1" stop-color="#1A120B"/></linearGradient>
+<linearGradient id="leaf" x2="1" y2="1"><stop stop-color="#B7D77A"/><stop offset="1" stop-color="#5E8A3A"/></linearGradient>
+<linearGradient id="water" x2="0" y2="1"><stop stop-color="#CFEFFF" stop-opacity="0"/><stop offset="1" stop-color="#DFF6FF" stop-opacity=".95"/></linearGradient>
+<filter id="blur"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="370" height="212" fill="url(#bg)"/>
+<g filter="url(#blur)">
+<circle class="light" cx="60" cy="60" r="38" fill="#6E9B4A" opacity=".45"/>
+<circle class="light" style="animation-delay:-2s" cx="200" cy="40" r="46" fill="#4F6F3A" opacity=".55"/>
+<circle class="light" style="animation-delay:-4s" cx="330" cy="90" r="40" fill="#A9BFA0" opacity=".28"/>
+<circle class="light" style="animation-delay:-5s" cx="120" cy="120" r="30" fill="#E07B2E" opacity=".14"/>
+</g>
+<path d="M150 -4 Q146 20 150 40" stroke="url(#water)" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".8"/>
+<g id="scene"></g>
+<path d="M0 150 Q40 144 90 149 T190 150 T290 148 T370 146 V212 H0Z" fill="url(#soil)"/>
+</svg>
+<script>
+const scene = document.querySelector('#scene');
+const parts = [0,.5,1].map((d,i) =>
+  `<ellipse class="drop" style="animation-delay:${d}s" cx="${147+i*3}" cy="38" rx="1.6" ry="2.6" fill="#DFF6FF"/>`);
+parts.push('<ellipse class="seed" cx="34" cy="147" rx="4" ry="2.8" fill="#F1E8D2"/>');
+for (const [x,h,d] of [[78,38,.6],[150,54,1.2],[232,70,1.8],[312,88,2.4]]) {
+  const leaves = [-1,1].map(side =>
+    `<g transform="scale(${side} 1)"><path class="leaf" style="animation-delay:${d}s" d="M0 0 C8 -16 24 -14 26 -4 C18 4 8 4 0 0Z" fill="url(#leaf)"/></g>`).join('');
+  parts.push(`<g transform="translate(${x} 150)"><g class="plant" style="animation-delay:${d}s">
+    <path d="M0 2 Q-2 ${-h/2} 0 ${-h}" stroke="#8DAF5A" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <g transform="translate(0 ${2-h})">${leaves}</g></g></g>`);
+}
+[48,112,196,270,340].forEach((x,i) => parts.push(
+  `<circle class="glint" style="animation-delay:${i*.9}s" cx="${x}" cy="156" r="2" fill="#FFE3BF"/>`));
+scene.innerHTML = parts.join('');
+</script>

@@ -24,8 +24,11 @@ npm-debug.*
 
 metro.config.local.js
 .watchmanconfig
-expo-env.d.ts
-
+.env
+.env.*
+!.env.example
+.vercel/
+supabase/.temp/
 .DS_Store
 Thumbs.db
 
