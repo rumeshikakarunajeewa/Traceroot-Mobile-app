@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import * as Linking from 'expo-linking';
+import { verifyJourneyHashChain } from '../../../src/utils/sha256';
 import {
   View,
   Text,
@@ -105,6 +107,17 @@ export default function TraceabilityTimelineScreen() {
       .filter((rec) => rec.cropId === crop.id)
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [records, crop]);
+
+  const hashVerification = useMemo(
+    () => verifyJourneyHashChain([...cropRecords].reverse()),
+    [cropRecords]
+  );
+
+  const qrReportUrl = useMemo(() => {
+    if (!crop?.id) return '';
+    const baseUrl = (process.env.EXPO_PUBLIC_APP_URL || 'https://traceroot.app').replace(/\/$/, '');
+    return `${baseUrl}/trace/${crop.id}`;
+  }, [crop?.id]);
 
   // Count photos
   const photoRecordsCount = useMemo(() => {
@@ -593,21 +606,32 @@ export default function TraceabilityTimelineScreen() {
 
                 {/* Visual QR Code Display */}
                 <View style={styles.qrGraphicContainer}>
-                  {/* Clean QR Graphic Representation */}
-                  <View style={styles.qrBox}>
-                    <MaterialCommunityIcons name="qrcode-scan" size={130} color="#163820" />
-                    <View style={styles.qrCenterPill}>
-                      <Text style={styles.qrCenterPillText}>TRACEROOT</Text>
-                    </View>
+                  <View style={[styles.qrBox, { backgroundColor: '#FFFFFF', padding: 8 }]}>
+                    {qrReportUrl ? (
+                      <Image
+                        source={{
+                          uri: `https://api.qrserver.com/v1/create-qr-code/?size=320x320&ecc=M&margin=8&color=163820&bgcolor=FFFFFF&data=${encodeURIComponent(qrReportUrl)}`,
+                        }}
+                        style={{ width: 170, height: 170, borderRadius: 6 }}
+                        resizeMode="contain"
+                      />
+                    ) : (
+                      <MaterialCommunityIcons name="qrcode-scan" size={130} color="#163820" />
+                    )}
                   </View>
                   <Text style={styles.qrScanPrompt}>Scan to verify full immutable audit history</Text>
                 </View>
 
                 {/* Cryptographic Hash Verification */}
                 <View style={styles.certHashBox}>
-                  <Ionicons name="shield-checkmark" size={15} color="#2A5C37" style={{ marginRight: 6 }} />
+                  <Ionicons
+                    name={hashVerification.status === 'Failed' ? 'warning' : 'shield-checkmark'}
+                    size={15}
+                    color={hashVerification.status === 'Failed' ? '#B42318' : '#2A5C37'}
+                    style={{ marginRight: 6 }}
+                  />
                   <Text style={styles.certHashText}>
-                    Hash: 0x8F4A...B219 · {cropRecords.length} records verified
+                    {hashVerification.status}: {hashVerification.shortHash} · {hashVerification.verifiedCount}/{hashVerification.totalCount} records
                   </Text>
                 </View>
               </View>
@@ -618,7 +642,10 @@ export default function TraceabilityTimelineScreen() {
                   style={styles.shareBtn}
                   activeOpacity={0.85}
                   onPress={() => {
-                    Alert.alert('Link Copied', 'Public traceability certificate link copied to clipboard.');
+                    setQrModalVisible(false);
+                    if (crop?.id) {
+                      router.push(`/trace/${crop.id}` as any);
+                    }
                   }}
                 >
                   <Feather name="share-2" size={16} color="#1E3E26" style={{ marginRight: 6 }} />

@@ -505,15 +505,15 @@ const ActivityNotesForm: React.FC<ActivityNotesFormProps> = ({
 
   const handlePickPhoto = async () => {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
         Alert.alert(
           'Permission Denied',
-          'Camera roll access is needed to attach photo evidence.'
+          'Camera access is needed to capture photo evidence.'
         );
         return;
       }
-      const result = await ImagePicker.launchImageLibraryAsync({
+      const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
         quality: 0.8,
@@ -524,7 +524,7 @@ const ActivityNotesForm: React.FC<ActivityNotesFormProps> = ({
         setPhotoBase64(result.assets[0].base64 || undefined);
       }
     } catch {
-      Alert.alert('Error', 'Could not open image picker.');
+      Alert.alert('Error', 'Could not open camera.');
     }
   };
 
@@ -919,8 +919,8 @@ const ActivityNotesForm: React.FC<ActivityNotesFormProps> = ({
     stageName?.toLowerCase() === 'harvesting' || stageName?.toLowerCase() === 'harvest'
       ? 'Harvest Stage'
       : stageName
-      ? `${stageName} Stage`
-      : 'Stage';
+        ? `${stageName} Stage`
+        : 'Stage';
 
   return (
     <KeyboardAvoidingView
@@ -1127,1686 +1127,1686 @@ const ActivityNotesForm: React.FC<ActivityNotesFormProps> = ({
               <>
                 {/* ─── HARVEST: 1. Harvest Details ─── */}
                 {isHarvestDetails && (
-              <>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Harvest Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 15 Oct 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvHarvestDate}
-                      onChangeText={setHvHarvestDate}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Harvest Time (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 08:30 AM"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvHarvestTime}
-                      onChangeText={setHvHarvestTime}
-                    />
-                  </View>
-                </View>
+                  <>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Harvest Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 15 Oct 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvHarvestDate}
+                          onChangeText={setHvHarvestDate}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Harvest Time (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 08:30 AM"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvHarvestTime}
+                          onChangeText={setHvHarvestTime}
+                        />
+                      </View>
+                    </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Harvest Method</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Manual Picking', 'Mechanical Harvester'].map((m) => (
-                      <TouchableOpacity
-                        key={m}
-                        style={[
-                          styles.optionPill,
-                          hvHarvestMethod === m && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setHvHarvestMethod(m)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            hvHarvestMethod === m && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {m}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Harvest Method</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Manual Picking', 'Mechanical Harvester'].map((m) => (
+                          <TouchableOpacity
+                            key={m}
+                            style={[
+                              styles.optionPill,
+                              hvHarvestMethod === m && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setHvHarvestMethod(m)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                hvHarvestMethod === m && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {m}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Harvest Location or Field</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Kandy Farm · Field A"
-                    placeholderTextColor="#9CB0A1"
-                    value={hvHarvestLocation}
-                    onChangeText={setHvHarvestLocation}
-                  />
-                </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Harvest Location or Field</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Kandy Farm · Field A"
+                        placeholderTextColor="#9CB0A1"
+                        value={hvHarvestLocation}
+                        onChangeText={setHvHarvestLocation}
+                      />
+                    </View>
 
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Crop Condition at Harvest</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Fully ripe, firm, dry weather morning harvest"
-                    placeholderTextColor="#9CB0A1"
-                    value={hvCropCondition}
-                    onChangeText={setHvCropCondition}
-                  />
-                </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Crop Condition at Harvest</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Fully ripe, firm, dry weather morning harvest"
+                        placeholderTextColor="#9CB0A1"
+                        value={hvCropCondition}
+                        onChangeText={setHvCropCondition}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── HARVEST: 2. Harvest Quantity ─── */}
+                {isHarvestQuantity && (
+                  <>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Measurement Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 15 Oct 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvMeasurementDate}
+                          onChangeText={setHvMeasurementDate}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Total Harvested Quantity</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 150"
+                          keyboardType="numeric"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvTotalQuantity}
+                          onChangeText={setHvTotalQuantity}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Quantity Unit</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['kg', 'tonnes', 'pieces', 'crates'].map((u) => (
+                          <TouchableOpacity
+                            key={u}
+                            style={[
+                              styles.optionPill,
+                              hvQuantityUnit === u && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setHvQuantityUnit(u)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                hvQuantityUnit === u && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {u}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Number of Containers (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 10 crates"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvNumberContainers}
+                          onChangeText={setHvNumberContainers}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Rejected Quantity (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 5 kg"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvRejectedQuantity}
+                          onChangeText={setHvRejectedQuantity}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── HARVEST: 3. Quality Grading ─── */}
+                {isQualityGrading && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Assessment Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 15 Oct 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={hvGradingDate}
+                        onChangeText={setHvGradingDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Quality Grade</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Grade A', 'Grade B', 'Grade C', 'Ungraded'].map((g) => (
+                          <TouchableOpacity
+                            key={g}
+                            style={[
+                              styles.optionPill,
+                              hvQualityGrade === g && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setHvQualityGrade(g)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                hvQualityGrade === g && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {g}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Quality Assessment Criteria</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Brix > 5.0, diameter 6-8cm, uniform color"
+                        placeholderTextColor="#9CB0A1"
+                        value={hvGradingCriteria}
+                        onChangeText={setHvGradingCriteria}
+                      />
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Crop Appearance</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Glossy, blemish-free skin"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvGradingAppearance}
+                          onChangeText={setHvGradingAppearance}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Visible Defects or Damage</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Zero cracking, none"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvGradingDefects}
+                          onChangeText={setHvGradingDefects}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── HARVEST: 4. Sorting & Cleaning ─── */}
+                {isSortingCleaning && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Sorting Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 15 Oct 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={hvSortingDate}
+                        onChangeText={setHvSortingDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Sorting Method</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Manual Hand Sorting', 'Conveyor Table', 'Optical Sorter'].map((sm) => (
+                          <TouchableOpacity
+                            key={sm}
+                            style={[
+                              styles.optionPill,
+                              hvSortingMethod === sm && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setHvSortingMethod(sm)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                hvSortingMethod === sm && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {sm}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Cleaning Method</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Dry Brushing', 'Wipe Clean', 'Water Wash', 'No Cleaning (Not required)'].map((cm) => (
+                          <TouchableOpacity
+                            key={cm}
+                            style={[
+                              styles.optionPill,
+                              hvCleaningMethod === cm && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setHvCleaningMethod(cm)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                hvCleaningMethod === cm && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {cm}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Quantity Accepted (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 145 kg"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvQuantityAccepted}
+                          onChangeText={setHvQuantityAccepted}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Quantity Rejected (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 5 kg"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvQuantityRejected}
+                          onChangeText={setHvQuantityRejected}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Reason for Rejection (Optional)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Undersized, minor skin blemishes"
+                        placeholderTextColor="#9CB0A1"
+                        value={hvRejectionReason}
+                        onChangeText={setHvRejectionReason}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── HARVEST: 5. Packaging ─── */}
+                {isHarvestPackaging && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Packaging Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 16 Oct 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={hvPackagingDate}
+                        onChangeText={setHvPackagingDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Packaging Material or Type</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Biodegradable Crates', 'Ventilated Cartons', 'Paper Bags', 'Organic Fiber Sacks'].map((pm) => (
+                          <TouchableOpacity
+                            key={pm}
+                            style={[
+                              styles.optionPill,
+                              hvPackagingMaterial === pm && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setHvPackagingMaterial(pm)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                hvPackagingMaterial === pm && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {pm}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Number of Packages</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 15 packages"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvNumberPackages}
+                          onChangeText={setHvNumberPackages}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Quantity per Package (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 10 kg/carton"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvQuantityPerPackage}
+                          onChangeText={setHvQuantityPerPackage}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Packaging Method</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Manual Packing', 'Eco Flow-Pack', 'Sealed Container'].map((m) => (
+                          <TouchableOpacity
+                            key={m}
+                            style={[
+                              styles.optionPill,
+                              hvPackagingMethod === m && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setHvPackagingMethod(m)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                hvPackagingMethod === m && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {m}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── HARVEST: 6. Storage Conditions ─── */}
+                {isStorageConditions && (
+                  <>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Storage Start Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 16 Oct 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvStorageStartDate}
+                          onChangeText={setHvStorageStartDate}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Storage Location</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Cold Room Bay 1"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvStorageLocation}
+                          onChangeText={setHvStorageLocation}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Storage Method</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Controlled Cold Storage', 'Ventilated Dry Store', 'Ambient Curing'].map((sm) => (
+                          <TouchableOpacity
+                            key={sm}
+                            style={[
+                              styles.optionPill,
+                              hvStorageMethod === sm && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setHvStorageMethod(sm)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                hvStorageMethod === sm && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {sm}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 6 }]}>
+                        <Text style={styles.inputLabel}>Temperature (Opt)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 12°C"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvTemperature}
+                          onChangeText={setHvTemperature}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginHorizontal: 3 }]}>
+                        <Text style={styles.inputLabel}>Humidity (Opt)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 85% RH"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvRelativeHumidity}
+                          onChangeText={setHvRelativeHumidity}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 6 }]}>
+                        <Text style={styles.inputLabel}>Duration (Opt)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 3-5 days"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvStorageDuration}
+                          onChangeText={setHvStorageDuration}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── HARVEST: 7. Batch Identification ─── */}
+                {isBatchIdentification && (
+                  <>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Harvest Batch ID</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. HARV-TOM-2026-10"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvHarvestBatchId}
+                          onChangeText={setHvHarvestBatchId}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Crop Batch ID</Text>
+                        <TextInput
+                          style={[styles.textInput, { backgroundColor: '#F0F4F0' }]}
+                          placeholder="e.g. BATCH-TOM-2026-09"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvCropBatchId}
+                          onChangeText={setHvCropBatchId}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Harvest Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 15 Oct 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvBatchDate}
+                          onChangeText={setHvBatchDate}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Batch Quantity</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 150 kg"
+                          placeholderTextColor="#9CB0A1"
+                          value={hvBatchQuantity}
+                          onChangeText={setHvBatchQuantity}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Harvest Location</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Kandy Farm · Packhouse A"
+                        placeholderTextColor="#9CB0A1"
+                        value={hvBatchLocation}
+                        onChangeText={setHvBatchLocation}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Packaging or Storage Reference (Optional)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. CRATE-LOT-01..15, Bay B"
+                        placeholderTextColor="#9CB0A1"
+                        value={hvPackagingReference}
+                        onChangeText={setHvPackagingReference}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── CROP MATURITY: 1. Crop Growth & Development ─── */}
+                {isCropGrowth && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Observation Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 25 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmGrowthDate}
+                        onChangeText={setCmGrowthDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Crop Dimensions (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 6.5 cm diameter"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmCropDimensions}
+                          onChangeText={setCmCropDimensions}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Average Weight (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 150g per fruit"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmCropWeight}
+                          onChangeText={setCmCropWeight}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Growth Condition</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Optimal Sizing', 'Normal Growth', 'Slow Development', 'Stunted'].map((cond) => (
+                          <TouchableOpacity
+                            key={cond}
+                            style={[
+                              styles.optionPill,
+                              cmGrowthCondition === cond && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setCmGrowthCondition(cond)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                cmGrowthCondition === cond && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {cond}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── CROP MATURITY: 2. Ripeness & Maturity Monitoring ─── */}
+                {isRipeness && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Observation Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 25 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmRipenessDate}
+                        onChangeText={setCmRipenessDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Maturity Stage</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Immature', 'Developing', 'Nearly Mature', 'Mature'].map((stg) => (
+                          <TouchableOpacity
+                            key={stg}
+                            style={[
+                              styles.optionPill,
+                              cmMaturityStage === stg && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setCmMaturityStage(stg)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                cmMaturityStage === stg && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {stg}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Color / Appearance Changes</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Turning from green to light red / orange"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmColorAppearance}
+                        onChangeText={setCmColorAppearance}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Estimated Ripeness Percentage (Optional)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 70%"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmRipenessPercentage}
+                        onChangeText={setCmRipenessPercentage}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── CROP MATURITY: 3. Watering & Irrigation ─── */}
+                {isMaturityIrrigation && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Watering Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 25 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmWateringDate}
+                        onChangeText={setCmWateringDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Irrigation Method</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Drip', 'Sprinkler', 'Manual Furrow', 'Reduced Irrigation'].map((m) => (
+                          <TouchableOpacity
+                            key={m}
+                            style={[
+                              styles.optionPill,
+                              cmIrrigationMethod === m && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setCmIrrigationMethod(m)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                cmIrrigationMethod === m && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {m}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Water Quantity (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 3L/plant, 10mm"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmWaterQuantity}
+                          onChangeText={setCmWaterQuantity}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Watering Frequency (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Every 2 days"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmWateringFrequency}
+                          onChangeText={setCmWateringFrequency}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── CROP MATURITY: 4. Organic Fertilizer Application ─── */}
+                {isMaturityFertilizer && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Fertilizer Name</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Organic Potassium Sulfate, Wood Ash Extract, Compost Tea"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmFertilizerName}
+                        onChangeText={setCmFertilizerName}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Fertilizer Type</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Liquid Foliar', 'Granular Soil', 'Organic Potash', 'Bio-fertilizer'].map((ft) => (
+                          <TouchableOpacity
+                            key={ft}
+                            style={[
+                              styles.optionPill,
+                              cmFertilizerType === ft && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setCmFertilizerType(ft)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                cmFertilizerType === ft && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {ft}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Quantity and Unit</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 1.5 kg, 250 ml"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmQuantityUnit}
+                          onChangeText={setCmQuantityUnit}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Application Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 25 Sep 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmFertilizerDate}
+                          onChangeText={setCmFertilizerDate}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Application Method (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Drip fertigation, Soil drench"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmApplicationMethod}
+                          onChangeText={setCmApplicationMethod}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Organic Status / Evidence (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Certified Organic (OMRI)"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmOrganicStatus}
+                          onChangeText={setCmOrganicStatus}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── CROP MATURITY: 5. Pest & Disease Management ─── */}
+                {isMaturityPest && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Observation Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 25 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmPestDate}
+                        onChangeText={setCmPestDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Pest or Disease Identified</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Fruit fly, Blossom end rot, None detected"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmPestIdentified}
+                        onChangeText={setCmPestIdentified}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Symptoms or Crop Damage</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Minor skin scarring, zero internal damage, none"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmSymptoms}
+                        onChangeText={setCmSymptoms}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Severity Level (Optional)</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['None', 'Low (<5%)', 'Moderate (5-15%)', 'High (>15%)'].map((sev) => (
+                          <TouchableOpacity
+                            key={sev}
+                            style={[
+                              styles.optionPill,
+                              cmSeverityLevel === sev && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setCmSeverityLevel(sev)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                cmSeverityLevel === sev && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {sev}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Treatment Applied (Optional — Monitoring only if blank)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="Optional — e.g. Organic lure trap, or blank (monitoring only)"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmTreatment}
+                        onChangeText={setCmTreatment}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── CROP MATURITY: 6. Crop Quality Assessment ─── */}
+                {isQualityAssessment && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Assessment Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 25 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmQualityDate}
+                        onChangeText={setCmQualityDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Crop Appearance</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Uniform shape, smooth glossy skin, rich red color"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmCropAppearance}
+                        onChangeText={setCmCropAppearance}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Quality Condition</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Premium (Grade A)', 'Standard (Grade B)', 'Acceptable', 'Cull / Rejected'].map((qc) => (
+                          <TouchableOpacity
+                            key={qc}
+                            style={[
+                              styles.optionPill,
+                              cmQualityCondition === qc && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setCmQualityCondition(qc)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                cmQualityCondition === qc && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {qc}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Visible Defects or Damage</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Zero cracking, minor sunscald on 2%"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmVisibleDefects}
+                          onChangeText={setCmVisibleDefects}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Quality Grade (Optional)</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Grade A Export, Class 1"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmQualityGrade}
+                          onChangeText={setCmQualityGrade}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── CROP MATURITY: 7. Harvest Readiness Assessment ─── */}
+                {isHarvestReadiness && (
+                  <>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Assessment Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 25 Sep 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmReadinessDate}
+                          onChangeText={setCmReadinessDate}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Expected Harvest Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 2 Oct 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={cmExpectedHarvestDate}
+                          onChangeText={setCmExpectedHarvestDate}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Harvest Readiness Status</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Ready for Harvest', '1-3 Days Away', '1 Week Away', 'Not Ready'].map((hr) => (
+                          <TouchableOpacity
+                            key={hr}
+                            style={[
+                              styles.optionPill,
+                              cmHarvestReadiness === hr && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setCmHarvestReadiness(hr)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                cmHarvestReadiness === hr && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {hr}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Maturity Observations</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Firmness optimal, Brix sugar 5.2, separation clean"
+                        placeholderTextColor="#9CB0A1"
+                        value={cmMaturityObservations}
+                        onChangeText={setCmMaturityObservations}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── FLOWERING: 1. Flowering Observation ─── */}
+                {isFloweringObs && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>First Flowering Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 14 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={firstFloweringDate}
+                        onChangeText={setFirstFloweringDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Flowering Progress</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Early Bloom (10-25%)', 'Mid Bloom (25-50%)', 'Full Bloom (50-75%)', 'Peak Flowering (75%+)'].map((prog) => (
+                          <TouchableOpacity
+                            key={prog}
+                            style={[
+                              styles.optionPill,
+                              floweringProgress === prog && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setFloweringProgress(prog)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                floweringProgress === prog && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {prog}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Approximate Flower Count (Optional)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 14 per truss or 25 total"
+                        placeholderTextColor="#9CB0A1"
+                        value={approxFlowerCount}
+                        onChangeText={setApproxFlowerCount}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── FLOWERING: 2. Pollination Monitoring ─── */}
+                {isPollination && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Observation Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 14 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={pollinationObsDate}
+                        onChangeText={setPollinationObsDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Pollination Method</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Natural', 'Manual', 'Assisted', 'Unknown'].map((m) => (
+                          <TouchableOpacity
+                            key={m}
+                            style={[
+                              styles.optionPill,
+                              pollinationMethod === m && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setPollinationMethod(m)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                pollinationMethod === m && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {m}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Pollinator Observations</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Bees visiting flowers during morning hours"
+                        placeholderTextColor="#9CB0A1"
+                        value={pollinatorObservations}
+                        onChangeText={setPollinatorObservations}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── FLOWERING: 3. Watering & Irrigation ─── */}
+                {isFloweringIrrigation && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Watering Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 14 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={flWateringDate}
+                        onChangeText={setFlWateringDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Irrigation Method</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Drip', 'Sprinkler', 'Manual furrow', 'Sub-surface'].map((method) => (
+                          <TouchableOpacity
+                            key={method}
+                            style={[
+                              styles.optionPill,
+                              flIrrigationMethod === method && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setFlIrrigationMethod(method)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                flIrrigationMethod === method && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {method}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Water Quantity (Optional)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 5L, 10L/plant, 15mm"
+                        placeholderTextColor="#9CB0A1"
+                        value={flWaterQuantity}
+                        onChangeText={setFlWaterQuantity}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── FLOWERING: 4. Organic Fertilizer Application ─── */}
+                {isFloweringFertilizer && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Fertilizer Name</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Organic Bloom Booster, Bone Meal, Fish Hydrolysate"
+                        placeholderTextColor="#9CB0A1"
+                        value={flFertilizerName}
+                        onChangeText={setFlFertilizerName}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Fertilizer Type</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Liquid Foliar', 'Granular Soil', 'Compost Tea', 'Bio-fertilizer'].map((ft) => (
+                          <TouchableOpacity
+                            key={ft}
+                            style={[
+                              styles.optionPill,
+                              flFertilizerType === ft && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setFlFertilizerType(ft)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                flFertilizerType === ft && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {ft}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Quantity and Unit</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 2 kg, 500 ml"
+                          placeholderTextColor="#9CB0A1"
+                          value={flQuantityUnit}
+                          onChangeText={setFlQuantityUnit}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Application Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 14 Sep 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={flFertilizerDate}
+                          onChangeText={setFlFertilizerDate}
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Organic Certification / Status (Optional)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Certified Organic (OMRI), Bio-Gro verified"
+                        placeholderTextColor="#9CB0A1"
+                        value={flOrganicCertStatus}
+                        onChangeText={setFlOrganicCertStatus}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── FLOWERING: 5. Pest & Disease Management ─── */}
+                {isFloweringPest && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Observation Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 14 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={flPestDate}
+                        onChangeText={setFlPestDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Pest or Disease Identified</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Thrips, Blossom blight, None detected"
+                        placeholderTextColor="#9CB0A1"
+                        value={flPestIdentified}
+                        onChangeText={setFlPestIdentified}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Symptoms or Damage</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Flower browning, petal distortion, no damage"
+                        placeholderTextColor="#9CB0A1"
+                        value={flSymptoms}
+                        onChangeText={setFlSymptoms}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Treatment Applied (Optional — Monitoring only if blank)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="Optional — e.g. Organic Neem spray, or leave blank"
+                        placeholderTextColor="#9CB0A1"
+                        value={flTreatment}
+                        onChangeText={setFlTreatment}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── FLOWERING: 6. Flower Health Monitoring ─── */}
+                {isFlowerHealth && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Observation Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 14 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={flHealthDate}
+                        onChangeText={setFlHealthDate}
+                      />
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Flower Health Condition</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Optimal', 'Good / Healthy', 'Moderate', 'Poor / Stressed'].map((cond) => (
+                          <TouchableOpacity
+                            key={cond}
+                            style={[
+                              styles.optionPill,
+                              flHealthCondition === cond && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setFlHealthCondition(cond)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                flHealthCondition === cond && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {cond}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Flower Damage or Dropping</Text>
+                      <View style={styles.optionPillGroup}>
+                        {['Zero Drop', 'Minor (<5%)', 'Moderate (5-15%)', 'High (>15%)'].map((drop) => (
+                          <TouchableOpacity
+                            key={drop}
+                            style={[
+                              styles.optionPill,
+                              flDamageDrop === drop && styles.optionPillSelected,
+                            ]}
+                            onPress={() => setFlDamageDrop(drop)}
+                          >
+                            <Text
+                              style={[
+                                styles.optionPillText,
+                                flDamageDrop === drop && styles.optionPillTextSelected,
+                              ]}
+                            >
+                              {drop}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Possible Causes (If known)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Temperature fluctuation, dry wind, low humidity"
+                        placeholderTextColor="#9CB0A1"
+                        value={flPossibleCauses}
+                        onChangeText={setFlPossibleCauses}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── VEGETATIVE GROWTH: 1. Watering & Irrigation Specific Fields ─── */}
+                {isVgWatering && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Watering Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 18 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={vgWateringDate}
+                        onChangeText={setVgWateringDate}
+                      />
+                    </View>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Water Quantity</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 15L or 20mm"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgWaterQuantity}
+                          onChangeText={setVgWaterQuantity}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Irrigation Method</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Drip, Sprinkler"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgIrrigationMethod}
+                          onChangeText={setVgIrrigationMethod}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── VEGETATIVE GROWTH: 2. Organic Fertilizer Application Specific Fields ─── */}
+                {isVgFertilizer && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Fertilizer Name</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Organic Compost, Vermicompost, Neem Cake"
+                        placeholderTextColor="#9CB0A1"
+                        value={vgFertilizerName}
+                        onChangeText={setVgFertilizerName}
+                      />
+                    </View>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Fertilizer Quantity</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 5kg, 2L"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgFertilizerQuantity}
+                          onChangeText={setVgFertilizerQuantity}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Application Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 18 Sep 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgFertilizerDate}
+                          onChangeText={setVgFertilizerDate}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
+
+                {/* ─── VEGETATIVE GROWTH: 3. Weeding & Soil Care Specific Fields ─── */}
+                {isVgWeeding && (
+                  <>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Weeding Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 18 Sep 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgWeedingDate}
+                          onChangeText={setVgWeedingDate}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Weeding Method</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Hand weeding, Hoeing"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgWeedingMethod}
+                          onChangeText={setVgWeedingMethod}
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Soil Care Activities</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Aeration, Bed earthing, Organic mulching"
+                        placeholderTextColor="#9CB0A1"
+                        value={vgSoilCareActivities}
+                        onChangeText={setVgSoilCareActivities}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── VEGETATIVE GROWTH: 4. Pest & Disease Monitoring Specific Fields ─── */}
+                {isVgPest && (
+                  <>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Observation Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 18 Sep 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgPestDate}
+                          onChangeText={setVgPestDate}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Pest / Disease Identified</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. Aphids, None detected"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgPestIdentified}
+                          onChangeText={setVgPestIdentified}
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Symptoms or Observations</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Minor leaf curling on lower branches"
+                        placeholderTextColor="#9CB0A1"
+                        value={vgSymptoms}
+                        onChangeText={setVgSymptoms}
+                      />
+                    </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Treatment Applied (if any)</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Organic Neem oil spray, Bio-pesticide"
+                        placeholderTextColor="#9CB0A1"
+                        value={vgTreatment}
+                        onChangeText={setVgTreatment}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── VEGETATIVE GROWTH: 5. Plant Growth Observation Specific Fields ─── */}
+                {isVgGrowth && (
+                  <>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
+                        <Text style={styles.inputLabel}>Observation Date</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 18 Sep 2026"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgGrowthDate}
+                          onChangeText={setVgGrowthDate}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
+                        <Text style={styles.inputLabel}>Plant Height</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 45 cm, 1.5 ft"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgPlantHeight}
+                          onChangeText={setVgPlantHeight}
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Leaf Development</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 8-10 healthy leaves, vigorous canopy"
+                        placeholderTextColor="#9CB0A1"
+                        value={vgLeafDevelopment}
+                        onChangeText={setVgLeafDevelopment}
+                      />
+                    </View>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Plant Health Condition</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Optimal vigor, Healthy green"
+                        placeholderTextColor="#9CB0A1"
+                        value={vgHealthCondition}
+                        onChangeText={setVgHealthCondition}
+                      />
+                    </View>
+                  </>
+                )}
+
+                {/* ─── VEGETATIVE GROWTH: 6. Environmental Monitoring Specific Fields ─── */}
+                {isVgEnv && (
+                  <>
+                    <View style={styles.inputGroup}>
+                      <Text style={styles.inputLabel}>Recording Date</Text>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. 18 Sep 2026"
+                        placeholderTextColor="#9CB0A1"
+                        value={vgEnvDate}
+                        onChangeText={setVgEnvDate}
+                      />
+                    </View>
+                    <View style={styles.inputRow}>
+                      <View style={[styles.inputGroup, { flex: 1, marginRight: 6 }]}>
+                        <Text style={styles.inputLabel}>Temperature</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 27°C"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgTemperature}
+                          onChangeText={setVgTemperature}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginHorizontal: 3 }]}>
+                        <Text style={styles.inputLabel}>Humidity</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 68%"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgHumidity}
+                          onChangeText={setVgHumidity}
+                        />
+                      </View>
+                      <View style={[styles.inputGroup, { flex: 1, marginLeft: 6 }]}>
+                        <Text style={styles.inputLabel}>Soil Moisture</Text>
+                        <TextInput
+                          style={styles.textInput}
+                          placeholder="e.g. 42%"
+                          placeholderTextColor="#9CB0A1"
+                          value={vgSoilMoisture}
+                          onChangeText={setVgSoilMoisture}
+                        />
+                      </View>
+                    </View>
+                  </>
+                )}
               </>
             )}
-
-            {/* ─── HARVEST: 2. Harvest Quantity ─── */}
-            {isHarvestQuantity && (
-              <>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Measurement Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 15 Oct 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvMeasurementDate}
-                      onChangeText={setHvMeasurementDate}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Total Harvested Quantity</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 150"
-                      keyboardType="numeric"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvTotalQuantity}
-                      onChangeText={setHvTotalQuantity}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Quantity Unit</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['kg', 'tonnes', 'pieces', 'crates'].map((u) => (
-                      <TouchableOpacity
-                        key={u}
-                        style={[
-                          styles.optionPill,
-                          hvQuantityUnit === u && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setHvQuantityUnit(u)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            hvQuantityUnit === u && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {u}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Number of Containers (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 10 crates"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvNumberContainers}
-                      onChangeText={setHvNumberContainers}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Rejected Quantity (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 5 kg"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvRejectedQuantity}
-                      onChangeText={setHvRejectedQuantity}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── HARVEST: 3. Quality Grading ─── */}
-            {isQualityGrading && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Assessment Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 15 Oct 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={hvGradingDate}
-                    onChangeText={setHvGradingDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Quality Grade</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Grade A', 'Grade B', 'Grade C', 'Ungraded'].map((g) => (
-                      <TouchableOpacity
-                        key={g}
-                        style={[
-                          styles.optionPill,
-                          hvQualityGrade === g && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setHvQualityGrade(g)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            hvQualityGrade === g && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {g}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Quality Assessment Criteria</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Brix > 5.0, diameter 6-8cm, uniform color"
-                    placeholderTextColor="#9CB0A1"
-                    value={hvGradingCriteria}
-                    onChangeText={setHvGradingCriteria}
-                  />
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Crop Appearance</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Glossy, blemish-free skin"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvGradingAppearance}
-                      onChangeText={setHvGradingAppearance}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Visible Defects or Damage</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Zero cracking, none"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvGradingDefects}
-                      onChangeText={setHvGradingDefects}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── HARVEST: 4. Sorting & Cleaning ─── */}
-            {isSortingCleaning && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Sorting Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 15 Oct 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={hvSortingDate}
-                    onChangeText={setHvSortingDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Sorting Method</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Manual Hand Sorting', 'Conveyor Table', 'Optical Sorter'].map((sm) => (
-                      <TouchableOpacity
-                        key={sm}
-                        style={[
-                          styles.optionPill,
-                          hvSortingMethod === sm && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setHvSortingMethod(sm)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            hvSortingMethod === sm && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {sm}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Cleaning Method</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Dry Brushing', 'Wipe Clean', 'Water Wash', 'No Cleaning (Not required)'].map((cm) => (
-                      <TouchableOpacity
-                        key={cm}
-                        style={[
-                          styles.optionPill,
-                          hvCleaningMethod === cm && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setHvCleaningMethod(cm)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            hvCleaningMethod === cm && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {cm}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Quantity Accepted (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 145 kg"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvQuantityAccepted}
-                      onChangeText={setHvQuantityAccepted}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Quantity Rejected (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 5 kg"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvQuantityRejected}
-                      onChangeText={setHvQuantityRejected}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Reason for Rejection (Optional)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Undersized, minor skin blemishes"
-                    placeholderTextColor="#9CB0A1"
-                    value={hvRejectionReason}
-                    onChangeText={setHvRejectionReason}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── HARVEST: 5. Packaging ─── */}
-            {isHarvestPackaging && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Packaging Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 16 Oct 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={hvPackagingDate}
-                    onChangeText={setHvPackagingDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Packaging Material or Type</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Biodegradable Crates', 'Ventilated Cartons', 'Paper Bags', 'Organic Fiber Sacks'].map((pm) => (
-                      <TouchableOpacity
-                        key={pm}
-                        style={[
-                          styles.optionPill,
-                          hvPackagingMaterial === pm && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setHvPackagingMaterial(pm)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            hvPackagingMaterial === pm && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {pm}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Number of Packages</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 15 packages"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvNumberPackages}
-                      onChangeText={setHvNumberPackages}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Quantity per Package (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 10 kg/carton"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvQuantityPerPackage}
-                      onChangeText={setHvQuantityPerPackage}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Packaging Method</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Manual Packing', 'Eco Flow-Pack', 'Sealed Container'].map((m) => (
-                      <TouchableOpacity
-                        key={m}
-                        style={[
-                          styles.optionPill,
-                          hvPackagingMethod === m && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setHvPackagingMethod(m)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            hvPackagingMethod === m && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {m}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── HARVEST: 6. Storage Conditions ─── */}
-            {isStorageConditions && (
-              <>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Storage Start Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 16 Oct 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvStorageStartDate}
-                      onChangeText={setHvStorageStartDate}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Storage Location</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Cold Room Bay 1"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvStorageLocation}
-                      onChangeText={setHvStorageLocation}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Storage Method</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Controlled Cold Storage', 'Ventilated Dry Store', 'Ambient Curing'].map((sm) => (
-                      <TouchableOpacity
-                        key={sm}
-                        style={[
-                          styles.optionPill,
-                          hvStorageMethod === sm && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setHvStorageMethod(sm)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            hvStorageMethod === sm && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {sm}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 6 }]}>
-                    <Text style={styles.inputLabel}>Temperature (Opt)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 12°C"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvTemperature}
-                      onChangeText={setHvTemperature}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginHorizontal: 3 }]}>
-                    <Text style={styles.inputLabel}>Humidity (Opt)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 85% RH"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvRelativeHumidity}
-                      onChangeText={setHvRelativeHumidity}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 6 }]}>
-                    <Text style={styles.inputLabel}>Duration (Opt)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 3-5 days"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvStorageDuration}
-                      onChangeText={setHvStorageDuration}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── HARVEST: 7. Batch Identification ─── */}
-            {isBatchIdentification && (
-              <>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Harvest Batch ID</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. HARV-TOM-2026-10"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvHarvestBatchId}
-                      onChangeText={setHvHarvestBatchId}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Crop Batch ID</Text>
-                    <TextInput
-                      style={[styles.textInput, { backgroundColor: '#F0F4F0' }]}
-                      placeholder="e.g. BATCH-TOM-2026-09"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvCropBatchId}
-                      onChangeText={setHvCropBatchId}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Harvest Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 15 Oct 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvBatchDate}
-                      onChangeText={setHvBatchDate}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Batch Quantity</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 150 kg"
-                      placeholderTextColor="#9CB0A1"
-                      value={hvBatchQuantity}
-                      onChangeText={setHvBatchQuantity}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Harvest Location</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Kandy Farm · Packhouse A"
-                    placeholderTextColor="#9CB0A1"
-                    value={hvBatchLocation}
-                    onChangeText={setHvBatchLocation}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Packaging or Storage Reference (Optional)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. CRATE-LOT-01..15, Bay B"
-                    placeholderTextColor="#9CB0A1"
-                    value={hvPackagingReference}
-                    onChangeText={setHvPackagingReference}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── CROP MATURITY: 1. Crop Growth & Development ─── */}
-            {isCropGrowth && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Observation Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 25 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmGrowthDate}
-                    onChangeText={setCmGrowthDate}
-                  />
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Crop Dimensions (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 6.5 cm diameter"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmCropDimensions}
-                      onChangeText={setCmCropDimensions}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Average Weight (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 150g per fruit"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmCropWeight}
-                      onChangeText={setCmCropWeight}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Growth Condition</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Optimal Sizing', 'Normal Growth', 'Slow Development', 'Stunted'].map((cond) => (
-                      <TouchableOpacity
-                        key={cond}
-                        style={[
-                          styles.optionPill,
-                          cmGrowthCondition === cond && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setCmGrowthCondition(cond)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            cmGrowthCondition === cond && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {cond}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── CROP MATURITY: 2. Ripeness & Maturity Monitoring ─── */}
-            {isRipeness && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Observation Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 25 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmRipenessDate}
-                    onChangeText={setCmRipenessDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Maturity Stage</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Immature', 'Developing', 'Nearly Mature', 'Mature'].map((stg) => (
-                      <TouchableOpacity
-                        key={stg}
-                        style={[
-                          styles.optionPill,
-                          cmMaturityStage === stg && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setCmMaturityStage(stg)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            cmMaturityStage === stg && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {stg}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Color / Appearance Changes</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Turning from green to light red / orange"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmColorAppearance}
-                    onChangeText={setCmColorAppearance}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Estimated Ripeness Percentage (Optional)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 70%"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmRipenessPercentage}
-                    onChangeText={setCmRipenessPercentage}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── CROP MATURITY: 3. Watering & Irrigation ─── */}
-            {isMaturityIrrigation && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Watering Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 25 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmWateringDate}
-                    onChangeText={setCmWateringDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Irrigation Method</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Drip', 'Sprinkler', 'Manual Furrow', 'Reduced Irrigation'].map((m) => (
-                      <TouchableOpacity
-                        key={m}
-                        style={[
-                          styles.optionPill,
-                          cmIrrigationMethod === m && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setCmIrrigationMethod(m)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            cmIrrigationMethod === m && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {m}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Water Quantity (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 3L/plant, 10mm"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmWaterQuantity}
-                      onChangeText={setCmWaterQuantity}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Watering Frequency (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Every 2 days"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmWateringFrequency}
-                      onChangeText={setCmWateringFrequency}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── CROP MATURITY: 4. Organic Fertilizer Application ─── */}
-            {isMaturityFertilizer && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Fertilizer Name</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Organic Potassium Sulfate, Wood Ash Extract, Compost Tea"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmFertilizerName}
-                    onChangeText={setCmFertilizerName}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Fertilizer Type</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Liquid Foliar', 'Granular Soil', 'Organic Potash', 'Bio-fertilizer'].map((ft) => (
-                      <TouchableOpacity
-                        key={ft}
-                        style={[
-                          styles.optionPill,
-                          cmFertilizerType === ft && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setCmFertilizerType(ft)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            cmFertilizerType === ft && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {ft}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Quantity and Unit</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 1.5 kg, 250 ml"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmQuantityUnit}
-                      onChangeText={setCmQuantityUnit}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Application Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 25 Sep 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmFertilizerDate}
-                      onChangeText={setCmFertilizerDate}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Application Method (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Drip fertigation, Soil drench"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmApplicationMethod}
-                      onChangeText={setCmApplicationMethod}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Organic Status / Evidence (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Certified Organic (OMRI)"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmOrganicStatus}
-                      onChangeText={setCmOrganicStatus}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── CROP MATURITY: 5. Pest & Disease Management ─── */}
-            {isMaturityPest && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Observation Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 25 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmPestDate}
-                    onChangeText={setCmPestDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Pest or Disease Identified</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Fruit fly, Blossom end rot, None detected"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmPestIdentified}
-                    onChangeText={setCmPestIdentified}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Symptoms or Crop Damage</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Minor skin scarring, zero internal damage, none"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmSymptoms}
-                    onChangeText={setCmSymptoms}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Severity Level (Optional)</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['None', 'Low (<5%)', 'Moderate (5-15%)', 'High (>15%)'].map((sev) => (
-                      <TouchableOpacity
-                        key={sev}
-                        style={[
-                          styles.optionPill,
-                          cmSeverityLevel === sev && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setCmSeverityLevel(sev)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            cmSeverityLevel === sev && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {sev}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Treatment Applied (Optional — Monitoring only if blank)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="Optional — e.g. Organic lure trap, or blank (monitoring only)"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmTreatment}
-                    onChangeText={setCmTreatment}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── CROP MATURITY: 6. Crop Quality Assessment ─── */}
-            {isQualityAssessment && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Assessment Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 25 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmQualityDate}
-                    onChangeText={setCmQualityDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Crop Appearance</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Uniform shape, smooth glossy skin, rich red color"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmCropAppearance}
-                    onChangeText={setCmCropAppearance}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Quality Condition</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Premium (Grade A)', 'Standard (Grade B)', 'Acceptable', 'Cull / Rejected'].map((qc) => (
-                      <TouchableOpacity
-                        key={qc}
-                        style={[
-                          styles.optionPill,
-                          cmQualityCondition === qc && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setCmQualityCondition(qc)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            cmQualityCondition === qc && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {qc}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Visible Defects or Damage</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Zero cracking, minor sunscald on 2%"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmVisibleDefects}
-                      onChangeText={setCmVisibleDefects}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Quality Grade (Optional)</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Grade A Export, Class 1"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmQualityGrade}
-                      onChangeText={setCmQualityGrade}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── CROP MATURITY: 7. Harvest Readiness Assessment ─── */}
-            {isHarvestReadiness && (
-              <>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Assessment Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 25 Sep 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmReadinessDate}
-                      onChangeText={setCmReadinessDate}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Expected Harvest Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 2 Oct 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={cmExpectedHarvestDate}
-                      onChangeText={setCmExpectedHarvestDate}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Harvest Readiness Status</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Ready for Harvest', '1-3 Days Away', '1 Week Away', 'Not Ready'].map((hr) => (
-                      <TouchableOpacity
-                        key={hr}
-                        style={[
-                          styles.optionPill,
-                          cmHarvestReadiness === hr && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setCmHarvestReadiness(hr)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            cmHarvestReadiness === hr && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {hr}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Maturity Observations</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Firmness optimal, Brix sugar 5.2, separation clean"
-                    placeholderTextColor="#9CB0A1"
-                    value={cmMaturityObservations}
-                    onChangeText={setCmMaturityObservations}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── FLOWERING: 1. Flowering Observation ─── */}
-            {isFloweringObs && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>First Flowering Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 14 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={firstFloweringDate}
-                    onChangeText={setFirstFloweringDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Flowering Progress</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Early Bloom (10-25%)', 'Mid Bloom (25-50%)', 'Full Bloom (50-75%)', 'Peak Flowering (75%+)'].map((prog) => (
-                      <TouchableOpacity
-                        key={prog}
-                        style={[
-                          styles.optionPill,
-                          floweringProgress === prog && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setFloweringProgress(prog)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            floweringProgress === prog && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {prog}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Approximate Flower Count (Optional)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 14 per truss or 25 total"
-                    placeholderTextColor="#9CB0A1"
-                    value={approxFlowerCount}
-                    onChangeText={setApproxFlowerCount}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── FLOWERING: 2. Pollination Monitoring ─── */}
-            {isPollination && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Observation Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 14 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={pollinationObsDate}
-                    onChangeText={setPollinationObsDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Pollination Method</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Natural', 'Manual', 'Assisted', 'Unknown'].map((m) => (
-                      <TouchableOpacity
-                        key={m}
-                        style={[
-                          styles.optionPill,
-                          pollinationMethod === m && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setPollinationMethod(m)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            pollinationMethod === m && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {m}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Pollinator Observations</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Bees visiting flowers during morning hours"
-                    placeholderTextColor="#9CB0A1"
-                    value={pollinatorObservations}
-                    onChangeText={setPollinatorObservations}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── FLOWERING: 3. Watering & Irrigation ─── */}
-            {isFloweringIrrigation && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Watering Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 14 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={flWateringDate}
-                    onChangeText={setFlWateringDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Irrigation Method</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Drip', 'Sprinkler', 'Manual furrow', 'Sub-surface'].map((method) => (
-                      <TouchableOpacity
-                        key={method}
-                        style={[
-                          styles.optionPill,
-                          flIrrigationMethod === method && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setFlIrrigationMethod(method)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            flIrrigationMethod === method && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {method}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Water Quantity (Optional)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 5L, 10L/plant, 15mm"
-                    placeholderTextColor="#9CB0A1"
-                    value={flWaterQuantity}
-                    onChangeText={setFlWaterQuantity}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── FLOWERING: 4. Organic Fertilizer Application ─── */}
-            {isFloweringFertilizer && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Fertilizer Name</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Organic Bloom Booster, Bone Meal, Fish Hydrolysate"
-                    placeholderTextColor="#9CB0A1"
-                    value={flFertilizerName}
-                    onChangeText={setFlFertilizerName}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Fertilizer Type</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Liquid Foliar', 'Granular Soil', 'Compost Tea', 'Bio-fertilizer'].map((ft) => (
-                      <TouchableOpacity
-                        key={ft}
-                        style={[
-                          styles.optionPill,
-                          flFertilizerType === ft && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setFlFertilizerType(ft)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            flFertilizerType === ft && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {ft}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Quantity and Unit</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 2 kg, 500 ml"
-                      placeholderTextColor="#9CB0A1"
-                      value={flQuantityUnit}
-                      onChangeText={setFlQuantityUnit}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Application Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 14 Sep 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={flFertilizerDate}
-                      onChangeText={setFlFertilizerDate}
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Organic Certification / Status (Optional)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Certified Organic (OMRI), Bio-Gro verified"
-                    placeholderTextColor="#9CB0A1"
-                    value={flOrganicCertStatus}
-                    onChangeText={setFlOrganicCertStatus}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── FLOWERING: 5. Pest & Disease Management ─── */}
-            {isFloweringPest && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Observation Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 14 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={flPestDate}
-                    onChangeText={setFlPestDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Pest or Disease Identified</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Thrips, Blossom blight, None detected"
-                    placeholderTextColor="#9CB0A1"
-                    value={flPestIdentified}
-                    onChangeText={setFlPestIdentified}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Symptoms or Damage</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Flower browning, petal distortion, no damage"
-                    placeholderTextColor="#9CB0A1"
-                    value={flSymptoms}
-                    onChangeText={setFlSymptoms}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Treatment Applied (Optional — Monitoring only if blank)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="Optional — e.g. Organic Neem spray, or leave blank"
-                    placeholderTextColor="#9CB0A1"
-                    value={flTreatment}
-                    onChangeText={setFlTreatment}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── FLOWERING: 6. Flower Health Monitoring ─── */}
-            {isFlowerHealth && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Observation Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 14 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={flHealthDate}
-                    onChangeText={setFlHealthDate}
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Flower Health Condition</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Optimal', 'Good / Healthy', 'Moderate', 'Poor / Stressed'].map((cond) => (
-                      <TouchableOpacity
-                        key={cond}
-                        style={[
-                          styles.optionPill,
-                          flHealthCondition === cond && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setFlHealthCondition(cond)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            flHealthCondition === cond && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {cond}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Flower Damage or Dropping</Text>
-                  <View style={styles.optionPillGroup}>
-                    {['Zero Drop', 'Minor (<5%)', 'Moderate (5-15%)', 'High (>15%)'].map((drop) => (
-                      <TouchableOpacity
-                        key={drop}
-                        style={[
-                          styles.optionPill,
-                          flDamageDrop === drop && styles.optionPillSelected,
-                        ]}
-                        onPress={() => setFlDamageDrop(drop)}
-                      >
-                        <Text
-                          style={[
-                            styles.optionPillText,
-                            flDamageDrop === drop && styles.optionPillTextSelected,
-                          ]}
-                        >
-                          {drop}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Possible Causes (If known)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Temperature fluctuation, dry wind, low humidity"
-                    placeholderTextColor="#9CB0A1"
-                    value={flPossibleCauses}
-                    onChangeText={setFlPossibleCauses}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── VEGETATIVE GROWTH: 1. Watering & Irrigation Specific Fields ─── */}
-            {isVgWatering && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Watering Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 18 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={vgWateringDate}
-                    onChangeText={setVgWateringDate}
-                  />
-                </View>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Water Quantity</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 15L or 20mm"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgWaterQuantity}
-                      onChangeText={setVgWaterQuantity}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Irrigation Method</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Drip, Sprinkler"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgIrrigationMethod}
-                      onChangeText={setVgIrrigationMethod}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── VEGETATIVE GROWTH: 2. Organic Fertilizer Application Specific Fields ─── */}
-            {isVgFertilizer && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Fertilizer Name</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Organic Compost, Vermicompost, Neem Cake"
-                    placeholderTextColor="#9CB0A1"
-                    value={vgFertilizerName}
-                    onChangeText={setVgFertilizerName}
-                  />
-                </View>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Fertilizer Quantity</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 5kg, 2L"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgFertilizerQuantity}
-                      onChangeText={setVgFertilizerQuantity}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Application Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 18 Sep 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgFertilizerDate}
-                      onChangeText={setVgFertilizerDate}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {/* ─── VEGETATIVE GROWTH: 3. Weeding & Soil Care Specific Fields ─── */}
-            {isVgWeeding && (
-              <>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Weeding Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 18 Sep 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgWeedingDate}
-                      onChangeText={setVgWeedingDate}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Weeding Method</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Hand weeding, Hoeing"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgWeedingMethod}
-                      onChangeText={setVgWeedingMethod}
-                    />
-                  </View>
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Soil Care Activities</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Aeration, Bed earthing, Organic mulching"
-                    placeholderTextColor="#9CB0A1"
-                    value={vgSoilCareActivities}
-                    onChangeText={setVgSoilCareActivities}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── VEGETATIVE GROWTH: 4. Pest & Disease Monitoring Specific Fields ─── */}
-            {isVgPest && (
-              <>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Observation Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 18 Sep 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgPestDate}
-                      onChangeText={setVgPestDate}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Pest / Disease Identified</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. Aphids, None detected"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgPestIdentified}
-                      onChangeText={setVgPestIdentified}
-                    />
-                  </View>
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Symptoms or Observations</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Minor leaf curling on lower branches"
-                    placeholderTextColor="#9CB0A1"
-                    value={vgSymptoms}
-                    onChangeText={setVgSymptoms}
-                  />
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Treatment Applied (if any)</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Organic Neem oil spray, Bio-pesticide"
-                    placeholderTextColor="#9CB0A1"
-                    value={vgTreatment}
-                    onChangeText={setVgTreatment}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── VEGETATIVE GROWTH: 5. Plant Growth Observation Specific Fields ─── */}
-            {isVgGrowth && (
-              <>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 8 }]}>
-                    <Text style={styles.inputLabel}>Observation Date</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 18 Sep 2026"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgGrowthDate}
-                      onChangeText={setVgGrowthDate}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 8 }]}>
-                    <Text style={styles.inputLabel}>Plant Height</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 45 cm, 1.5 ft"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgPlantHeight}
-                      onChangeText={setVgPlantHeight}
-                    />
-                  </View>
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Leaf Development</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 8-10 healthy leaves, vigorous canopy"
-                    placeholderTextColor="#9CB0A1"
-                    value={vgLeafDevelopment}
-                    onChangeText={setVgLeafDevelopment}
-                  />
-                </View>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Plant Health Condition</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. Optimal vigor, Healthy green"
-                    placeholderTextColor="#9CB0A1"
-                    value={vgHealthCondition}
-                    onChangeText={setVgHealthCondition}
-                  />
-                </View>
-              </>
-            )}
-
-            {/* ─── VEGETATIVE GROWTH: 6. Environmental Monitoring Specific Fields ─── */}
-            {isVgEnv && (
-              <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>Recording Date</Text>
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="e.g. 18 Sep 2026"
-                    placeholderTextColor="#9CB0A1"
-                    value={vgEnvDate}
-                    onChangeText={setVgEnvDate}
-                  />
-                </View>
-                <View style={styles.inputRow}>
-                  <View style={[styles.inputGroup, { flex: 1, marginRight: 6 }]}>
-                    <Text style={styles.inputLabel}>Temperature</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 27°C"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgTemperature}
-                      onChangeText={setVgTemperature}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginHorizontal: 3 }]}>
-                    <Text style={styles.inputLabel}>Humidity</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 68%"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgHumidity}
-                      onChangeText={setVgHumidity}
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, { flex: 1, marginLeft: 6 }]}>
-                    <Text style={styles.inputLabel}>Soil Moisture</Text>
-                    <TextInput
-                      style={styles.textInput}
-                      placeholder="e.g. 42%"
-                      placeholderTextColor="#9CB0A1"
-                      value={vgSoilMoisture}
-                      onChangeText={setVgSoilMoisture}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-          </>
-        )}
 
             {/* Multiline Notes Area (Common to all) */}
             <View style={styles.inputGroup}>

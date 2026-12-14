@@ -301,7 +301,7 @@ class OrdersService {
    */
   async fetchFarmerOrders(farmerId: string): Promise<Order[]> {
     try {
-      if (!farmerId) return [];
+      if (!farmerId || farmerId === 'farmer-1') return [];
 
       const { data, error } = await supabase
         .from('orders')
@@ -320,19 +320,7 @@ class OrdersService {
           linked_crop_batch,
           crop_route_id,
           invoice_number,
-          buyer_id,
-          crops (
-            name,
-            image_url,
-            farming_type
-          ),
-          buyers (
-            name,
-            verified,
-            phone,
-            email,
-            avatar_url
-          )
+          buyer_id
         `)
         .eq('farmer_id', farmerId)
         .order('created_at', { ascending: false });
@@ -346,23 +334,40 @@ class OrdersService {
         return [];
       }
 
+      // Enrich buyer names from profiles safely without failing the main orders query
+      const buyerIds = Array.from(
+        new Set(data.map((r: any) => r.buyer_id).filter(Boolean))
+      ) as string[];
+      const buyerMap: Record<string, { full_name?: string; is_verified?: boolean }> = {};
+
+      if (buyerIds.length > 0) {
+        const { data: profilesData } = await supabase
+          .from('profiles')
+          .select('id, full_name, is_verified')
+          .in('id', buyerIds);
+        if (Array.isArray(profilesData)) {
+          for (const p of profilesData) {
+            buyerMap[p.id] = p;
+          }
+        }
+      }
+
       return data.map((row: any) => {
         const qty = Number(row.quantity) || 1;
         const price = Number(row.unit_price) || 0;
-        const buyer = row.buyers as any;
-        const crop = row.crops as any;
+        const buyerProfile = row.buyer_id ? buyerMap[row.buyer_id] : undefined;
 
         return {
           id: row.id,
           created_at: row.created_at,
           crop_id: row.crop_id || '',
-          crop_name: crop?.name || row.linked_crop_batch || 'Organic Produce',
-          crop_image: crop?.image_url || undefined,
+          crop_name: row.linked_crop_batch || 'Organic Produce',
+          crop_image: undefined,
           quantity: qty,
           unit: row.unit || 'kg',
           buyer_id: row.buyer_id || '',
-          buyer_name: buyer?.name || 'Verified Buyer',
-          buyer_verified: Boolean(buyer?.verified),
+          buyer_name: buyerProfile?.full_name || 'Verified Buyer',
+          buyer_verified: Boolean(buyerProfile?.is_verified),
           unit_price: price,
           total_price: qty * price,
           status: (row.status as OrderStatus) || 'new',

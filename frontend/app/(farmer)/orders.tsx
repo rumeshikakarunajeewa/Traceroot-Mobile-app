@@ -45,11 +45,16 @@ export default function FarmerOrdersScreen() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [modalAction, setModalAction] = useState<'accept' | 'decline' | null>(null);
 
-  // Load orders from Supabase (with fallback sample data)
+  // Load orders from Supabase
   const loadOrders = useCallback(async () => {
+    if (!farmerId) {
+      setIsLoading(false);
+      setIsRefreshing(false);
+      return;
+    }
     try {
       setIsError(false);
-      const data = await fetchOrders(farmerId || 'farmer-1');
+      const data = await fetchOrders(farmerId);
       setOrders(data);
     } catch {
       setIsError(true);
@@ -60,8 +65,12 @@ export default function FarmerOrdersScreen() {
   }, [farmerId]);
 
   useEffect(() => {
+    if (!farmerId) {
+      setIsLoading(false);
+      return;
+    }
     let active = true;
-    fetchOrders(farmerId || 'farmer-1')
+    fetchOrders(farmerId)
       .then((data) => {
         if (active) {
           setIsError(false);
