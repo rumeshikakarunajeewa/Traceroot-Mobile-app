@@ -26,6 +26,7 @@ interface AddCorrectionModalProps {
     correctedNotes?: string;
     correctedInputs?: string[];
     photoUri?: string;
+    photoBase64?: string;
   }) => void;
 }
 
@@ -37,6 +38,7 @@ interface CorrectionFormContentProps {
     correctedNotes?: string;
     correctedInputs?: string[];
     photoUri?: string;
+    photoBase64?: string;
   }) => void;
 }
 
@@ -51,6 +53,7 @@ const CorrectionFormContent: React.FC<CorrectionFormContentProps> = ({
     record.inputs ? record.inputs.join(', ') : ''
   );
   const [photoUri, setPhotoUri] = useState<string | undefined>(undefined);
+  const [photoBase64, setPhotoBase64] = useState<string | undefined>(undefined);
   const [reasonError, setReasonError] = useState<string | null>(null);
 
   const handlePickPhoto = async () => {
@@ -64,9 +67,11 @@ const CorrectionFormContent: React.FC<CorrectionFormContentProps> = ({
         mediaTypes: ['images'],
         allowsEditing: true,
         quality: 0.8,
+        base64: true,
       });
       if (!result.canceled && result.assets?.[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
+        setPhotoBase64(result.assets[0].base64 || undefined);
       }
     } catch {
       Alert.alert('Error', 'Could not open image picker.');
@@ -89,6 +94,7 @@ const CorrectionFormContent: React.FC<CorrectionFormContentProps> = ({
       correctedNotes: correctedNotes.trim() || undefined,
       correctedInputs: inputsArray.length > 0 ? inputsArray : undefined,
       photoUri,
+      photoBase64,
     });
 
     onClose();
@@ -182,7 +188,10 @@ const CorrectionFormContent: React.FC<CorrectionFormContentProps> = ({
               <Image source={{ uri: photoUri }} style={styles.photoPreview} />
               <TouchableOpacity
                 style={styles.removePhotoBtn}
-                onPress={() => setPhotoUri(undefined)}
+                onPress={() => {
+                  setPhotoUri(undefined);
+                  setPhotoBase64(undefined);
+                }}
               >
                 <Feather name="trash-2" size={16} color="#FFFFFF" />
               </TouchableOpacity>

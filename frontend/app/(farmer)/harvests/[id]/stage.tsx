@@ -165,6 +165,7 @@ export default function StageDetailsScreen() {
     date: string;
     notes?: string;
     photoUri?: string;
+    photoBase64?: string;
     stage?: string;
   }) => {
     const res = await addRecordToCrop(crop.id, {
@@ -172,6 +173,7 @@ export default function StageDetailsScreen() {
       date: recordData.date,
       notes: recordData.notes,
       photoUri: recordData.photoUri,
+      photoBase64: recordData.photoBase64,
       stage: activeStageDef.title,
     });
     Alert.alert('Record Added', `Logged "${recordData.recordType}" (Trace ID: ${res.recordCode}) for ${activeStageDef.title} stage.`);
@@ -182,6 +184,7 @@ export default function StageDetailsScreen() {
     correctedNotes?: string;
     correctedInputs?: string[];
     photoUri?: string;
+    photoBase64?: string;
   }) => {
     if (!correctionTargetRecord) return;
     const result = await addCorrectionToRecord(correctionTargetRecord.recordCode, correction);
@@ -527,7 +530,7 @@ export default function StageDetailsScreen() {
             : []
         }
         onClose={() => setSelectedActivity(null)}
-        onSave={async (notes, photoUri, details, inputs) => {
+        onSave={async (notes, photoUri, details, inputs, photoBase64) => {
           if (!selectedActivity) return;
           await saveActivityNotes({
             cropId: crop.id,
@@ -537,6 +540,7 @@ export default function StageDetailsScreen() {
             activityName: selectedActivity.name,
             notes,
             photoUri,
+            photoBase64,
             details,
             inputs,
           });

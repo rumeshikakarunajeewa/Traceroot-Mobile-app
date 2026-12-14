@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,19 +12,13 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { useAuth } from '../../../src/store/authStore';
 import { messagesService } from '../../../src/services/messages.service';
-import { StatusBar } from 'expo-status-bar';
-
-interface ChatMessage {
-  id: string;
-  sender: 'other' | 'me';
-  text: string;
-  time: string;
-}
+import { useChatThread } from '../../../src/hooks/useChatThread';
 
 export default function BuyerMessageDetailScreen() {
   const [isDark] = useDarkMode();
@@ -41,29 +35,47 @@ export default function BuyerMessageDetailScreen() {
     id: string;
     name: string;
     avatar: string;
-    role?: string;
+    role: string;
   } | null>(null);
-  const partnerRole =
-    params.role ||
-    (fetchedPartner && fetchedPartner.id === params.userId ? fetchedPartner.role : '');
+
   const recipientName =
     params.name ||
     (fetchedPartner && fetchedPartner.id === params.userId ? fetchedPartner.name : '') ||
-    (partnerRole === 'supplier' ? 'TraceRoot Supplier' : 'TraceRoot Farmer');
+    'TraceRoot Partner';
   const recipientAvatar =
     params.avatar ||
     (fetchedPartner && fetchedPartner.id === params.userId ? fetchedPartner.avatar : '') ||
     '';
-  const isRequest = (params.category || 'Request') === 'Request';
+  const partnerRole =
+    params.role ||
+    (fetchedPartner && fetchedPartner.id === params.userId ? fetchedPartner.role : '');
+  const roleBadgeLabel =
+    partnerRole === 'supplier'
+      ? 'Supplier'
+      : partnerRole === 'farmer'
+      ? 'Farmer'
+      : params.category || 'Partner';
 
-  const [inputMessage, setInputMessage] = useState('');
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSending, setIsSending] = useState(false);
   const scrollViewRef = useRef<any>(null);
-
-  const userId = user?.id;
   const otherUserId = params.userId;
+
+  const {
+    userId,
+    messages,
+    inputMessage,
+    setInputMessage,
+    isLoading,
+    sendError,
+    setSendError,
+    handleSend,
+    handleGoBack,
+  } = useChatThread({
+    authUserId: user?.id,
+    otherUserId,
+    fallbackRoute: '/(buyer)/messages',
+    logPrefix: 'BuyerMessageDetail',
+  });
+
   const showLoading = isLoading && Boolean(userId && otherUserId);
 
   useEffect(() => {
@@ -75,7 +87,7 @@ export default function BuyerMessageDetailScreen() {
           id: partner.id,
           name: partner.fullName,
           avatar: partner.avatarUrl || '',
-          role: partner.role,
+          role: partner.role || '',
         });
       }
     });
@@ -84,130 +96,25 @@ export default function BuyerMessageDetailScreen() {
     };
   }, [otherUserId, params.name, params.avatar, params.role]);
 
-  // Load chat history from Supabase and mark incoming messages read
-  const loadHistory = useCallback(async () => {
-    if (!userId || !otherUserId) {
-      setIsLoading(false);
-      return;
-    }
-    try {
-      const items = await messagesService.fetchMessagesBetween(userId, otherUserId);
-      const mapped: ChatMessage[] = items.map((m) => {
-        const isMe = m.senderId === userId;
-        const d = new Date(m.createdAt);
-        const time = !isNaN(d.getTime())
-          ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          : 'Just now';
-        return {
-          id: m.id,
-          sender: isMe ? 'me' : 'other',
-          text: m.content,
-          time,
-        };
-      });
-      setMessages(mapped);
-      await messagesService.markConversationAsRead(userId, otherUserId);
-    } catch (err) {
-      console.warn('[BuyerMessageDetail] Error loading chat:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [userId, otherUserId]);
-
   useEffect(() => {
-    let isMounted = true;
-    if (!userId || !otherUserId) {
-      return;
-    }
-
-    messagesService
-      .fetchMessagesBetween(userId, otherUserId)
-      .then((items) => {
-        if (!isMounted) return;
-        const mapped: ChatMessage[] = items.map((m) => {
-          const isMe = m.senderId === userId;
-          const d = new Date(m.createdAt);
-          const time = !isNaN(d.getTime())
-            ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : 'Just now';
-          return {
-            id: m.id,
-            sender: isMe ? 'me' : 'other',
-            text: m.content,
-            time,
-          };
-        });
-        setMessages(mapped);
-        setIsLoading(false);
-        messagesService.markConversationAsRead(userId, otherUserId);
-      })
-      .catch((err) => {
-        console.warn('[BuyerMessageDetail] Error loading chat:', err);
-        if (isMounted) setIsLoading(false);
-      });
-
-    const unsubscribe = messagesService.subscribeToMessages(userId, (newMsg: any) => {
-      if (newMsg.sender_id === otherUserId || newMsg.receiver_id === otherUserId) {
-        loadHistory();
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      unsubscribe();
-    };
-  }, [userId, otherUserId, loadHistory]);
-
-  useEffect(() => {
-    // Scroll to end when messages load
     if (messages.length > 0) {
       setTimeout(() => {
         scrollViewRef.current?.scrollToEnd({ animated: true });
-      }, 100);
+      }, 80);
     }
   }, [messages.length]);
-
-  const handleSend = async () => {
-    const trimmed = inputMessage.trim();
-    if (!trimmed || !user?.id || !params.userId || isSending) return;
-
-    setInputMessage('');
-    setIsSending(true);
-
-    const tempId = `temp-${Date.now()}`;
-    const optimisticMsg: ChatMessage = {
-      id: tempId,
-      sender: 'me',
-      text: trimmed,
-      time: 'Just now',
-    };
-    setMessages((prev) => [...prev, optimisticMsg]);
-
-    const res = await messagesService.sendMessage(user.id, params.userId, trimmed);
-    setIsSending(false);
-
-    if (!res.success) {
-      console.warn('[BuyerMessageDetail] Failed to send message:', res.error);
-      setMessages((prev) => prev.filter((m) => m.id !== tempId));
-    } else {
-      loadHistory();
-    }
-  };
 
   return (
     <SafeAreaView
       style={[styles.safeArea, isDark && styles.safeAreaDark]}
       edges={['top', 'bottom']}
     >
-      <StatusBar
-        style={isDark ? 'light' : 'dark'}
+      <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      />
-
-      {/* Header Bar */}
+      {/* Header */}
       <View style={[styles.header, isDark && styles.headerDark]}>
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={handleGoBack}
           style={styles.backButton}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
@@ -229,58 +136,42 @@ export default function BuyerMessageDetailScreen() {
         )}
 
         <View style={styles.headerTextGroup}>
-          <Text
-            style={[styles.headerName, isDark && styles.headerNameDark]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.headerName, isDark && styles.headerNameDark]} numberOfLines={1}>
             {recipientName}
           </Text>
           <View style={styles.statusBadgeRow}>
             <View
               style={[
                 styles.categoryTag,
-                isRequest ? styles.categoryTagRequest : styles.categoryTagNote,
+                partnerRole === 'supplier' ? styles.categoryTagSupplier : styles.categoryTagFarmer,
               ]}
             >
-              <Text style={styles.categoryTagText}>
-                {partnerRole === 'supplier' ? 'Supplier' : params.category || 'Request'}
-              </Text>
+              <Text style={styles.categoryTagText}>{roleBadgeLabel}</Text>
             </View>
-            <Text
-              style={[
-                styles.onlineStatusText,
-                isDark && styles.onlineStatusTextDark,
-              ]}
-            >
-              • Active now
+            <Text style={[styles.onlineStatusText, isDark && styles.onlineStatusTextDark]}>
+              • Connected
             </Text>
           </View>
         </View>
-
-        <TouchableOpacity
-          style={[styles.headerActionBtn, isDark && styles.headerActionBtnDark]}
-          onPress={() => {}}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <MaterialCommunityIcons
-            name="phone-outline"
-            size={22}
-            color={isDark ? '#4ADE80' : '#162C1A'}
-          />
-        </TouchableOpacity>
       </View>
 
-      {/* Chat Messages */}
+      {/* Messages */}
       <KeyboardAvoidingView
         style={styles.flexOne}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ScrollView
           ref={scrollViewRef}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => scrollViewRef.current?.scrollToEnd({ animated: true })}
           style={[styles.messagesList, isDark && styles.messagesListDark]}
           contentContainerStyle={[
             styles.messagesContent,
-            (showLoading || messages.length === 0) && { flex: 1, justifyContent: 'center', alignItems: 'center' },
+            (showLoading || messages.length === 0) && {
+              flex: 1,
+              justifyContent: 'center',
+              alignItems: 'center',
+            },
           ]}
           showsVerticalScrollIndicator={false}
         >
@@ -293,19 +184,31 @@ export default function BuyerMessageDetailScreen() {
                 size={40}
                 color={isDark ? '#7E9B82' : '#8C9E8D'}
               />
-              <Text style={{ fontSize: 15, fontWeight: '600', color: isDark ? '#F0F5F1' : '#162C1A', marginTop: 12 }}>
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: '600',
+                  color: isDark ? '#F0F5F1' : '#162C1A',
+                  marginTop: 12,
+                }}
+              >
                 Start a conversation
               </Text>
-              <Text style={{ fontSize: 13, color: isDark ? '#7E9B82' : '#758876', textAlign: 'center', marginTop: 4 }}>
-                Send your message to {recipientName}.
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: isDark ? '#7E9B82' : '#758876',
+                  textAlign: 'center',
+                  marginTop: 4,
+                }}
+              >
+                Share supply updates or coordinate directly with {recipientName}.
               </Text>
             </View>
           ) : (
             <>
               <View style={[styles.dateStamp, isDark && styles.dateStampDark]}>
-                <Text
-                  style={[styles.dateStampText, isDark && styles.dateStampTextDark]}
-                >
+                <Text style={[styles.dateStampText, isDark && styles.dateStampTextDark]}>
                   Messages
                 </Text>
               </View>
@@ -333,10 +236,7 @@ export default function BuyerMessageDetailScreen() {
                           styles.messageText,
                           isMe
                             ? styles.messageTextMe
-                            : [
-                                styles.messageTextOther,
-                                isDark && styles.messageTextOtherDark,
-                              ],
+                            : [styles.messageTextOther, isDark && styles.messageTextOtherDark],
                         ]}
                       >
                         {item.text}
@@ -346,10 +246,7 @@ export default function BuyerMessageDetailScreen() {
                           styles.timestampText,
                           isMe
                             ? styles.timestampMe
-                            : [
-                                styles.timestampOther,
-                                isDark && styles.timestampOtherDark,
-                              ],
+                            : [styles.timestampOther, isDark && styles.timestampOtherDark],
                         ]}
                       >
                         {item.time}
@@ -369,26 +266,55 @@ export default function BuyerMessageDetailScreen() {
           style={[styles.quickChipsBar, isDark && styles.quickChipsBarDark]}
           contentContainerStyle={styles.quickChipsContent}
         >
-          {['Any harvest update?', 'Confirming delivery', 'Great produce quality!'].map((chip) => (
-            <TouchableOpacity
-              key={chip}
-              activeOpacity={0.8}
-              onPress={() => setInputMessage(chip)}
-              style={[styles.quickChip, isDark && styles.quickChipDark]}
-            >
-              <Text style={[styles.quickChipText, isDark && styles.quickChipTextDark]}>{chip}</Text>
-            </TouchableOpacity>
-          ))}
+          {['Stock ready for dispatch', 'Order confirmed', 'Delivery schedule updated'].map(
+            (chip) => (
+              <TouchableOpacity
+                key={chip}
+                activeOpacity={0.8}
+                onPress={() => setInputMessage(chip)}
+                style={[styles.quickChip, isDark && styles.quickChipDark]}
+              >
+                <Text style={[styles.quickChipText, isDark && styles.quickChipTextDark]}>
+                  {chip}
+                </Text>
+              </TouchableOpacity>
+            )
+          )}
         </ScrollView>
+
+        {/* Error Banner if sending failed */}
+        {sendError ? (
+          <View
+            style={{
+              backgroundColor: isDark ? '#3F1D1D' : '#FEE2E2',
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Text style={{ color: isDark ? '#FCA5A5' : '#B91C1C', fontSize: 12.5, flex: 1 }}>
+              {sendError}
+            </Text>
+            <TouchableOpacity onPress={() => setSendError(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <MaterialCommunityIcons name="close" size={16} color={isDark ? '#FCA5A5' : '#B91C1C'} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {/* Input Bar */}
         <View style={[styles.inputContainer, isDark && styles.inputContainerDark]}>
           <TextInput
             style={[styles.textInput, isDark && styles.textInputDark]}
-            placeholder="Type your message..."
+            placeholder="Message farmer or supplier..."
             placeholderTextColor={isDark ? '#768B78' : '#8C9E8D'}
             value={inputMessage}
-            onChangeText={setInputMessage}
+            onChangeText={(val) => {
+              setInputMessage(val);
+              if (sendError) setSendError(null);
+            }}
+            blurOnSubmit={false}
             multiline
           />
           <TouchableOpacity
@@ -451,7 +377,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#2E6930',
+    backgroundColor: '#845E38',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -486,11 +412,11 @@ const styles = StyleSheet.create({
     paddingVertical: 1.5,
     borderRadius: 4,
   },
-  categoryTagRequest: {
-    backgroundColor: '#D9822B',
+  categoryTagFarmer: {
+    backgroundColor: '#1E4D2B',
   },
-  categoryTagNote: {
-    backgroundColor: '#1E382B',
+  categoryTagSupplier: {
+    backgroundColor: '#D9822B',
   },
   categoryTagText: {
     color: '#FFFFFF',
@@ -504,19 +430,6 @@ const styles = StyleSheet.create({
   },
   onlineStatusTextDark: {
     color: '#4ADE80',
-  },
-  headerActionBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#EDEAE0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerActionBtnDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#263B2B',
-    borderWidth: 1,
   },
   messagesList: {
     flex: 1,
@@ -609,6 +522,41 @@ const styles = StyleSheet.create({
   timestampOtherDark: {
     color: '#98B39B',
   },
+  quickChipsBar: {
+    flexGrow: 0,
+    backgroundColor: '#F7F5EE',
+    borderTopWidth: 1,
+    borderTopColor: '#ECE9E2',
+  },
+  quickChipsBarDark: {
+    backgroundColor: '#0E1710',
+    borderTopColor: '#1E3323',
+  },
+  quickChipsContent: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  quickChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: '#EAF3E9',
+    borderWidth: 1,
+    borderColor: '#D4E6D3',
+  },
+  quickChipDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#263B2B',
+  },
+  quickChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E4D2B',
+  },
+  quickChipTextDark: {
+    color: '#98B39B',
+  },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -653,40 +601,5 @@ const styles = StyleSheet.create({
   },
   sendButtonActiveDark: {
     backgroundColor: '#2EB854',
-  },
-  quickChipsBar: {
-    flexGrow: 0,
-    backgroundColor: '#F7F5EE',
-    borderTopWidth: 1,
-    borderTopColor: '#ECE9E2',
-  },
-  quickChipsBarDark: {
-    backgroundColor: '#0E1710',
-    borderTopColor: '#1E3323',
-  },
-  quickChipsContent: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    gap: 8,
-  },
-  quickChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: '#EAF3E9',
-    borderWidth: 1,
-    borderColor: '#D4E6D3',
-  },
-  quickChipDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#263B2B',
-  },
-  quickChipText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1E4D2B',
-  },
-  quickChipTextDark: {
-    color: '#98B39B',
   },
 });

@@ -11,7 +11,7 @@ import {
 import { FarmingStageKeyType } from '../constants/stages';
 import { stageIndex, stageLabel } from '../utils/stageHelpers';
 import { supabase } from '../lib/supabase';
-import { uploadHarvestImage, uploadCultivationPhoto } from '../services/storage.service';
+import { uploadHarvestImage, uploadCultivationPhoto, resolveCultivationPhotoUrl } from '../services/storage.service';
 import { refreshFarmerProfile } from './farmerProfileStore';
 import { generateRecordIntegrityHash } from '../utils/crypto';
 
@@ -461,41 +461,47 @@ export async function syncFarmerRecords(harvestId?: string): Promise<RecentRecor
     }
 
     if (Array.isArray(data)) {
-      const mappedRecords: RecentRecordItem[] = data.map((row) => {
-        const recordedDate = new Date(row.recorded_at || Date.now());
-        const dateFormatted = new Intl.DateTimeFormat('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        }).format(recordedDate);
+      const mappedRecords: RecentRecordItem[] = await Promise.all(
+        data.map(async (row) => {
+          const recordedDate = new Date(row.recorded_at || Date.now());
+          const dateFormatted = new Intl.DateTimeFormat('en-GB', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          }).format(recordedDate);
 
-        const timeFormatted = new Intl.DateTimeFormat('en-US', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: true,
-        }).format(recordedDate);
+          const timeFormatted = new Intl.DateTimeFormat('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+          }).format(recordedDate);
 
-        return {
-          id: row.id,
-          recordCode: row.trace_id,
-          title: row.activity_type || 'Cultivation Activity',
-          stage: stageLabel(row.stage || 'planting'),
-          date: dateFormatted,
-          time: timeFormatted,
-          location: row.location_name || 'Field Plot',
-          inputs: Array.isArray(row.inputs_used) ? row.inputs_used : undefined,
-          photoEvidenceAttached: !!row.photo_url,
-          photoUrl: row.photo_url || undefined,
-          isLocked: true,
-          isOriginal: !row.is_correction,
-          isCorrection: !!row.is_correction,
-          correctsRecordCode: row.corrects_id,
-          cropId: row.harvest_id,
-          notes: row.notes || undefined,
-          details: row.conditions || undefined,
-          createdAt: row.recorded_at,
-        };
-      });
+          const resolvedPhotoUrl = row.photo_url
+            ? (await resolveCultivationPhotoUrl(row.photo_url)) || row.photo_url
+            : undefined;
+
+          return {
+            id: row.id,
+            recordCode: row.trace_id,
+            title: row.activity_type || 'Cultivation Activity',
+            stage: stageLabel(row.stage || 'planting'),
+            date: dateFormatted,
+            time: timeFormatted,
+            location: row.location_name || 'Field Plot',
+            inputs: Array.isArray(row.inputs_used) ? row.inputs_used : undefined,
+            photoEvidenceAttached: !!row.photo_url,
+            photoUrl: resolvedPhotoUrl,
+            isLocked: true,
+            isOriginal: !row.is_correction,
+            isCorrection: !!row.is_correction,
+            correctsRecordCode: row.corrects_id,
+            cropId: row.harvest_id,
+            notes: row.notes || undefined,
+            details: row.conditions || undefined,
+            createdAt: row.recorded_at,
+          };
+        })
+      );
 
       currentRecords = mappedRecords;
 
@@ -682,6 +688,7 @@ export interface NewRecordPayload {
   time?: string;
   notes?: string;
   photoUri?: string;
+  photoBase64?: string;
   stage?: string;
   inputs?: string[];
   location?: string;
@@ -693,6 +700,7 @@ export interface CorrectionPayload {
   correctedNotes?: string;
   correctedInputs?: string[];
   photoUri?: string;
+  photoBase64?: string;
 }
 
 export interface SaveActivityNotesPayload {
@@ -703,6 +711,7 @@ export interface SaveActivityNotesPayload {
   activityName: string;
   notes: string;
   photoUri?: string;
+  photoBase64?: string;
   details?: Record<string, any>;
   inputs?: string[];
   latitude?: number | null;
@@ -771,13 +780,19 @@ export async function saveActivityNotes(payload: SaveActivityNotesPayload): Prom
      payload.photoUri.startsWith('blob:'))
   ) {
     try {
-      const uploadRes = await uploadCultivationPhoto(farmerId, payload.cropId, payload.photoUri);
+      const uploadRes = await uploadCultivationPhoto(
+        farmerId,
+        payload.cropId,
+        payload.photoUri,
+        payload.photoBase64
+      );
       if (uploadRes.url) {
         uploadedPhotoUrl = uploadRes.url;
+      } else if (uploadRes.error) {
+        console.warn('[CropStore] Upload cultivation photo returned error:', uploadRes.error);
       }
     } catch (photoErr) {
       console.warn('[CropStore] Error uploading cultivation photo:', photoErr);
-      uploadedPhotoUrl = payload.photoUri;
     }
   } else if (payload.photoUri) {
     uploadedPhotoUrl = payload.photoUri;
@@ -884,6 +899,7 @@ export async function addRecordToCrop(fieldId: string, payload: NewRecordPayload
     activityName: payload.recordType,
     notes: payload.notes || `Logged ${payload.recordType}`,
     photoUri: payload.photoUri,
+    photoBase64: payload.photoBase64,
     inputs: payload.inputs,
     details: payload.details || (payload.location ? { location: payload.location } : undefined),
   });
@@ -906,6 +922,7 @@ export async function addCorrectionToRecord(
     activityName: `Correction: ${original.title}`,
     notes: `${payload.reason}${payload.correctedNotes ? ' · ' + payload.correctedNotes : ''}`,
     photoUri: payload.photoUri || original.photoUrl,
+    photoBase64: payload.photoBase64,
     inputs: payload.correctedInputs || original.inputs,
     isCorrection: true,
     correctsId: original.id,

@@ -225,6 +225,7 @@ export default function NewFarmingRecordScreen() {
 
   // Step 4/5 Photo State
   const [photoUri, setPhotoUri] = useState<string | undefined>(undefined);
+  const [photoBase64, setPhotoBase64] = useState<string | undefined>(undefined);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [submittedRecordCode, setSubmittedRecordCode] = useState<string | null>(null);
 
@@ -268,9 +269,11 @@ export default function NewFarmingRecordScreen() {
         mediaTypes: ['images'],
         allowsEditing: true,
         quality: 0.8,
+        base64: true,
       });
       if (!result.canceled && result.assets[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
+        setPhotoBase64(result.assets[0].base64 || undefined);
       }
     } catch {
       Alert.alert('Camera Error', 'Could not access device camera.');
@@ -289,9 +292,11 @@ export default function NewFarmingRecordScreen() {
         mediaTypes: ['images'],
         allowsEditing: true,
         quality: 0.8,
+        base64: true,
       });
       if (!result.canceled && result.assets[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
+        setPhotoBase64(result.assets[0].base64 || undefined);
       }
     } catch {
       Alert.alert('Gallery Error', 'Could not open photo library.');
@@ -474,6 +479,7 @@ export default function NewFarmingRecordScreen() {
         activityName: selectedActivity.name,
         notes: finalNotes,
         photoUri,
+        photoBase64,
         details,
         inputs,
         stage: activeStage.title,

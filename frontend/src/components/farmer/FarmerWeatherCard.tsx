@@ -1,6 +1,7 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ImageBackground, Animated, Easing } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { SeedToSuccess } from './SeedToSuccess';
 import { WeatherMetrics } from '../../types/farmer.types';
 
 interface FarmerWeatherCardProps {
@@ -10,8 +11,8 @@ interface FarmerWeatherCardProps {
 
 export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, isFocused = true }) => {
   // Continuous smooth sun rotation & gentle pulsing glow animation
-  const sunRotation = useRef(new Animated.Value(0)).current;
-  const sunPulse = useRef(new Animated.Value(1)).current;
+  const [sunRotation] = useState(() => new Animated.Value(0));
+  const [sunPulse] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const rotateAnim = Animated.loop(
@@ -52,7 +53,7 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, i
       rotateAnim.stop();
       pulseAnim.stop();
     };
-  }, [isFocused]);
+  }, [isFocused, sunRotation, sunPulse]);
 
   const spin = sunRotation.interpolate({
     inputRange: [0, 1],
@@ -60,17 +61,7 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, i
   });
 
   return (
-    <ImageBackground
-      source={require('../../../assets/images/farmer_weather_bg.jpg')}
-      style={styles.cardContainer}
-      imageStyle={styles.cardImage}
-      resizeMode="cover"
-    >
-      {/* 1. Gradient / Vignette Overlay Scrim: Darker at top and bottom for contrast, translucent in middle */}
-      <View style={styles.topVignette} pointerEvents="none" />
-      <View style={styles.centerTranslucent} pointerEvents="none" />
-      <View style={styles.bottomVignette} pointerEvents="none" />
-
+    <View style={styles.cardContainer}>
       {/* 2. Top Location Pill (Frosted Glass with light border) */}
       <View style={styles.locationHeaderRow}>
         <View style={styles.locationTag}>
@@ -108,8 +99,9 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, i
         </View>
       </View>
 
-      {/* 4. Center Spacer displaying the clean background clearly */}
-      <View style={styles.centerSpacer} />
+      <View style={styles.centerSpacer}>
+        <SeedToSuccess active={isFocused} />
+      </View>
 
       {/* 5. Bottom Frosted-Glass Stats Panel */}
       <View style={styles.glassMetricsRow}>
@@ -138,7 +130,7 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, i
           <Text style={styles.metricLabel}>Wind</Text>
         </View>
       </View>
-    </ImageBackground>
+    </View>
   );
 };
 
@@ -157,35 +149,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     backgroundColor: '#1E3C25',
   },
-  cardImage: {
-    borderRadius: 28,
-  },
-  // Multi-tier scrim gradient overlay for optimal photo visibility + text legibility
-  topVignette: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '44%',
-    backgroundColor: 'rgba(6, 18, 9, 0.45)', // Soft top scrim
-  },
-  centerTranslucent: {
-    position: 'absolute',
-    top: '44%',
-    left: 0,
-    right: 0,
-    height: '22%',
-    backgroundColor: 'transparent',
-  },
-  bottomVignette: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '34%',
-    backgroundColor: 'rgba(6, 18, 9, 0.45)',
-  },
-
   // Location pill
   locationHeaderRow: {
     flexDirection: 'row',
@@ -314,9 +277,10 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
 
-  // Center space displaying clean hands background
+  // Room for the tallest sprout above the metrics
   centerSpacer: {
-    height: 76,
+    height: 104,
+    marginHorizontal: -16,
   },
 
   // Bottom Frosted Glass Stats Panel

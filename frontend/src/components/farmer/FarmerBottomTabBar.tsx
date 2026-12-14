@@ -52,7 +52,10 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
     };
   }, [user?.id]);
 
-  const currentRouteName = state?.routes?.[state?.index]?.name;
+  const activeRoute = state?.routes?.[state?.index];
+  const currentRouteName = activeRoute?.name;
+  const nestedRouteName =
+    activeRoute?.state?.routes?.[activeRoute?.state?.index ?? 0]?.name;
 
   const navigateTab = (routeName: string) => {
     const route = state?.routes?.find(
@@ -114,7 +117,10 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
     'profile',
     'profile/index',
   ].includes(currentRouteName);
-  if (!isTabScreen) {
+  const isMessagesSubscreen =
+    currentRouteName === 'messages' &&
+    (nestedRouteName === '[userId]' || nestedRouteName === 'select');
+  if (!isTabScreen || isMessagesSubscreen) {
     return null;
   }
 

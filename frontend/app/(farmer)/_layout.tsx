@@ -50,15 +50,9 @@ export default function FarmerLayout() {
         }}
       />
       <Tabs.Screen
-        name="messages/index"
+        name="messages"
         options={{
           title: 'Messages',
-        }}
-      />
-      <Tabs.Screen
-        name="messages/[userId]"
-        options={{
-          href: null,
         }}
       />
       {/* Subroutes rendered without bottom bar */}

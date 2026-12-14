@@ -8,8 +8,6 @@ import {
   StyleSheet,
   RefreshControl,
   ActivityIndicator,
-  Modal,
-  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -21,7 +19,7 @@ import { BuyerMessageCard } from '../../../src/components/buyer/BuyerMessageCard
 import { useDarkMode } from '../../../src/store/uiStore';
 import { useAuth } from '../../../src/store/authStore';
 import { authService } from '../../../src/services/auth.service';
-import { messagesService, MessagingContact } from '../../../src/services/messages.service';
+import { messagesService } from '../../../src/services/messages.service';
 
 type FilterType = 'All' | 'Buyers' | 'Suppliers' | 'Unread';
 
@@ -34,12 +32,6 @@ export default function FarmerMessagesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [messages, setMessages] = useState<BuyerMessageItem[]>([]);
-
-  // New conversation / Contact Buyer modal state
-  const [contactsModalVisible, setContactsModalVisible] = useState(false);
-  const [contacts, setContacts] = useState<MessagingContact[]>([]);
-  const [loadingContacts, setLoadingContacts] = useState(false);
-  const [contactSearch, setContactSearch] = useState('');
 
   const userId = user?.id;
 
@@ -141,46 +133,14 @@ export default function FarmerMessagesScreen() {
     } as any);
   };
 
-  const handleOpenContactsPicker = async () => {
-    setContactsModalVisible(true);
-    setLoadingContacts(true);
-    try {
-      const uid = user?.id || (await authService.getSession())?.user?.id;
-      if (uid) {
-        const list = await messagesService.fetchContactsForMessaging(uid, 'farmer');
-        setContacts(list);
-      }
-    } catch (err) {
-      console.warn('[FarmerMessages] Failed to load contacts:', err);
-    } finally {
-      setLoadingContacts(false);
-    }
-  };
-
-  const handleSelectContact = (contact: MessagingContact) => {
-    setContactsModalVisible(false);
-    setContactSearch('');
+  const handleOpenContactsPicker = () => {
     router.push({
-      pathname: '/(farmer)/messages/[userId]',
+      pathname: '/(farmer)/messages/select',
       params: {
-        userId: contact.id,
-        name: contact.fullName,
-        category: 'Request',
-        role: contact.role,
-        avatar: contact.avatarUrl || '',
+        defaultRole: selectedFilter === 'Suppliers' ? 'supplier' : 'buyer',
       },
     } as any);
   };
-
-  const filteredContacts = useMemo(() => {
-    if (!contactSearch.trim()) return contacts;
-    const q = contactSearch.toLowerCase().trim();
-    return contacts.filter(
-      (c) =>
-        c.fullName.toLowerCase().includes(q) ||
-        (c.contextLabel && c.contextLabel.toLowerCase().includes(q))
-    );
-  }, [contacts, contactSearch]);
 
   return (
     <SafeAreaView style={[styles.safeArea, isDark && styles.safeAreaDark]} edges={['top']}>
@@ -352,6 +312,7 @@ export default function FarmerMessagesScreen() {
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -412,94 +373,6 @@ export default function FarmerMessagesScreen() {
           </View>
         )}
       </ScrollView>
-
-      {/* Contact Buyer or Supplier Modal */}
-      <Modal
-        visible={contactsModalVisible}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setContactsModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, isDark && styles.modalSheetDark]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, isDark && styles.modalTitleDark]}>
-                Message Buyer or Supplier
-              </Text>
-              <TouchableOpacity
-                onPress={() => setContactsModalVisible(false)}
-                style={[styles.iconCircleButton, isDark && styles.iconCircleButtonDark]}
-              >
-                <Ionicons name="close" size={18} color={isDark ? '#F0F5F1' : '#374151'} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={[styles.searchBarWrapper, isDark && styles.searchBarWrapperDark]}>
-              <Ionicons
-                name="search-outline"
-                size={16}
-                color={isDark ? '#8EA790' : '#6B7280'}
-                style={styles.searchIcon}
-              />
-              <TextInput
-                value={contactSearch}
-                onChangeText={setContactSearch}
-                placeholder="Search buyers or suppliers..."
-                placeholderTextColor={isDark ? '#8EA790' : '#9CA3AF'}
-                style={[styles.searchInput, isDark && styles.searchInputDark]}
-              />
-            </View>
-
-            <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
-              {loadingContacts ? (
-                <ActivityIndicator
-                  size="large"
-                  color={isDark ? '#4ADE80' : '#1E4D2B'}
-                  style={{ marginTop: 24 }}
-                />
-              ) : filteredContacts.length === 0 ? (
-                <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark, { marginTop: 24 }]}>
-                  No buyers or suppliers found yet.
-                </Text>
-              ) : (
-                filteredContacts.map((contact) => (
-                  <TouchableOpacity
-                    key={contact.id}
-                    activeOpacity={0.8}
-                    onPress={() => handleSelectContact(contact)}
-                    style={[styles.contactRow, isDark && styles.contactRowDark]}
-                  >
-                    {contact.avatarUrl ? (
-                      <Image source={{ uri: contact.avatarUrl }} style={styles.contactAvatar} />
-                    ) : (
-                      <View style={[styles.contactAvatarFallback, isDark && styles.contactAvatarFallbackDark]}>
-                        <Text style={styles.contactAvatarText}>
-                          {contact.fullName.charAt(0).toUpperCase()}
-                        </Text>
-                      </View>
-                    )}
-                    <View style={styles.contactInfo}>
-                      <Text style={[styles.contactName, isDark && styles.contactNameDark]}>
-                        {contact.fullName}
-                      </Text>
-                      {!!contact.contextLabel && (
-                        <Text style={[styles.contactContext, isDark && styles.contactContextDark]}>
-                          {contact.contextLabel}
-                        </Text>
-                      )}
-                    </View>
-                    <MaterialCommunityIcons
-                      name="chat-plus-outline"
-                      size={20}
-                      color={isDark ? '#4ADE80' : '#1E4D2B'}
-                    />
-                  </TouchableOpacity>
-                ))
-              )}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -689,94 +562,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12.5,
     fontWeight: '700',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 20,
-    maxHeight: '78%',
-  },
-  modalSheetDark: {
-    backgroundColor: '#142217',
-    borderTopWidth: 1,
-    borderColor: '#263B2B',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#16301A',
-  },
-  modalTitleDark: {
-    color: '#F0F5F1',
-  },
-  modalList: {
-    maxHeight: 380,
-  },
-  contactRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    backgroundColor: '#F7F5EE',
-    marginBottom: 8,
-  },
-  contactRowDark: {
-    backgroundColor: '#18271C',
-    borderWidth: 1,
-    borderColor: '#263B2B',
-  },
-  contactAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-  },
-  contactAvatarFallback: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#2E6930',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  contactAvatarFallbackDark: {
-    backgroundColor: '#203924',
-  },
-  contactAvatarText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  contactInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  contactName: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#16301A',
-  },
-  contactNameDark: {
-    color: '#F0F5F1',
-  },
-  contactContext: {
-    fontSize: 12,
-    color: '#6B7E6C',
-    marginTop: 2,
-  },
-  contactContextDark: {
-    color: '#98B39B',
   },
 });

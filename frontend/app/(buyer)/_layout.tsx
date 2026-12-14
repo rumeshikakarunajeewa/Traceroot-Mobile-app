@@ -24,6 +24,14 @@ export default function BuyerTabsLayout() {
         },
       }}
     >
+      {/* Hidden QR Scanner Screen */}
+      <Tabs.Screen
+        name="scan-qr"
+        options={{
+          href: null,
+        }}
+      />
+
       {/* 1. Home Screen */}
       <Tabs.Screen
         name="index"
@@ -50,7 +58,7 @@ export default function BuyerTabsLayout() {
 
       {/* 4. Messages Screen */}
       <Tabs.Screen
-        name="messages/index"
+        name="messages"
         options={{
           title: 'Messages',
         }}
@@ -99,12 +107,6 @@ export default function BuyerTabsLayout() {
       />
       <Tabs.Screen
         name="orders/[id]"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="messages/[userId]"
         options={{
           href: null,
         }}

@@ -107,7 +107,19 @@ export const BuyerBottomTabBar: React.FC<BuyerBottomTabBarProps> = ({
     };
   }, [user?.id]);
 
-  const currentRouteName = state?.routes?.[state?.index]?.name || '';
+  const activeRoute = state?.routes?.[state?.index];
+  const currentRouteName = activeRoute?.name || '';
+  const nestedRouteName =
+    activeRoute?.state?.routes?.[activeRoute?.state?.index ?? 0]?.name;
+
+  // Hide floating tab bar inside full-screen chat view and contact selector
+  if (
+    currentRouteName === 'messages/[userId]' ||
+    (currentRouteName === 'messages' &&
+      (nestedRouteName === '[userId]' || nestedRouteName === 'select'))
+  ) {
+    return null;
+  }
 
   return (
     <View style={styles.outerWrapper} pointerEvents="box-none">
