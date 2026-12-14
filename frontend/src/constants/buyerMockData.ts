@@ -103,17 +103,52 @@ export const mockProduceListings: ProduceListing[] = [
   },
 ];
 
+export const CONTRACT_FARMING_HERO_BG =
+  'https://images.unsplash.com/photo-1488459716781-31db52582fe9?auto=format&fit=crop&w=1200&q=80';
+
 export const mockActiveContract: ActiveContractItem = {
   id: 'contract-001',
   code: 'CF-001',
   cropName: 'Cabbage',
+  farmingType: 'open-field',
   quantityKg: 500,
   farmerName: 'Roshan Silva',
   dueDate: 'Due Dec 2026',
+  deliveryMonth: 'Dec 2026',
   progressPercentage: 60,
   status: 'In Progress',
-  coverImageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=1000&q=80',
+  coverImageUrl: 'https://images.unsplash.com/photo-1598030304671-5aa1d6f21128?auto=format&fit=crop&w=800&q=80',
 };
+
+export const mockContractFarmingList: ActiveContractItem[] = [
+  {
+    id: 'cf-001',
+    code: 'CF-001',
+    cropName: 'Cabbage',
+    farmingType: 'open-field',
+    quantityKg: 500,
+    farmerName: 'Roshan Silva',
+    dueDate: 'Due Dec 2026',
+    deliveryMonth: 'Dec 2026',
+    progressPercentage: 60,
+    status: 'In Progress',
+    coverImageUrl: 'https://images.unsplash.com/photo-1598030304671-5aa1d6f21128?auto=format&fit=crop&w=800&q=80',
+  },
+  {
+    id: 'cf-002',
+    code: 'CF-002',
+    cropName: 'Tomato',
+    farmingType: 'greenhouse',
+    quantityKg: 200,
+    farmerName: '',
+    farmerStatusText: 'Matching farmers...',
+    dueDate: 'Due Nov 2026',
+    deliveryMonth: 'Nov 2026',
+    progressPercentage: 0,
+    status: 'Pending',
+    coverImageUrl: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80',
+  },
+];
 
 export const mockBuyerOrders: BuyerOrderItem[] = [
   {
