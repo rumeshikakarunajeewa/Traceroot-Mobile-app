@@ -1393,6 +1393,11 @@ function friendlyPasswordResetError(message: string, isCodeStep = false): string
   if (lower.includes('network') || lower.includes('fetch')) {
     return 'Unable to connect. Please check your internet connection.';
   }
+  if (lower.includes('error sending') || lower.includes('smtp')) {
+    // Supabase could not deliver the email (SMTP misconfigured or provider refused).
+    console.warn('[AuthService] Password reset email delivery failed:', message);
+    return 'We could not send the reset email right now. Please try again in a few minutes.';
+  }
   if (isCodeStep || lower.includes('expired')) {
     return 'This code is invalid or has expired. Check the latest email or request a new code.';
   }
