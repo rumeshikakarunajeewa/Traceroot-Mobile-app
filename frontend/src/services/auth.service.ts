@@ -1298,6 +1298,105 @@ class AuthService {
   onAuthStateChange(callback: (event: string, session: any) => void) {
     return supabase.auth.onAuthStateChange(callback);
   }
+
+  // ─── Forgot password (email code flow) ───────────────────────────
+  // 1. requestPasswordReset  → Supabase emails a one-time code
+  //    (the "Reset Password" email template must contain {{ .Token }}).
+  // 2. verifyResetCode       → a valid code creates a temporary session.
+  // 3. updatePassword        → sets the new password using that session.
+  // 4. endRecoverySession    → signs out so the user logs in with the new password.
+
+  /**
+   * Sends a password reset code. Resolves without error for unregistered emails
+   * too (Supabase does not reveal whether an account exists), so the UI must
+   * show the same message either way.
+   */
+  async requestPasswordReset(rawEmail: string): Promise<{ email: string | null; error: string | null }> {
+    try {
+      if (isAdminIdentifier(rawEmail.trim())) {
+        return {
+          email: null,
+          error: 'The administrator password cannot be reset from the app.',
+        };
+      }
+
+      const emailCheck = await validateRealEmail(rawEmail);
+      if (!emailCheck.valid) {
+        return { email: null, error: emailCheck.error || 'Please enter a valid email address.' };
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(emailCheck.normalizedEmail);
+      if (error) {
+        return { email: null, error: friendlyPasswordResetError(error.message) };
+      }
+      return { email: emailCheck.normalizedEmail, error: null };
+    } catch (err: any) {
+      return { email: null, error: friendlyPasswordResetError(err?.message || '') };
+    }
+  }
+
+  /** Checks the emailed code. On success the user has a short-lived recovery session. */
+  async verifyResetCode(email: string, code: string): Promise<{ error: string | null }> {
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email,
+        token: code.trim(),
+        type: 'recovery',
+      });
+      if (error || !data?.session) {
+        return { error: friendlyPasswordResetError(error?.message || 'invalid token', true) };
+      }
+      return { error: null };
+    } catch (err: any) {
+      return { error: friendlyPasswordResetError(err?.message || '', true) };
+    }
+  }
+
+  /** Sets a new password for the currently signed-in (recovery) user. */
+  async updatePassword(newPassword: string): Promise<{ error: string | null }> {
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        return { error: friendlyPasswordResetError(error.message) };
+      }
+      return { error: null };
+    } catch (err: any) {
+      return { error: friendlyPasswordResetError(err?.message || '') };
+    }
+  }
+
+  /**
+   * Ends the recovery session. Signs out all devices after a password change;
+   * falls back to a local sign-out if the network call fails.
+   */
+  async endRecoverySession(): Promise<void> {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'global' });
+      if (error) await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    }
+  }
+}
+
+function friendlyPasswordResetError(message: string, isCodeStep = false): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('rate limit') || lower.includes('security purposes') || lower.includes('too many')) {
+    return 'Too many attempts. Please wait a minute before trying again.';
+  }
+  if (lower.includes('different from the old') || lower.includes('should be different')) {
+    return 'Your new password must be different from your current password.';
+  }
+  if (lower.includes('password') && (lower.includes('weak') || lower.includes('at least') || lower.includes('characters'))) {
+    return message;
+  }
+  if (lower.includes('network') || lower.includes('fetch')) {
+    return 'Unable to connect. Please check your internet connection.';
+  }
+  if (isCodeStep || lower.includes('expired')) {
+    return 'This code is invalid or has expired. Check the latest email or request a new code.';
+  }
+  return message || 'Something went wrong. Please try again.';
 }
 
 export const authService = new AuthService();
