@@ -8,6 +8,7 @@ import { AppState } from 'react-native';
 import {
   adminService,
   AdminMembersResult,
+  AdminUserDetails,
   AdminUserHistoryEvent,
 } from '../services/admin.service';
 import { UserRole } from '../types/auth.types';
@@ -132,4 +133,43 @@ export function useUserHistory(userId: string | null, changeVersion: number) {
   }, [userId, changeVersion]);
 
   return { events, error };
+}
+
+/**
+ * All stored details for one member. Fetches when `userId` is set and again
+ * whenever `changeVersion` moves (a realtime change or pull-to-refresh).
+ * `details` is undefined while the first load is pending, null if the
+ * member no longer exists.
+ */
+export function useUserDetails(userId: string | null, changeVersion: number) {
+  const [details, setDetails] = useState<AdminUserDetails | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
+
+  useEffect(() => {
+    if (!userId) return;
+    const id = ++requestId.current;
+    let cancelled = false;
+
+    adminService
+      .getUserDetails(userId)
+      .then((result) => {
+        if (!cancelled && id === requestId.current) {
+          setDetails(result);
+          setError(null);
+        }
+      })
+      .catch((err: any) => {
+        console.warn('[useUserDetails] load failed:', err);
+        if (!cancelled && id === requestId.current) {
+          setError(err?.message || 'Failed to load details');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, changeVersion]);
+
+  return { details, error };
 }

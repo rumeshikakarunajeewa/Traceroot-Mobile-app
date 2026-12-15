@@ -18,6 +18,7 @@ import { useDarkMode } from '@/store/uiStore';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
 import { MemberHistory } from '@/components/admin/MemberHistory';
+import { MemberDetails } from '@/components/admin/MemberDetails';
 import { useAdminMembers } from '@/hooks/useAdminMembers';
 import type { AdminMemberItem } from '@/services/admin.service';
 import { UserRole } from '@/types/auth.types';
@@ -67,6 +68,7 @@ export default function AdminUsersScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<RoleFilterOption>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [panelTab, setPanelTab] = useState<'details' | 'history'>('details');
 
   const { data, isLoading, isRefreshing, isLive, error, refresh, changeVersion } = useAdminMembers(
     selectedFilter,
@@ -257,8 +259,8 @@ export default function AdminUsersScreen() {
             {data
               ? `${data.matched === members.length ? members.length : `${members.length} of ${data.matched}`} ${
                   data.matched === 1 ? 'member' : 'members'
-                } · most recently active first · tap for history`
-              : 'Tap a member to see their activity history'}
+                } · most recently active first · tap for full details`
+              : 'Tap a member to see their full details and history'}
           </Text>
 
           {/* Search Bar Input */}
@@ -339,7 +341,7 @@ export default function AdminUsersScreen() {
                       accessibilityState={{ expanded }}
                       accessibilityLabel={`${member.fullName}, ${roleLabel(member.role)}. ${
                         expanded ? 'Hide' : 'Show'
-                      } activity history`}
+                      } details and activity history`}
                     >
                       {/* Avatar with Role Badge */}
                       <View style={styles.avatarWrapper}>
@@ -404,13 +406,38 @@ export default function AdminUsersScreen() {
                       />
                     </TouchableOpacity>
 
-                    {/* Live activity history */}
+                    {/* Live member details and activity history */}
                     {expanded && (
                       <View style={[styles.historyPanel, { borderTopColor: isDark ? '#283D2C' : '#EEF2ED' }]}>
-                        <Text style={[styles.historyHeading, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                          Activity history
-                        </Text>
-                        <MemberHistory userId={member.id} changeVersion={changeVersion} isDark={isDark} />
+                        <View style={[styles.panelTabs, { backgroundColor: isDark ? '#1F3224' : '#F1F4F1' }]}>
+                          {(['details', 'history'] as const).map((tab) => {
+                            const active = panelTab === tab;
+                            return (
+                              <TouchableOpacity
+                                key={tab}
+                                onPress={() => setPanelTab(tab)}
+                                activeOpacity={0.8}
+                                style={[styles.panelTab, active && styles.panelTabActive]}
+                                accessibilityRole="tab"
+                                accessibilityState={{ selected: active }}
+                              >
+                                <Text
+                                  style={[
+                                    styles.panelTabText,
+                                    { color: active ? '#FFFFFF' : isDark ? '#A2BBA6' : '#5C6E60' },
+                                  ]}
+                                >
+                                  {tab === 'details' ? 'Details' : 'History'}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                        {panelTab === 'details' ? (
+                          <MemberDetails userId={member.id} changeVersion={changeVersion} isDark={isDark} />
+                        ) : (
+                          <MemberHistory userId={member.id} changeVersion={changeVersion} isDark={isDark} />
+                        )}
                       </View>
                     )}
                   </View>
@@ -754,12 +781,24 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
   },
-  historyHeading: {
-    fontSize: 11,
+  panelTabs: {
+    flexDirection: 'row',
+    borderRadius: radius.full,
+    padding: 3,
+    marginBottom: 12,
+  },
+  panelTab: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderRadius: radius.full,
+  },
+  panelTabActive: {
+    backgroundColor: '#2E5E3A',
+  },
+  panelTabText: {
+    fontSize: 12,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 8,
   },
 
   // Header: realtime status

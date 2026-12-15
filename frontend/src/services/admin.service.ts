@@ -182,7 +182,44 @@ const OVERVIEW_TABLES = [
 ] as const;
 
 /** Tables whose changes can alter the member list or a member's history. */
-const MEMBER_TABLES = [...OVERVIEW_TABLES, 'admin_audit_logs'] as const;
+const MEMBER_TABLES = [
+  ...OVERVIEW_TABLES,
+  'admin_audit_logs',
+  'farmer_profiles',
+  'buyer_profiles',
+  'supplier_profiles',
+] as const;
+
+/**
+ * Everything stored about one member (from `admin_user_details`, migration 037).
+ * `profile` and `roleProfile` are whole database rows (snake_case keys), so
+ * columns added by later migrations come through without code changes.
+ */
+export interface AdminUserDetails {
+  profile: Record<string, unknown>;
+  roleProfile: Record<string, unknown> | null;
+  auth: {
+    email?: string;
+    phone?: string;
+    emailConfirmedAt?: string;
+    phoneConfirmedAt?: string;
+    lastSignInAt?: string;
+    createdAt?: string;
+    providers: string[];
+  } | null;
+  verification: {
+    status: string;
+    documentType: string;
+    documentNumber?: string;
+    documentCount: number;
+    submittedAt?: string;
+    reviewedAt?: string;
+    reviewerNotes?: string;
+    reviewerName?: string;
+  } | null;
+  /** Role-specific activity totals, snake_case keys. */
+  stats: Record<string, number>;
+}
 
 /** A member row on the Admin Users screen (from `admin_members`, migration 036). */
 export interface AdminMemberItem {
@@ -523,6 +560,53 @@ class AdminService {
       amount: e.amount === null || e.amount === undefined ? undefined : toNum(e.amount),
       at: e.at,
     }));
+  }
+
+  /**
+   * All stored details for one member via the `admin_user_details` RPC
+   * (migration 037). Returns null if the member no longer exists.
+   */
+  async getUserDetails(userId: string): Promise<AdminUserDetails | null> {
+    const { data, error } = await supabase.rpc('admin_user_details', { p_user_id: userId });
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+
+    const raw = data as any;
+    const a = raw.auth;
+    const v = raw.verification;
+    const stats: Record<string, number> = {};
+    Object.entries(raw.stats ?? {}).forEach(([k, val]) => {
+      stats[k] = toNum(val);
+    });
+
+    return {
+      profile: raw.profile ?? {},
+      roleProfile: raw.role_profile ?? null,
+      auth: a
+        ? {
+            email: a.email || undefined,
+            phone: a.phone || undefined,
+            emailConfirmedAt: a.email_confirmed_at || undefined,
+            phoneConfirmedAt: a.phone_confirmed_at || undefined,
+            lastSignInAt: a.last_sign_in_at || undefined,
+            createdAt: a.created_at || undefined,
+            providers: (Array.isArray(a.providers) ? a.providers : []).filter(Boolean),
+          }
+        : null,
+      verification: v
+        ? {
+            status: v.status,
+            documentType: v.document_type,
+            documentNumber: v.document_number || undefined,
+            documentCount: toNum(v.document_count),
+            submittedAt: v.submitted_at || undefined,
+            reviewedAt: v.reviewed_at || undefined,
+            reviewerNotes: v.reviewer_notes || undefined,
+            reviewerName: v.reviewer_name || undefined,
+          }
+        : null,
+      stats,
+    };
   }
 
   /**

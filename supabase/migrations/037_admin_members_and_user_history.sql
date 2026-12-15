@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────
--- TraceRoot Migration: 036_admin_members_and_user_history.sql
+-- TraceRoot Migration: 037_admin_members_and_user_history.sql
 -- Description: Live data for the Admin Users screen.
 --   1. admin_members(): role counts plus the member list (search / role
 --      filter), each with last sign-in and last activity time.
