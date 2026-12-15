@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Image,
   Platform,
   Pressable,
@@ -42,10 +43,85 @@ const SERIF_FONT = Platform.select({
   default: 'serif',
 });
 
-export default function FarmerBuybackAgreementsScreen() {
+function BuybackProjects({ isDark }: { isDark: boolean }) {
+  const [projects, setProjects] = useState<Awaited<ReturnType<typeof contractsService.getActiveBuybackProjects>>>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const request = React.useRef(0);
+  const refresh = useCallback(async () => {
+    const id = ++request.current;
+    setLoading(true);
+    try {
+      const rows = await contractsService.getActiveBuybackProjects();
+      if (id !== request.current) return;
+      setProjects(rows);
+      setFailed(false);
+    } catch {
+      if (id === request.current) setFailed(true);
+    } finally {
+      if (id === request.current) setLoading(false);
+    }
+  }, []);
+  useFocusEffect(useCallback(() => {
+    void refresh();
+    return () => { request.current++; };
+  }, [refresh]));
+
+  const title = [styles.headerTitle, isDark && styles.headerTitleDark];
+  const detail = [styles.headerSubtitle, isDark && styles.headerSubtitleDark];
+  return (
+    <FlatList
+      data={projects}
+      keyExtractor={(item) => item.id}
+      refreshing={loading}
+      onRefresh={refresh}
+      contentContainerStyle={styles.projectList}
+      ListHeaderComponent={failed && !loading ? (
+        <TouchableOpacity accessibilityRole="button" onPress={refresh} style={styles.card}>
+          <Text style={styles.filterText}>Could not load projects. Tap to retry.</Text>
+        </TouchableOpacity>
+      ) : undefined}
+      ListEmptyComponent={!loading && !failed ? (
+        <View style={[styles.card, isDark && styles.cardDark]}>
+          <Text style={title}>No active projects</Text>
+          <Text style={detail}>New supplier projects will appear here. Pull down to refresh.</Text>
+        </View>
+      ) : undefined}
+      renderItem={({ item }) => {
+        const remaining = Math.max(0, item.maxFarmers - item.enrolledFarmers);
+        return (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityHint="View supplier details"
+            style={[styles.card, isDark && styles.cardDark, styles.projectCard]}
+            onPress={() => router.push({
+              pathname: '/(farmer)/suppliers/[supplierId]',
+              params: { supplierId: item.supplierId },
+            })}
+          >
+            <Text style={detail}>{item.supplierName} · {item.programCode}</Text>
+            <Text style={title}>{item.cropName}</Text>
+            <Text style={[styles.projectPrice, isDark && styles.headerTitleDark]}>
+              LKR {item.buybackPrice.toLocaleString()}/{item.unit}
+            </Text>
+            {item.expectedVolumeKg > 0 && <Text style={detail}>Target volume · {item.expectedVolumeKg.toLocaleString()} kg</Text>}
+            {item.includedInputs.length > 0 && <Text style={detail}>Supplied inputs · {item.includedInputs.join(', ')}</Text>}
+            <View style={styles.projectFooter}>
+              <Text style={detail}>{remaining ? `${remaining} of ${item.maxFarmers} slots open` : 'Full'}</Text>
+              <Text style={[styles.filterText, isDark && styles.headerTitleDark]}>View supplier →</Text>
+            </View>
+          </TouchableOpacity>
+        );
+      }}
+    />
+  );
+}
+
+export default function FarmerBuybacksScreen() {
   const [isDark] = useDarkMode();
   const { farmerId } = useAuth();
-  const params = useLocalSearchParams<{ filter?: string }>();
+  const params = useLocalSearchParams<{ filter?: string; tab?: string }>();
+  const showProjects = params.tab === 'projects';
 
   const initialFilter: FarmerAgreementFilter = useMemo(() => {
     const raw = typeof params.filter === 'string' ? params.filter : '';
@@ -317,10 +393,10 @@ export default function FarmerBuybackAgreementsScreen() {
 
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>
-            Your Agreements
+            Buybacks
           </Text>
           <Text style={[styles.headerSubtitle, isDark && styles.headerSubtitleDark]}>
-            {pendingCount > 0
+            {showProjects ? 'Active supplier projects' : pendingCount > 0
               ? `${pendingCount} new offer${pendingCount > 1 ? 's' : ''} awaiting your response`
               : agreements.length > 0
                 ? `${agreements.length} supplier buyback agreement${agreements.length === 1 ? '' : 's'}`
@@ -329,6 +405,26 @@ export default function FarmerBuybackAgreementsScreen() {
         </View>
       </View>
 
+      <View style={styles.sectionTabs}>
+        {(['projects', 'agreements'] as const).map((tab) => {
+          const selected = showProjects === (tab === 'projects');
+          return (
+            <TouchableOpacity
+              key={tab}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => router.setParams({ tab })}
+              style={[styles.filterChip, styles.sectionTab, isDark && styles.filterChipDark,
+                selected && styles.filterChipActive, selected && isDark && styles.filterChipActiveDark]}
+            >
+              <Text style={[styles.filterText, isDark && styles.filterTextDark, selected && styles.filterTextActive]}>
+                {tab === 'projects' ? 'Projects' : pendingCount ? `Agreements (${pendingCount})` : 'Agreements'}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      {showProjects ? <BuybackProjects isDark={isDark} /> : <>
       {/* Filter Chips */}
       <View style={styles.filtersWrapper}>
         <ScrollView
@@ -662,11 +758,18 @@ export default function FarmerBuybackAgreementsScreen() {
           </View>
         )}
       </ScrollView>
+      </>}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  sectionTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
+  sectionTab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  projectList: { padding: 16, paddingBottom: 100 },
+  projectCard: { gap: 6 },
+  projectPrice: { fontWeight: '700', color: '#21623D', fontSize: 16 },
+  projectFooter: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   safeArea: {
     flex: 1,
     backgroundColor: '#F5F2EB',

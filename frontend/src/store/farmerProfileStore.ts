@@ -100,7 +100,7 @@ async function persist() {
 }
 
 /**
- * Fetch fresh profile and related stats from Supabase
+ * Keep the active farmer's greeting in sync without reloading farm statistics.
  */
 export function watchFarmerName(userId: string) {
   let active = true;
@@ -121,7 +121,9 @@ export function watchFarmerName(userId: string) {
   const channel = supabase.channel(`farmer-name:${userId}`)
     .on('postgres_changes', {
       event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}`,
-    }, ({ new: row }) => applyName(row.full_name))
+    }, ({ new: row }) => {
+      if (row.id === userId) applyName(row.full_name);
+    })
     .subscribe((status) => {
       // Catch up on changes made while the dashboard was closed or disconnected.
       if (active && status === 'SUBSCRIBED') void syncName();

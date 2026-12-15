@@ -70,6 +70,15 @@ export const mockQuickFeatures: QuickFeatureCard[] = [
     bgTint: '#FAF2E7',
     route: '/(farmer)/suppliers',
   },
+  {
+    id: 'buybacks',
+    title: 'Buyback projects',
+    subtext: 'My agreements',
+    iconName: 'handshake-outline',
+    themeColor: '#286361',
+    bgTint: '#E0F2EF',
+    route: '/(farmer)/suppliers/buybacks?tab=projects',
+  },
 ];
 
 // Stages template generator: exactly 5 stages in order

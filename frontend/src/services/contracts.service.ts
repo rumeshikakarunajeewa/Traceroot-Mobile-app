@@ -141,9 +141,24 @@ class ContractsService {
     );
   }
 
-  /**
-   * Fetch all Buy-Back Programs belonging to a Supplier.
-   */
+  async getActiveBuybackProjects() {
+    const { data, error } = await supabase
+      .from('buyback_programs')
+      .select('*, supplier:profiles!supplier_id(full_name, supplier_profiles(company_name))')
+      .eq('status', 'active')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => {
+      const supplier = Array.isArray(row.supplier) ? row.supplier[0] : row.supplier;
+      const details = supplier?.supplier_profiles;
+      const company = Array.isArray(details) ? details[0] : details;
+      return {
+        ...this.mapDbRowToProgram(row),
+        supplierName: company?.company_name?.trim() || supplier?.full_name?.trim() || 'Supplier',
+      };
+    });
+  }
+
   async getSupplierPrograms(supplierId: string): Promise<BuybackProgram[]> {
     try {
       if (!supplierId) return [];

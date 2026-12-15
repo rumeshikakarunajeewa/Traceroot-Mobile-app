@@ -52,7 +52,7 @@ type ProgramFormField =
 type ProgramFormErrors = Partial<Record<ProgramFormField, string>>;
 
 const PROGRAM_REGEX = {
-  targetCrop: /^[A-Za-z][A-Za-z0-9\s\-().]{1,59}$/,
+  targetCrop: /^[\s\S]{1,60}$/u,
   inputLabel: /^[A-Za-z][A-Za-z0-9\s\-]{1,30}$/,
   guaranteedPrice: /^\d+(\.\d{1,2})?$/,
   farmerSlots: /^[1-9]\d{0,3}$/,
@@ -191,8 +191,7 @@ export default function CreateBuybackProgramScreen() {
     if (!trimmedCrop) {
       errors.targetCrop = 'Target crop name is required.';
     } else if (!PROGRAM_REGEX.targetCrop.test(trimmedCrop)) {
-      errors.targetCrop =
-        'Start with a letter (2-60 chars: letters, numbers, spaces, -, (), .).';
+      errors.targetCrop = 'Target crop must be 60 characters or fewer.';
     }
 
     if (

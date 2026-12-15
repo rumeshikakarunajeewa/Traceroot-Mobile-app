@@ -1,6 +1,7 @@
 export interface SupplierProfile {
   id: string;
   name: string;
+  contactName?: string;
   category: string;
   role: string;
   avatarUrl?: string;
