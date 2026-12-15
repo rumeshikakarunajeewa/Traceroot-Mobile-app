@@ -26,6 +26,8 @@ import {
   contractsService,
 } from '../../src/services/contracts.service';
 import { useDarkMode } from '../../src/store/uiStore';
+import { cancellationService, CancellationRequest } from '../../src/services/cancellation.service';
+import { CancellationControl } from '../../src/components/buyback/CancellationControl';
 
 type FarmerAgreementFilter = 'All' | 'Pending' | 'Active' | 'Fulfilled' | 'Rejected';
 
@@ -137,6 +139,7 @@ export default function FarmerBuybacksScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<FarmerAgreementFilter>(initialFilter);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [cancelRequests, setCancelRequests] = useState<Record<string, CancellationRequest>>({});
 
   const loadAgreements = useCallback(
     async (isRefresh = false) => {
@@ -168,6 +171,12 @@ export default function FarmerBuybacksScreen() {
           setLoadError(error);
         }
         setAgreements(rows);
+        setCancelRequests(
+          await cancellationService.getLatestRequests(
+            'agreement',
+            rows.filter((a) => a.status === 'active' || a.status === 'cancelled').map((a) => a.id)
+          )
+        );
       } catch (err: any) {
         console.warn('[FarmerBuybacks] Error loading buyback agreements:', err);
         setLoadError(err?.message || 'Unable to load buyback agreements.');
@@ -191,8 +200,13 @@ export default function FarmerBuybacksScreen() {
     const unsubscribe = contractsService.subscribeToBuybacks(resolvedFarmerId, () => {
       void loadAgreements(true);
     });
+    // Cancellation requests and the admin's decision update the list live.
+    const unsubscribeRequests = cancellationService.subscribe(() => {
+      void loadAgreements(true);
+    });
     return () => {
       unsubscribe();
+      unsubscribeRequests();
     };
   }, [resolvedFarmerId, loadAgreements]);
 
@@ -733,9 +747,26 @@ export default function FarmerBuybacksScreen() {
                       color={isDark ? '#4ADE80' : '#15803D'}
                     />
                     <Text style={[styles.lockedText, isDark && styles.lockedTextDark]}>
-                      Accepted • Cannot be rejected once confirmed
+                      {agreement.status === 'active'
+                        ? 'Accepted • Cancelling needs admin approval'
+                        : 'Accepted • Cannot be rejected once confirmed'}
                     </Text>
                   </View>
+                )}
+
+                {(agreement.status === 'active' ||
+                  (agreement.status === 'cancelled' &&
+                    cancelRequests[agreement.id]?.status === 'approved')) && (
+                  <CancellationControl
+                    targetType="agreement"
+                    targetId={agreement.id}
+                    targetLabel={`agreement ${agreement.agreementCode} with ${agreement.supplierName}`}
+                    request={cancelRequests[agreement.id]}
+                    currentUserId={resolvedFarmerId}
+                    isDark={isDark}
+                    compact
+                    onChanged={() => void loadAgreements(true)}
+                  />
                 )}
               </Pressable>
             );

@@ -15,6 +15,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { contractsService, BuybackAgreement } from '../../../src/services/contracts.service';
+import { cancellationService, CancellationRequest } from '../../../src/services/cancellation.service';
+import { CancellationControl } from '../../../src/components/buyback/CancellationControl';
 import { authService } from '../../../src/services/auth.service';
 import { useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
@@ -27,6 +29,7 @@ export default function SupplierBuybackDetailScreen() {
 
   const [agreement, setAgreement] = useState<BuybackAgreement | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [cancelRequest, setCancelRequest] = useState<CancellationRequest | undefined>();
   const userId = user?.id;
 
   const loadAgreement = useCallback(async () => {
@@ -34,11 +37,15 @@ export default function SupplierBuybackDetailScreen() {
     try {
       const supplierId = userId || (await authService.getSession())?.user?.id;
       if (!supplierId) return;
-      const list = await contractsService.getSupplierBuybacks(supplierId);
+      const [list, requests] = await Promise.all([
+        contractsService.getSupplierBuybacks(supplierId),
+        cancellationService.getLatestRequests('agreement', [id]),
+      ]);
       const found = list.find((a) => a.id === id);
       if (found) {
         setAgreement(found);
       }
+      setCancelRequest(requests[id]);
     } catch (e) {
       console.warn('Error loading agreement detail:', e);
     } finally {
@@ -57,8 +64,13 @@ export default function SupplierBuybackDetailScreen() {
     const unsubscribe = contractsService.subscribeToBuybacks(userId, () => {
       void loadAgreement();
     });
+    // Cancellation requests and the admin's decision update this screen live.
+    const unsubscribeRequests = cancellationService.subscribe(() => {
+      void loadAgreement();
+    });
     return () => {
       unsubscribe();
+      unsubscribeRequests();
     };
   }, [userId, id, loadAgreement]);
 
@@ -242,6 +254,20 @@ export default function SupplierBuybackDetailScreen() {
             <MaterialCommunityIcons name="trophy-outline" size={18} color="#FFF" />
             <Text style={styles.primaryBtnText}>Mark Agreement Fulfilled</Text>
           </TouchableOpacity>
+        )}
+
+        {/* A started agreement can only be cancelled with admin approval */}
+        {(agreement.status === 'active' ||
+          (agreement.status === 'cancelled' && cancelRequest?.status === 'approved')) && (
+          <CancellationControl
+            targetType="agreement"
+            targetId={agreement.id}
+            targetLabel={`agreement ${agreement.agreementCode} with ${agreement.farmerName}`}
+            request={cancelRequest}
+            currentUserId={userId}
+            isDark={isDark}
+            onChanged={() => void loadAgreement()}
+          />
         )}
       </ScrollView>
     </SafeAreaView>

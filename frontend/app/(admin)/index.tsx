@@ -20,6 +20,7 @@ import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
 import { useAdminOverview } from '@/hooks/useAdminOverview';
 import { useAuth } from '@/store/authStore';
+import { usePendingCancellations } from '@/hooks/usePendingCancellations';
 
 /** Shows "—" until the first snapshot arrives, then a grouped number. */
 function formatCount(value: number | undefined): string {
@@ -33,7 +34,10 @@ export default function AdminOverviewScreen() {
   const { data, isRefreshing, isLive, error, refresh } = useAdminOverview();
   const { signOut } = useAuth();
   const stats = data?.stats;
-  const needsAttention = (stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0) > 0;
+  const pendingCancellations = usePendingCancellations();
+  const attentionCount =
+    (stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0) + (pendingCancellations ?? 0);
+  const needsAttention = attentionCount > 0;
   const activityDays = data?.activityAnalysis?.dailyRecords ?? [];
   const peakActivity = activityDays.reduce(
     (peak, day) => (day.records > peak.records ? day : peak),
@@ -115,7 +119,7 @@ export default function AdminOverviewScreen() {
               style={[styles.bellButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
               accessibilityLabel={
                 needsAttention
-                  ? `${(stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0)} items need attention`
+                  ? `${attentionCount} items need attention`
                   : 'No items need attention'
               }
             >
@@ -205,6 +209,50 @@ export default function AdminOverviewScreen() {
             </LinearGradient>
           </ImageBackground>
         </View>
+
+        {/* Buy-back cancellation requests waiting for admin approval */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => router.push('/(admin)/cancellations' as any)}
+          style={[
+            styles.cancelCard,
+            { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+            (pendingCancellations ?? 0) > 0 && styles.cancelCardAlert,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`Cancellation requests, ${pendingCancellations ?? 0} waiting for approval`}
+        >
+          <View
+            style={[
+              styles.cancelIcon,
+              { backgroundColor: (pendingCancellations ?? 0) > 0 ? '#FEF3C7' : isDark ? '#233827' : '#E8F5E9' },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="file-cancel-outline"
+              size={20}
+              color={(pendingCancellations ?? 0) > 0 ? '#B45309' : '#2E7D32'}
+            />
+          </View>
+          <View style={styles.cancelInfo}>
+            <Text style={[styles.cancelTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
+              Cancellation requests
+            </Text>
+            <Text style={[styles.cancelSub, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+              {pendingCancellations === undefined
+                ? 'Checking…'
+                : pendingCancellations > 0
+                  ? `${pendingCancellations} waiting for your approval`
+                  : 'Nothing waiting · started buy-backs need your approval to cancel'}
+            </Text>
+          </View>
+          {(pendingCancellations ?? 0) > 0 && (
+            <View style={styles.cancelCount}>
+              <Text style={styles.cancelCountText}>{pendingCancellations}</Text>
+            </View>
+          )}
+          <Feather name="chevron-right" size={18} color={isDark ? '#A2BBA6' : '#6B7E6C'} />
+        </TouchableOpacity>
 
         {/* 2. Platform Activity Section */}
         <View style={styles.sectionContainer}>
@@ -399,6 +447,56 @@ export default function AdminOverviewScreen() {
 }
 
 const styles = StyleSheet.create({
+  cancelCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 18,
+    marginBottom: spacing.lg,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
+    elevation: 2,
+  },
+  cancelCardAlert: {
+    borderColor: '#F59E0B',
+  },
+  cancelIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelInfo: {
+    flex: 1,
+  },
+  cancelTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  cancelSub: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  cancelCount: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 6,
+    backgroundColor: '#E66926',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelCountText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
   container: {
     flex: 1,
   },
