@@ -9,6 +9,7 @@ import {
   ScrollView,
   Platform,
   Animated,
+  ActivityIndicator,
   Easing,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -17,6 +18,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { colors, radius, spacing } from '../../src/lib/theme';
 import { authService } from '../../src/services/auth.service';
+import { getCurrentGpsLocation } from '../../src/services/location.service';
 import { refreshFarmerProfile } from '../../src/store/farmerProfileStore';
 
 interface FormState {
@@ -52,6 +54,9 @@ export default function RegisterFarmerScreen() {
   });
 
   const [errors, setErrors] = useState<FormErrors>({});
+  const [locating, setLocating] = useState(false);
+  const [gps, setGps] = useState<{ farm_lat: number; farm_lng: number } | null>(null);
+  const locationRequest = useRef(0);
   const [focusedField, setFocusedField] = useState<keyof FormState | null>(null);
 
   // Entrance animations
@@ -123,10 +128,35 @@ export default function RegisterFarmerScreen() {
   const completedPercentage = Math.round((completedCount / fieldsList.length) * 100);
 
   const handleInputChange = (field: keyof FormState, value: string) => {
+    if (field === 'location') {
+      locationRequest.current++;
+      setLocating(false);
+      setGps(null);
+    }
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
     }
+  };
+
+  const handleCurrentLocation = async () => {
+    const request = ++locationRequest.current;
+    setLocating(true);
+    setErrors((prev) => ({ ...prev, location: undefined }));
+    const result = await getCurrentGpsLocation();
+    // A manual edit or a newer request takes priority over a late GPS fix.
+    if (request !== locationRequest.current) return;
+    setLocating(false);
+    const { latitude, longitude, district, coordinates } = result;
+    if (!result.success || latitude == null || longitude == null || !coordinates) {
+      setErrors((prev) => ({
+        ...prev,
+        location: result.error || 'Could not find your location. Enter your district manually.',
+      }));
+      return;
+    }
+    setGps({ farm_lat: latitude, farm_lng: longitude });
+    setFormData((prev) => ({ ...prev, location: district || coordinates }));
   };
 
   const validate = (): boolean => {
@@ -191,6 +221,7 @@ export default function RegisterFarmerScreen() {
             farming_type: 'greenhouse',
             farm_name: formData.farmName.trim(),
             farm_location: formData.location.trim(),
+            ...gps,
             total_acreage: acreageNum,
             primary_crops: cropsList,
             phone: formData.contactNumber.trim(),
@@ -274,6 +305,23 @@ export default function RegisterFarmerScreen() {
         </View>
 
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {field === 'location' && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ busy: locating, disabled: locating }}
+            accessibilityHint="Fills the district and adds GPS coordinates to your farm profile."
+            style={styles.gpsButton}
+            disabled={locating}
+            onPress={handleCurrentLocation}
+          >
+            {locating ? <ActivityIndicator size="small" color="#1C5B32" /> : (
+              <Ionicons name="locate-outline" size={20} color="#1C5B32" />
+            )}
+            <Text style={styles.gpsText}>
+              {locating ? 'Finding location…' : gps ? 'Update GPS location' : 'Use current GPS location'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
     );
   };
@@ -398,7 +446,8 @@ export default function RegisterFarmerScreen() {
           >
             <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
               <TouchableOpacity
-                style={styles.saveButton}
+                style={[styles.saveButton, locating && { opacity: 0.5 }]}
+                disabled={locating}
                 activeOpacity={0.9}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
@@ -528,6 +577,23 @@ const styles = StyleSheet.create({
   },
   fieldWrapper: {
     marginBottom: 2,
+  },
+  gpsButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    paddingHorizontal: 12,
+    marginTop: 6,
+    gap: 8,
+    borderRadius: 14,
+    backgroundColor: '#E4F2E7',
+  },
+  gpsText: {
+    color: '#1C5B32',
+    fontSize: 14,
+    fontWeight: '600',
+    flexShrink: 1,
   },
   cardContainer: {
     flexDirection: 'row',

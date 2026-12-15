@@ -17,11 +17,11 @@ import { AppInput } from '../../src/components/common/AppInput';
 import { colors, spacing, typography, radius } from '../../src/lib/theme';
 import { authService } from '../../src/services/auth.service';
 import { validateEmailSyntaxAndDomain } from '../../src/utils/emailValidation';
+import { isValidNewPassword, PASSWORD_REQUIREMENTS } from '../../src/utils/passwordValidation';
 
 type Step = 'email' | 'reset';
 
 const RESEND_COOLDOWN_SECONDS = 60;
-const MIN_PASSWORD_LENGTH = 6; // same rule as registration
 // Must match Supabase "Email OTP Expiration" (600 s) and supabase/templates/reset-password.html
 const RESET_CODE_EXPIRY_MINUTES = 10;
 
@@ -127,8 +127,8 @@ export default function ForgotPasswordScreen() {
     if (!codeVerifiedRef.current && !/^\d{6,8}$/.test(code.trim())) {
       next.code = 'Enter the code from the email.';
     }
-    if (newPassword.length < MIN_PASSWORD_LENGTH) {
-      next.newPassword = `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+    if (!isValidNewPassword(newPassword)) {
+      next.newPassword = PASSWORD_REQUIREMENTS;
     }
     if (confirmPassword !== newPassword) {
       next.confirmPassword = 'Passwords do not match.';
@@ -259,6 +259,7 @@ export default function ForgotPasswordScreen() {
                 }}
                 error={errors.newPassword}
               />
+              {!errors.newPassword && <Text style={styles.subtitle}>{PASSWORD_REQUIREMENTS}</Text>}
               <AppInput
                 icon="lock-check-outline"
                 placeholder="Confirm new password"
