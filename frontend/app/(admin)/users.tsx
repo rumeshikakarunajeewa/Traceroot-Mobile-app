@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,18 +8,28 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDarkMode } from '@/store/uiStore';
+import { useAuth } from '@/store/authStore';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
 import { UserRole } from '@/types/auth.types';
+import {
+  adminService,
+  AdminUserItem,
+  VerificationRequestItem,
+} from '@/services/admin.service';
 
-interface PendingPreviewUser {
+interface PendingQueueItem {
   id: string;
+  requestId?: string;
+  userId: string;
   name: string;
   role: UserRole;
   initials: string;
@@ -27,75 +37,7 @@ interface PendingPreviewUser {
   date: string;
 }
 
-interface ActiveMemberPreview {
-  id: string;
-  name: string;
-  role: UserRole;
-  initials: string;
-  subtext: string;
-  location: string;
-  status: 'Active';
-}
-
 type RoleFilterOption = 'all' | 'farmer' | 'buyer' | 'supplier';
-
-const INITIAL_PREVIEW_USERS: PendingPreviewUser[] = [
-  {
-    id: 'user-preview-1',
-    name: 'Kamal Bandara',
-    role: 'farmer',
-    initials: 'KB',
-    location: 'Polonnaruwa',
-    date: '17 Sep',
-  },
-  {
-    id: 'user-preview-2',
-    name: 'Nimal Supplies',
-    role: 'supplier',
-    initials: 'NS',
-    location: 'Colombo',
-    date: '16 Sep',
-  },
-];
-
-const INITIAL_ACTIVE_MEMBERS: ActiveMemberPreview[] = [
-  {
-    id: 'member-preview-1',
-    name: 'Priya Kumari',
-    role: 'farmer',
-    initials: 'PK',
-    subtext: 'Tomato • Greenhouse',
-    location: 'Dambulla',
-    status: 'Active',
-  },
-  {
-    id: 'member-preview-2',
-    name: 'Roshan Silva',
-    role: 'farmer',
-    initials: 'RS',
-    subtext: 'Cabbage • Open-field',
-    location: 'Nuwara Eliya',
-    status: 'Active',
-  },
-  {
-    id: 'member-preview-3',
-    name: 'Saman Perera',
-    role: 'buyer',
-    initials: 'SP',
-    subtext: 'Wholesale buyer',
-    location: 'Colombo',
-    status: 'Active',
-  },
-  {
-    id: 'member-preview-4',
-    name: 'Kandy Agro Centre',
-    role: 'supplier',
-    initials: 'KA',
-    subtext: 'Seed & Fertilizer distributor',
-    location: 'Kandy',
-    status: 'Active',
-  },
-];
 
 const ROLE_FILTERS: { label: string; value: RoleFilterOption }[] = [
   { label: 'All', value: 'all' },
@@ -104,45 +46,201 @@ const ROLE_FILTERS: { label: string; value: RoleFilterOption }[] = [
   { label: 'Suppliers', value: 'supplier' },
 ];
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'TR';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+function formatShortDate(dateStr?: string): string {
+  if (!dateStr) return 'Recent';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return 'Recent';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
 export default function AdminUsersScreen() {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
+  const { user: authUser, profile: adminProfile } = useAuth();
+  const adminId = adminProfile?.id || authUser?.id;
 
-  // Upper section: Pending approval queue state
-  const [pendingList, setPendingList] = useState<PendingPreviewUser[]>(INITIAL_PREVIEW_USERS);
+  const [allUsers, setAllUsers] = useState<AdminUserItem[]>([]);
+  const [pendingList, setPendingList] = useState<PendingQueueItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
-  // Lower section: Search and Role Filter state
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<RoleFilterOption>('all');
 
-  const handleApprove = (user: PendingPreviewUser) => {
+  const loadUsersData = useCallback(async () => {
+    try {
+      const [usersData, requestsData] = await Promise.all([
+        adminService.getUsers('all', undefined, 500),
+        adminService.getVerificationRequests('pending'),
+      ]);
+
+      setAllUsers(usersData);
+
+      const queueFromRequests: PendingQueueItem[] = requestsData.map(
+        (req: VerificationRequestItem) => ({
+          id: `req-${req.id}`,
+          requestId: req.id,
+          userId: req.userId,
+          name: req.userName,
+          role: req.userRole,
+          initials: getInitials(req.userName),
+          location: req.userDistrict || 'Sri Lanka',
+          date: formatShortDate(req.submittedAt),
+        })
+      );
+
+      const requestUserIds = new Set(requestsData.map((r) => r.userId));
+      const queueFromUnverified: PendingQueueItem[] = usersData
+        .filter(
+          (u) =>
+            u.role !== 'admin' &&
+            !u.isVerified &&
+            !requestUserIds.has(u.id)
+        )
+        .map((u) => ({
+          id: `user-${u.id}`,
+          userId: u.id,
+          name: u.fullName,
+          role: u.role,
+          initials: getInitials(u.fullName),
+          location: u.district || u.province || 'Sri Lanka',
+          date: formatShortDate(u.createdAt),
+        }));
+
+      setPendingList([...queueFromRequests, ...queueFromUnverified]);
+    } catch (err) {
+      console.warn('[AdminUsers] Failed to load users:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadUsersData();
+  }, [loadUsersData]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadUsersData();
+  };
+
+  const handleApprove = (item: PendingQueueItem) => {
     Alert.alert(
-      'Simulate Approval',
-      `Approve ${user.name} (${user.role})?\n\nNotice: This action only modifies the local design preview data and does not update real database records.`,
+      'Approve User',
+      `Approve and verify ${item.name} (${item.role}) in Supabase?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Approve',
-          onPress: () => {
-            setPendingList((prev) => prev.filter((item) => item.id !== user.id));
+          onPress: async () => {
+            setProcessingId(item.id);
+            try {
+              const res = item.requestId && adminId
+                ? await adminService.reviewVerificationRequest(
+                    item.requestId,
+                    adminId,
+                    'approved',
+                    'Approved by admin'
+                  )
+                : await adminService.updateUserVerification(
+                    item.userId,
+                    true,
+                    adminId,
+                    'Approved from Users queue'
+                  );
+
+              if (!res.success) {
+                Alert.alert('Error', res.error || 'Could not approve user.');
+                return;
+              }
+
+              await loadUsersData();
+            } finally {
+              setProcessingId(null);
+            }
           },
         },
       ]
     );
   };
 
-  const handleReject = (user: PendingPreviewUser) => {
+  const handleReject = (item: PendingQueueItem) => {
     Alert.alert(
-      'Simulate Rejection',
-      `Reject ${user.name} (${user.role})?\n\nNotice: This action only modifies the local design preview data and does not update real database records.`,
+      'Reject Verification',
+      `Reject ${item.name} (${item.role})?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Reject',
           style: 'destructive',
-          onPress: () => {
-            setPendingList((prev) => prev.filter((item) => item.id !== user.id));
+          onPress: async () => {
+            setProcessingId(item.id);
+            try {
+              if (item.requestId && adminId) {
+                const res = await adminService.reviewVerificationRequest(
+                  item.requestId,
+                  adminId,
+                  'rejected',
+                  'Rejected by admin'
+                );
+                if (!res.success) {
+                  Alert.alert('Error', res.error || 'Could not reject request.');
+                  return;
+                }
+                await loadUsersData();
+              } else {
+                if (adminId) {
+                  await adminService.logAdminAction(
+                    adminId,
+                    'VERIFICATION_DISMISSED',
+                    'profiles',
+                    item.userId,
+                    { reason: 'Rejected from pending queue' }
+                  );
+                }
+                setPendingList((prev) => prev.filter((p) => p.id !== item.id));
+              }
+            } finally {
+              setProcessingId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleToggleMemberVerification = (member: AdminUserItem) => {
+    const nextVerified = !member.isVerified;
+    Alert.alert(
+      nextVerified ? 'Verify Member' : 'Revoke Verification',
+      `${nextVerified ? 'Verify' : 'Unverify'} ${member.fullName}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: nextVerified ? 'Verify' : 'Revoke',
+          style: nextVerified ? 'default' : 'destructive',
+          onPress: async () => {
+            const res = await adminService.updateUserVerification(
+              member.id,
+              nextVerified,
+              adminId,
+              nextVerified ? 'Verified by admin' : 'Revoked by admin'
+            );
+            if (!res.success) {
+              Alert.alert('Error', res.error || 'Failed to update status.');
+              return;
+            }
+            await loadUsersData();
           },
         },
       ]
@@ -167,24 +265,38 @@ export default function AdminUsersScreen() {
     }
   };
 
-  // Filtered members matching both search text (name / location) and role filter
+  const { totalMembers, farmersCount, buyersCount, suppliersCount, newThisWeek } = useMemo(() => {
+    const nonAdmins = allUsers.filter((u) => u.role !== 'admin');
+    const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return {
+      totalMembers: nonAdmins.length,
+      farmersCount: nonAdmins.filter((u) => u.role === 'farmer').length,
+      buyersCount: nonAdmins.filter((u) => u.role === 'buyer').length,
+      suppliersCount: nonAdmins.filter((u) => u.role === 'supplier').length,
+      newThisWeek: nonAdmins.filter((u) => new Date(u.createdAt).getTime() >= oneWeekAgo).length,
+    };
+  }, [allUsers]);
+
   const filteredMembers = useMemo(() => {
     const trimmedQuery = searchQuery.trim().toLowerCase();
 
-    return INITIAL_ACTIVE_MEMBERS.filter((member) => {
-      // Role filter check
-      const matchesRole = selectedFilter === 'all' || member.role === selectedFilter;
-      if (!matchesRole) return false;
+    return allUsers
+      .filter((member) => member.role !== 'admin')
+      .filter((member) => {
+        const matchesRole = selectedFilter === 'all' || member.role === selectedFilter;
+        if (!matchesRole) return false;
 
-      // Text search check: name, location, or subtext
-      if (!trimmedQuery) return true;
-      const matchesName = member.name.toLowerCase().includes(trimmedQuery);
-      const matchesLocation = member.location.toLowerCase().includes(trimmedQuery);
-      const matchesSubtext = member.subtext.toLowerCase().includes(trimmedQuery);
+        if (!trimmedQuery) return true;
+        const matchesName = member.fullName.toLowerCase().includes(trimmedQuery);
+        const matchesLocation = (member.district || member.province || '')
+          .toLowerCase()
+          .includes(trimmedQuery);
+        const matchesFarm = (member.farmName || '').toLowerCase().includes(trimmedQuery);
+        const matchesPhone = (member.phone || '').toLowerCase().includes(trimmedQuery);
 
-      return matchesName || matchesLocation || matchesSubtext;
-    });
-  }, [searchQuery, selectedFilter]);
+        return matchesName || matchesLocation || matchesFarm || matchesPhone;
+      });
+  }, [allUsers, searchQuery, selectedFilter]);
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0E1710' : '#F8F5F0' }]}>
@@ -198,6 +310,9 @@ export default function AdminUsersScreen() {
             paddingBottom: insets.bottom + 120,
           },
         ]}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -219,12 +334,11 @@ export default function AdminUsersScreen() {
             </Text>
           </View>
 
-          {/* Decorative Action Button */}
           <TouchableOpacity
             style={[styles.leafCircleButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
             activeOpacity={0.7}
-            disabled={true}
-            accessibilityLabel="Community actions"
+            onPress={onRefresh}
+            accessibilityLabel="Refresh users"
           >
             <MaterialCommunityIcons
               name="grass"
@@ -234,10 +348,10 @@ export default function AdminUsersScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Design Preview Notice Banner */}
-        <View style={styles.previewNoticeBadge}>
-          <MaterialCommunityIcons name="information-outline" size={14} color="#E68A28" />
-          <Text style={styles.previewNoticeText}>Design preview — sample data</Text>
+        {/* Live Connection Notice Banner */}
+        <View style={[styles.previewNoticeBadge, styles.liveNoticeBadge]}>
+          <View style={styles.liveDot} />
+          <Text style={styles.liveNoticeText}>Connected to Supabase • Live Users</Text>
         </View>
 
         {/* Farm-Image Summary Hero Card */}
@@ -251,35 +365,34 @@ export default function AdminUsersScreen() {
               colors={['rgba(16, 40, 22, 0.45)', 'rgba(10, 25, 14, 0.85)']}
               style={styles.heroGradient}
             >
-              {/* Member Metric */}
               <View style={styles.heroTopRow}>
                 <Text style={styles.memberMetricLabel}>Registered members</Text>
                 <View style={styles.memberMetricRow}>
-                  <Text style={styles.memberCountNumber}>8</Text>
-                  <Text style={styles.memberCountSubtext}>+2 this week</Text>
+                  <Text style={styles.memberCountNumber}>
+                    {loading ? '—' : totalMembers}
+                  </Text>
+                  <Text style={styles.memberCountSubtext}>
+                    +{newThisWeek} this week
+                  </Text>
                 </View>
               </View>
 
-              {/* Roles Breakdown Shelf */}
               <View style={styles.rolesShelf}>
-                {/* Farmers */}
                 <View style={styles.roleStatCol}>
                   <MaterialCommunityIcons name="sprout" size={15} color="#A6C0A1" />
-                  <Text style={styles.roleStatNumber}>3</Text>
+                  <Text style={styles.roleStatNumber}>{loading ? '—' : farmersCount}</Text>
                   <Text style={styles.roleStatLabel}>Farmers</Text>
                 </View>
 
-                {/* Buyers */}
                 <View style={styles.roleStatCol}>
                   <MaterialCommunityIcons name="crown-outline" size={15} color="#A6C0A1" />
-                  <Text style={styles.roleStatNumber}>2</Text>
+                  <Text style={styles.roleStatNumber}>{loading ? '—' : buyersCount}</Text>
                   <Text style={styles.roleStatLabel}>Buyers</Text>
                 </View>
 
-                {/* Suppliers */}
                 <View style={styles.roleStatCol}>
                   <MaterialCommunityIcons name="storefront-outline" size={15} color="#A6C0A1" />
-                  <Text style={styles.roleStatNumber}>1</Text>
+                  <Text style={styles.roleStatNumber}>{loading ? '—' : suppliersCount}</Text>
                   <Text style={styles.roleStatLabel}>Suppliers</Text>
                 </View>
               </View>
@@ -287,9 +400,8 @@ export default function AdminUsersScreen() {
           </ImageBackground>
         </View>
 
-        {/* Note on design numbers */}
         <Text style={[styles.disclaimerText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-          Sample data breakdown: The design shows 8 total registered members with 3 Farmers, 2 Buyers, and 1 Supplier listed on the shelf (6 categorized). Live counts will reflect actual database totals once connected.
+          Live counts from Supabase profiles. Pull down anytime to refresh.
         </Text>
 
         {/* "Awaiting approval" Section */}
@@ -298,90 +410,100 @@ export default function AdminUsersScreen() {
             Awaiting approval
           </Text>
           <Text style={[styles.sectionSubtitle, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-            <Text style={styles.highlightCount}>{pendingList.length} new registrations</Text> need verification
+            <Text style={styles.highlightCount}>{pendingList.length} accounts</Text> need verification
           </Text>
 
-          {/* User Cards List or Empty State */}
-          {pendingList.length > 0 ? (
+          {loading ? (
+            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+              <ActivityIndicator size="small" color={theme.primary} />
+              <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C', marginTop: 10, marginBottom: 0 }]}>
+                Loading pending verifications...
+              </Text>
+            </View>
+          ) : pendingList.length > 0 ? (
             <View style={styles.cardsList}>
-              {pendingList.map((user) => (
-                <View
-                  key={user.id}
-                  style={[
-                    styles.userCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  {/* Left Orange Accent Line */}
-                  <View style={styles.leftAccentBar} />
+              {pendingList.map((user) => {
+                const isBusy = processingId === user.id;
+                return (
+                  <View
+                    key={user.id}
+                    style={[
+                      styles.userCard,
+                      { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+                    ]}
+                  >
+                    <View style={styles.leftAccentBar} />
 
-                  {/* Card Content */}
-                  <View style={styles.cardInner}>
-                    {/* Top User Info Row */}
-                    <View style={styles.userInfoRow}>
-                      {/* Avatar with Role Badge */}
-                      <View style={styles.avatarWrapper}>
-                        <View style={[styles.avatarCircle, { backgroundColor: isDark ? '#283D2C' : '#E6EAE5' }]}>
-                          <Text style={[styles.avatarText, { color: isDark ? '#F0F5F1' : '#2D4432' }]}>
-                            {user.initials}
-                          </Text>
+                    <View style={styles.cardInner}>
+                      <View style={styles.userInfoRow}>
+                        <View style={styles.avatarWrapper}>
+                          <View style={[styles.avatarCircle, { backgroundColor: isDark ? '#283D2C' : '#E6EAE5' }]}>
+                            <Text style={[styles.avatarText, { color: isDark ? '#F0F5F1' : '#2D4432' }]}>
+                              {user.initials}
+                            </Text>
+                          </View>
+                          <View style={[styles.roleBadgePill, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+                            {getRoleIcon(user.role)}
+                          </View>
                         </View>
-                        <View style={[styles.roleBadgePill, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
-                          {getRoleIcon(user.role)}
+
+                        <View style={styles.userDetailsGroup}>
+                          <Text style={[styles.userNameText, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
+                            {user.name}
+                          </Text>
+                          <View style={styles.metaRow}>
+                            <Text style={[styles.metaRole, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                              {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
+                            </Text>
+                            <MaterialCommunityIcons name="map-marker-outline" size={12} color="#88A38E" />
+                            <Text style={[styles.metaText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                              {user.location} • {user.date}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={styles.pendingBadge}>
+                          <View style={styles.pendingDot} />
+                          <Text style={styles.pendingBadgeText}>Pending</Text>
                         </View>
                       </View>
 
-                      {/* Name & Details */}
-                      <View style={styles.userDetailsGroup}>
-                        <Text style={[styles.userNameText, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                          {user.name}
-                        </Text>
-                        <View style={styles.metaRow}>
-                          <Text style={[styles.metaRole, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                            {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
+                      <View style={styles.actionButtonsRow}>
+                        <TouchableOpacity
+                          style={[styles.rejectButton, { backgroundColor: isDark ? '#283D2C' : '#F1EFE9' }]}
+                          activeOpacity={0.7}
+                          disabled={isBusy}
+                          onPress={() => handleReject(user)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Reject ${user.name}`}
+                        >
+                          <Text style={[styles.rejectButtonText, { color: isDark ? '#F0F5F1' : '#49524A' }]}>
+                            Reject
                           </Text>
-                          <MaterialCommunityIcons name="map-marker-outline" size={12} color="#88A38E" />
-                          <Text style={[styles.metaText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                            {user.location} • {user.date}
-                          </Text>
-                        </View>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={[styles.approveButton, { backgroundColor: '#1E3523', opacity: isBusy ? 0.6 : 1 }]}
+                          activeOpacity={0.8}
+                          disabled={isBusy}
+                          onPress={() => handleApprove(user)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Approve ${user.name}`}
+                        >
+                          {isBusy ? (
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                          ) : (
+                            <>
+                              <Feather name="check" size={14} color="#FFFFFF" />
+                              <Text style={styles.approveButtonText}>Approve</Text>
+                            </>
+                          )}
+                        </TouchableOpacity>
                       </View>
-
-                      {/* Pending Badge */}
-                      <View style={styles.pendingBadge}>
-                        <View style={styles.pendingDot} />
-                        <Text style={styles.pendingBadgeText}>Pending</Text>
-                      </View>
-                    </View>
-
-                    {/* Action Buttons Row */}
-                    <View style={styles.actionButtonsRow}>
-                      <TouchableOpacity
-                        style={[styles.rejectButton, { backgroundColor: isDark ? '#283D2C' : '#F1EFE9' }]}
-                        activeOpacity={0.7}
-                        onPress={() => handleReject(user)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Reject ${user.name}`}
-                      >
-                        <Text style={[styles.rejectButtonText, { color: isDark ? '#F0F5F1' : '#49524A' }]}>
-                          Reject
-                        </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[styles.approveButton, { backgroundColor: '#1E3523' }]}
-                        activeOpacity={0.8}
-                        onPress={() => handleApprove(user)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Approve ${user.name}`}
-                      >
-                        <Feather name="check" size={14} color="#FFFFFF" />
-                        <Text style={styles.approveButtonText}>Approve</Text>
-                      </TouchableOpacity>
                     </View>
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
           ) : (
             <View
@@ -396,18 +518,11 @@ export default function AdminUsersScreen() {
                 color={theme.primary}
               />
               <Text style={[styles.emptyStateTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                Queue Cleared
+                All Caught Up
               </Text>
-              <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                All pending preview registrations have been reviewed. Real pending verifications will populate here once administrative queries are configured.
+              <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C', marginBottom: 0 }]}>
+                All registered members are verified and no pending verification requests remain.
               </Text>
-              <TouchableOpacity
-                style={styles.resetButton}
-                onPress={() => setPendingList(INITIAL_PREVIEW_USERS)}
-                accessibilityLabel="Reset preview queue"
-              >
-                <Text style={styles.resetButtonText}>Reset Preview List</Text>
-              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -418,7 +533,6 @@ export default function AdminUsersScreen() {
             All members
           </Text>
 
-          {/* Search Bar Input */}
           <View
             style={[
               styles.searchBarWrapper,
@@ -436,7 +550,7 @@ export default function AdminUsersScreen() {
                 styles.searchInput,
                 { color: isDark ? '#F0F5F1' : '#16301A' },
               ]}
-              placeholder="Search by name or location..."
+              placeholder="Search by name, farm, or district..."
               placeholderTextColor={isDark ? '#738C77' : '#94A396'}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -460,7 +574,6 @@ export default function AdminUsersScreen() {
             )}
           </View>
 
-          {/* Role Filter Chips Row */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -498,102 +611,123 @@ export default function AdminUsersScreen() {
             })}
           </ScrollView>
 
-          {/* Active Members List or Filter Empty State */}
-          {filteredMembers.length > 0 ? (
+          {loading ? (
+            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+              <ActivityIndicator size="small" color={theme.primary} />
+            </View>
+          ) : filteredMembers.length > 0 ? (
             <View style={styles.cardsList}>
-              {filteredMembers.map((member) => (
-                <TouchableOpacity
-                  key={member.id}
-                  activeOpacity={0.85}
-                  disabled={true}
-                  style={[
-                    styles.memberCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                    styles.memberCardDisabled,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${member.name}, ${member.subtext}. Member details under development`}
-                >
-                  {/* Left Avatar with Role Badge */}
-                  <View style={styles.avatarWrapper}>
-                    <View
-                      style={[
-                        styles.avatarCircle,
-                        {
-                          backgroundColor:
-                            member.role === 'buyer'
-                              ? isDark
-                                ? '#3A2710'
-                                : '#FCEFE9'
-                              : isDark
-                              ? '#283D2C'
-                              : '#E6EAE5',
-                        },
-                      ]}
-                    >
-                      <Text
+              {filteredMembers.map((member) => {
+                const subtextParts = [
+                  member.role.charAt(0).toUpperCase() + member.role.slice(1),
+                  member.farmName || member.district || member.phone || 'Registered',
+                ];
+                return (
+                  <TouchableOpacity
+                    key={member.id}
+                    activeOpacity={0.85}
+                    onPress={() => handleToggleMemberVerification(member)}
+                    style={[
+                      styles.memberCard,
+                      { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${member.fullName}, tap to verify or unverify`}
+                  >
+                    <View style={styles.avatarWrapper}>
+                      <View
                         style={[
-                          styles.avatarText,
+                          styles.avatarCircle,
                           {
-                            color:
+                            backgroundColor:
                               member.role === 'buyer'
-                                ? '#D97706'
+                                ? isDark
+                                  ? '#3A2710'
+                                  : '#FCEFE9'
                                 : isDark
-                                ? '#F0F5F1'
-                                : '#2D4432',
+                                ? '#283D2C'
+                                : '#E6EAE5',
                           },
                         ]}
                       >
-                        {member.initials}
+                        <Text
+                          style={[
+                            styles.avatarText,
+                            {
+                              color:
+                                member.role === 'buyer'
+                                  ? '#D97706'
+                                  : isDark
+                                  ? '#F0F5F1'
+                                  : '#2D4432',
+                            },
+                          ]}
+                        >
+                          {getInitials(member.fullName)}
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.roleBadgePill,
+                          { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+                        ]}
+                      >
+                        {getRoleIcon(member.role)}
+                      </View>
+                    </View>
+
+                    <View style={styles.memberInfoCol}>
+                      <Text
+                        style={[
+                          styles.memberNameText,
+                          { color: isDark ? '#F0F5F1' : '#16301A' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {member.fullName}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.memberSubtext,
+                          { color: isDark ? '#A2BBA6' : '#738275' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {subtextParts.join(' • ')}
                       </Text>
                     </View>
+
                     <View
                       style={[
-                        styles.roleBadgePill,
-                        { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+                        styles.activeStatusPill,
+                        !member.isVerified && styles.unverifiedStatusPill,
                       ]}
                     >
-                      {getRoleIcon(member.role)}
+                      <View
+                        style={[
+                          styles.activeDot,
+                          !member.isVerified && styles.unverifiedDot,
+                        ]}
+                      />
+                      <Text
+                        style={[
+                          styles.activeStatusText,
+                          !member.isVerified && styles.unverifiedStatusText,
+                        ]}
+                      >
+                        {member.isVerified ? 'Verified' : 'Pending'}
+                      </Text>
                     </View>
-                  </View>
 
-                  {/* Name and Subtext Info */}
-                  <View style={styles.memberInfoCol}>
-                    <Text
-                      style={[
-                        styles.memberNameText,
-                        { color: isDark ? '#F0F5F1' : '#16301A' },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {member.name}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.memberSubtext,
-                        { color: isDark ? '#A2BBA6' : '#738275' },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {member.subtext}
-                    </Text>
-                  </View>
-
-                  {/* Active Status Badge */}
-                  <View style={styles.activeStatusPill}>
-                    <View style={styles.activeDot} />
-                    <Text style={styles.activeStatusText}>Active</Text>
-                  </View>
-
-                  {/* Right Chevron Indicator */}
-                  <Feather
-                    name="chevron-right"
-                    size={16}
-                    color={isDark ? '#738C77' : '#94A396'}
-                    style={styles.chevronIcon}
-                  />
-                </TouchableOpacity>
-              ))}
+                    <Feather
+                      name="chevron-right"
+                      size={16}
+                      color={isDark ? '#738C77' : '#94A396'}
+                      style={styles.chevronIcon}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           ) : (
             <View
@@ -621,7 +755,7 @@ export default function AdminUsersScreen() {
                   { color: isDark ? '#A2BBA6' : '#6B7E6C' },
                 ]}
               >
-                No preview members matched &quot;{searchQuery}&quot;
+                No members matched &quot;{searchQuery}&quot;
                 {selectedFilter !== 'all' ? ` in ${selectedFilter}s` : ''}.
               </Text>
               <TouchableOpacity
@@ -696,10 +830,21 @@ const styles = StyleSheet.create({
     marginVertical: spacing.sm,
     alignSelf: 'flex-start',
   },
-  previewNoticeText: {
+  liveNoticeBadge: {
+    backgroundColor: '#E7EFE7',
+    borderWidth: 1,
+    borderColor: '#CFDEC0',
+  },
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#2E7D32',
+  },
+  liveNoticeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#D97706',
+    color: '#3E6646',
   },
   heroCardContainer: {
     borderRadius: 22,
@@ -969,8 +1114,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#2C5E3D',
   },
-
-  // Lower Section: Search Bar
   searchBarWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -994,8 +1137,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     paddingVertical: 0,
   },
-
-  // Lower Section: Role Filter Chips
   filterRowContainer: {
     flexDirection: 'row',
     gap: 8,
@@ -1029,8 +1170,6 @@ const styles = StyleSheet.create({
   filterChipTextUnselected: {
     fontWeight: '600',
   },
-
-  // Lower Section: Active Member Cards
   memberCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1041,9 +1180,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2,
-  },
-  memberCardDisabled: {
-    opacity: 0.95,
   },
   memberInfoCol: {
     flex: 1,
@@ -1068,16 +1204,25 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     marginRight: 6,
   },
+  unverifiedStatusPill: {
+    backgroundColor: '#FDF1EB',
+  },
   activeDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
     backgroundColor: '#2E7D32',
   },
+  unverifiedDot: {
+    backgroundColor: '#E66926',
+  },
   activeStatusText: {
     color: '#2E7D32',
     fontSize: 11,
     fontWeight: '700',
+  },
+  unverifiedStatusText: {
+    color: '#C45A1A',
   },
   chevronIcon: {
     marginLeft: 2,
