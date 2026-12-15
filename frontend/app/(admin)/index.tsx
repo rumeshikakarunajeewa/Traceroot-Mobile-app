@@ -6,15 +6,20 @@ import {
   ScrollView,
   ImageBackground,
   RefreshControl,
+  TouchableOpacity,
+  Alert,
+  Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDarkMode } from '@/store/uiStore';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
 import { useAdminOverview } from '@/hooks/useAdminOverview';
+import { useAuth } from '@/store/authStore';
 
 /** Shows "—" until the first snapshot arrives, then a grouped number. */
 function formatCount(value: number | undefined): string {
@@ -26,6 +31,7 @@ export default function AdminOverviewScreen() {
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
   const { data, isRefreshing, isLive, error, refresh } = useAdminOverview();
+  const { signOut } = useAuth();
   const stats = data?.stats;
   const needsAttention = (stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0) > 0;
   const activityDays = data?.activityAnalysis?.dailyRecords ?? [];
@@ -35,6 +41,36 @@ export default function AdminOverviewScreen() {
   );
   const maxDailyRecords = Math.max(...activityDays.map((day) => day.records), 1);
   const weeklyCorrections = activityDays.reduce((total, day) => total + day.corrections, 0);
+
+  const performLogout = async () => {
+    try {
+      const { error: signOutError } = await signOut();
+      if (signOutError) throw new Error(signOutError);
+      router.replace('/(auth)/login' as any);
+    } catch (logoutError) {
+      const message =
+        logoutError instanceof Error ? logoutError.message : 'Could not log out. Please try again.';
+      Alert.alert('Logout failed', message);
+    }
+  };
+
+  const handleLogout = () => {
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.confirm('Are you sure you want to log out?')) {
+        void performLogout();
+      }
+      return;
+    }
+
+    Alert.alert('Log out?', 'Are you sure you want to log out of the admin account?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log out',
+        style: 'destructive',
+        onPress: () => void performLogout(),
+      },
+    ]);
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0E1710' : '#F8F5F0' }]}>
@@ -73,21 +109,33 @@ export default function AdminOverviewScreen() {
             </View>
           </View>
 
-          {/* Bell: dot only when something needs admin attention */}
-          <View
-            style={[styles.bellButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
-            accessibilityLabel={
-              needsAttention
-                ? `${(stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0)} items need attention`
-                : 'No items need attention'
-            }
-          >
-            <Feather
-              name="bell"
-              size={18}
-              color={isDark ? '#F0F5F1' : '#16301A'}
-            />
-            {needsAttention && <View style={styles.bellDot} />}
+          <View style={styles.headerActions}>
+            {/* Bell: dot only when something needs admin attention */}
+            <View
+              style={[styles.bellButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
+              accessibilityLabel={
+                needsAttention
+                  ? `${(stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0)} items need attention`
+                  : 'No items need attention'
+              }
+            >
+              <Feather
+                name="bell"
+                size={18}
+                color={isDark ? '#F0F5F1' : '#16301A'}
+              />
+              {needsAttention && <View style={styles.bellDot} />}
+            </View>
+
+            <TouchableOpacity
+              style={[styles.logoutButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
+              activeOpacity={0.7}
+              onPress={handleLogout}
+              accessibilityRole="button"
+              accessibilityLabel="Log out of admin account"
+            >
+              <Feather name="log-out" size={18} color={isDark ? '#F0F5F1' : '#16301A'} />
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -368,6 +416,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
   shieldBadge: {
     width: 44,
     height: 44,
@@ -395,6 +448,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  logoutButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,

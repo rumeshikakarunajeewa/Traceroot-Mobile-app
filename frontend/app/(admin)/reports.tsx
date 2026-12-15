@@ -19,6 +19,7 @@ import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
 import { useAdminReports } from '@/hooks/useAdminReports';
 import { COMPLIANCE_FOLLOW_UP, ReportPeriod } from '@/services/adminReports.service';
+import { systemReportService } from '@/services/systemReport.service';
 
 const PERIOD_OPTIONS: { key: ReportPeriod; label: string }[] = [
   { key: 'week', label: 'This week' },
@@ -48,6 +49,7 @@ export default function AdminReportsScreen() {
   const theme = isDark ? darkColors : colors;
 
   const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriod>('month');
+  const [isGenerating, setIsGenerating] = useState(false);
   const { data, isLoading, isRefreshing, isLive, error, refresh } = useAdminReports(selectedPeriod);
 
   const textMain = isDark ? '#F0F5F1' : '#16301A';
@@ -68,12 +70,52 @@ export default function AdminReportsScreen() {
         : 'no records yet this period'
       : `${data.changePercent >= 0 ? '+' : ''}${data.changePercent}% vs previous period`;
 
-  const handleGenerateCustomReport = () => {
-    Alert.alert(
-      'Generate Custom Report',
-      'Custom report generation is not connected yet. Use the period filters above for live figures.',
-      [{ text: 'OK' }]
-    );
+  const isBusy = busyAction !== null;
+
+  const handleGenerateSystemReport = async () => {
+    if (isBusy) return;
+    setBusyAction('generate');
+    try {
+      const report = await systemReportService.generate(selectedPeriod);
+      setGeneratedReport(report);
+    } catch (err: any) {
+      console.warn('[AdminReports] system report failed:', err);
+      Alert.alert(
+        'Report not generated',
+        err?.message || 'Could not generate the full system report. Check your connection and try again.'
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleShareReport = async () => {
+    if (!generatedReport || isBusy) return;
+    setBusyAction('share');
+    try {
+      await systemReportService.share(generatedReport);
+    } catch (err: any) {
+      console.warn('[AdminReports] share failed:', err);
+      Alert.alert('Could not share report', err?.message || 'Please try again.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDownloadReport = async () => {
+    if (!generatedReport || isBusy) return;
+    setBusyAction('download');
+    try {
+      const saved = await systemReportService.download(generatedReport);
+      if (saved && Platform.OS !== 'ios') {
+        Alert.alert('Report downloaded', `${generatedReport.fileName} was saved to ${saved.location}.`);
+      }
+    } catch (err: any) {
+      console.warn('[AdminReports] download failed:', err);
+      Alert.alert('Could not download report', err?.message || 'Please try again.');
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   return (
@@ -454,17 +496,99 @@ export default function AdminReportsScreen() {
               </View>
             </View>
 
-            {/* 6. Generate custom report */}
+            {/* 6. Generate full system report (PDF) */}
             <TouchableOpacity
-              style={styles.customReportButton}
+              style={[styles.customReportButton, isGenerating && styles.customReportButtonBusy]}
               activeOpacity={0.85}
-              onPress={handleGenerateCustomReport}
+              onPress={handleGenerateSystemReport}
+              disabled={isGenerating}
               accessibilityRole="button"
-              accessibilityLabel="Generate custom report"
+              accessibilityState={{ busy: isGenerating, disabled: isGenerating }}
+              accessibilityLabel={`Generate full system report for ${periodLabel || 'the selected period'}`}
             >
-              <MaterialCommunityIcons name="file-document-edit-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.customReportButtonText}>Generate custom report</Text>
+              {isGenerating ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <MaterialCommunityIcons name="file-document-outline" size={18} color="#FFFFFF" />
+              )}
+              <Text style={styles.customReportButtonText}>
+                {isGenerating ? 'Generating report…' : 'Generate full system report'}
+              </Text>
             </TouchableOpacity>
+            <Text style={[styles.reportButtonHint, { color: textMuted }]}>
+              {Platform.OS === 'web' ? 'Report' : 'PDF'} with platform overview, {periodLabel || 'period'} activity,
+              crop mix, regional compliance, role pipelines, contracts and governance.
+            </Text>
+
+            {generatedReport && (
+              <View style={[styles.readyCard, { backgroundColor: cardBg }]}>
+                <View style={styles.readyHeader}>
+                  <View style={[styles.readyIcon, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
+                    <MaterialCommunityIcons
+                      name={Platform.OS === 'web' ? 'file-document-outline' : 'file-pdf-box'}
+                      size={22}
+                      color="#2E7D32"
+                    />
+                  </View>
+                  <View style={styles.readyInfo}>
+                    <Text style={[styles.readyTitle, { color: textMain }]}>Report ready</Text>
+                    <Text style={[styles.readySub, { color: textMuted }]} numberOfLines={1}>
+                      {generatedReport.fileName}
+                    </Text>
+                    <Text style={[styles.readySub, { color: textMuted }]}>
+                      {generatedReport.periodLabel} · {formatTime(generatedReport.generatedAt)}
+                      {generatedReport.pages ? ` · ${generatedReport.pages} page${generatedReport.pages === 1 ? '' : 's'}` : ''}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.readyActions}>
+                  <TouchableOpacity
+                    style={[styles.readyButton, styles.readyButtonPrimary, isBusy && styles.customReportButtonBusy]}
+                    activeOpacity={0.85}
+                    onPress={handleShareReport}
+                    disabled={isBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share report"
+                  >
+                    {busyAction === 'share' ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <MaterialCommunityIcons name="share-variant-outline" size={17} color="#FFFFFF" />
+                    )}
+                    <Text style={styles.readyButtonPrimaryText}>Share</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.readyButton,
+                      { borderColor: isDark ? '#3A5A40' : '#2E5E3A' },
+                      isBusy && styles.customReportButtonBusy,
+                    ]}
+                    activeOpacity={0.85}
+                    onPress={handleDownloadReport}
+                    disabled={isBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Download report"
+                  >
+                    {busyAction === 'download' ? (
+                      <ActivityIndicator size="small" color={isDark ? '#A2BBA6' : '#2E5E3A'} />
+                    ) : (
+                      <MaterialCommunityIcons name="download-outline" size={17} color={isDark ? '#A2BBA6' : '#2E5E3A'} />
+                    )}
+                    <Text style={[styles.readyButtonText, { color: isDark ? '#CFE3D2' : '#2E5E3A' }]}>Download</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {Platform.OS !== 'web' && (
+                  <Text style={[styles.readyHint, { color: textMuted }]}>
+                    {Platform.OS === 'android'
+                      ? 'Download asks for a folder (e.g. Downloads) and saves the PDF there.'
+                      : 'Download opens the share sheet — choose “Save to Files”.'}
+                  </Text>
+                )}
+              </View>
+            )}
           </>
         )}
       </ScrollView>
@@ -857,6 +981,17 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 6,
     elevation: 3,
+  },
+  customReportButtonBusy: {
+    opacity: 0.75,
+  },
+  reportButtonHint: {
+    fontSize: 11,
+    fontWeight: '500',
+    textAlign: 'center',
+    lineHeight: 16,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
   },
   customReportButtonText: {
     color: '#FFFFFF',
