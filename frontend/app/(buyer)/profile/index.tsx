@@ -2,6 +2,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   ImageBackground,
@@ -20,13 +21,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BuyerEditProfileModal } from '../../../src/components/buyer/BuyerEditProfileModal';
 import {
   formatCoordinates,
+  getCurrentGpsLocation,
   getStaticMapUrl,
   openInNativeMaps,
   tryParseCoordinates,
 } from '../../../src/services/location.service';
 import { profilesService } from '../../../src/services/profiles.service';
 import { formatRatingScore, ratingsService } from '../../../src/services/ratings.service';
-import { useAuth } from '../../../src/store/authStore';
+import { setAuthState, useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { BuyerProfile } from '../../../src/types/buyer.types';
 
@@ -70,6 +72,7 @@ export default function BuyerProfileScreen() {
   });
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [darkMode, setDarkMode] = useDarkMode();
   const [notifications, setNotifications] = useState(true);
@@ -136,7 +139,7 @@ export default function BuyerProfileScreen() {
     ? getStaticMapUrl(effectiveLat, effectiveLng, 13, 260, 220)
     : null;
   const locationLabel =
-    [profile.district, profile.province].filter((s) => s && s.trim()).join(', ') ||
+    [profile.district, profile.province, profile.country].filter((s) => s && s.trim()).join(', ') ||
     'No location added';
   const displayCoords =
     profile.coordinates && profile.coordinates.trim()
@@ -166,25 +169,31 @@ export default function BuyerProfileScreen() {
     localAvatarUri?: string,
     avatarBase64?: string
   ) => {
+    if (!user?.id) {
+      Alert.alert('Sign In Required', 'Sign in again to update your profile.');
+      return;
+    }
     setIsSaving(true);
     try {
-      if (user?.id) {
-        const result = await profilesService.updateBuyerProfile(
-          user.id,
-          updatedProfile,
-          localAvatarUri,
-          avatarBase64
-        );
-        if (!result.success) {
-          Alert.alert('Update Failed', result.error || 'Failed to update buyer profile.');
-          setIsSaving(false);
-          return;
-        }
-        if (result.avatarUrl) {
-          updatedProfile.avatarUrl = result.avatarUrl;
-        }
+      const result = await profilesService.updateBuyerProfile(
+        user.id,
+        updatedProfile,
+        localAvatarUri,
+        avatarBase64
+      );
+      if (!result.success) {
+        Alert.alert('Update Failed', result.error || 'Failed to update buyer profile.');
+        return;
       }
-
+      if (result.avatarUrl) updatedProfile.avatarUrl = result.avatarUrl;
+      if (authProfile && updatedProfile.fullName) {
+        setAuthState({ profile: {
+          ...authProfile,
+          full_name: updatedProfile.fullName,
+          phone: updatedProfile.phone || null,
+          avatar_url: updatedProfile.avatarUrl || null,
+        } });
+      }
       setProfile((prev) => ({
         ...prev,
         ...updatedProfile,
@@ -195,6 +204,44 @@ export default function BuyerProfileScreen() {
       Alert.alert('Error', err?.message || 'An unexpected error occurred while saving.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleUpdateGpsLocation = async () => {
+    if (!user?.id) {
+      Alert.alert('Sign In Required', 'Please sign in before updating your location.');
+      return;
+    }
+
+    setIsLocating(true);
+    try {
+      const location = await getCurrentGpsLocation();
+      if (
+        !location.success ||
+        typeof location.latitude !== 'number' ||
+        typeof location.longitude !== 'number'
+      ) {
+        Alert.alert(
+          'Location Detection Failed',
+          location.error || 'Could not access GPS location. Please check device permissions.'
+        );
+        return;
+      }
+
+      await handleSaveProfile({
+        district: location.district || profile.district || '',
+        province: location.province || profile.province || '',
+        country: location.country || profile.country || '',
+        address: location.address || '',
+        coordinates: location.coordinates || '',
+        latitude: location.latitude,
+        longitude: location.longitude,
+      });
+    } catch (err) {
+      console.warn('Failed to update buyer GPS location:', err);
+      Alert.alert('Location Update Failed', 'Could not update your GPS location. Please try again.');
+    } finally {
+      setIsLocating(false);
     }
   };
 
@@ -429,6 +476,30 @@ export default function BuyerProfileScreen() {
           </TouchableOpacity>
         </TouchableOpacity>
 
+        <View style={styles.gpsRefreshRow}>
+          <TouchableOpacity
+            style={[styles.gpsRefreshButton, darkMode && styles.gpsRefreshButtonDark]}
+            onPress={handleUpdateGpsLocation}
+            disabled={isLocating || isSaving}
+            activeOpacity={0.8}
+          >
+            {isLocating ? (
+              <ActivityIndicator size="small" color={darkMode ? '#4ADE80' : '#1B3220'} />
+            ) : (
+              <>
+                <MaterialCommunityIcons
+                  name="crosshairs-gps"
+                  size={15}
+                  color={darkMode ? '#4ADE80' : '#1B3220'}
+                />
+                <Text style={[styles.gpsRefreshButtonText, darkMode && styles.gpsRefreshButtonTextDark]}>
+                  Use Current GPS
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.aboutBadge}>
           <Text style={styles.aboutText}>About</Text>
         </View>
@@ -562,7 +633,7 @@ export default function BuyerProfileScreen() {
         profile={profile}
         isDark={darkMode}
         isSaving={isSaving}
-        onClose={() => setIsEditModalVisible(false)}
+        onClose={() => !isSaving && setIsEditModalVisible(false)}
         onSave={handleSaveProfile}
       />
     </SafeAreaView>
@@ -807,6 +878,34 @@ const styles = StyleSheet.create({
     backgroundColor: '#152518',
     borderColor: '#243C28',
     borderWidth: 0.5,
+  },
+  gpsRefreshRow: {
+    alignItems: 'flex-end',
+    marginTop: -8,
+    marginBottom: 10,
+  },
+  gpsRefreshButton: {
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    backgroundColor: '#EEF3EE',
+    borderWidth: 1,
+    borderColor: '#D4E2D6',
+  },
+  gpsRefreshButtonDark: {
+    backgroundColor: '#1C3122',
+    borderColor: '#2D4B34',
+  },
+  gpsRefreshButtonText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#1B3220',
+  },
+  gpsRefreshButtonTextDark: {
+    color: '#4ADE80',
   },
   locationContent: {
     flex: 1,

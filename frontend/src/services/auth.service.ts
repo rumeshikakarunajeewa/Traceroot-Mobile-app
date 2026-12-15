@@ -17,6 +17,7 @@ import {
   getAdminProfile,
 } from '../constants/adminConfig';
 import { validateRealEmail } from '../utils/emailValidation';
+import { isValidNewPassword, PASSWORD_REQUIREMENTS } from '../utils/passwordValidation';
 
 // Complete any pending browser auth sessions on startup
 WebBrowser.maybeCompleteAuthSession();
@@ -390,6 +391,9 @@ class AuthService {
     role,
     phone,
   }: SignUpParams): Promise<AuthResponse> {
+    if (!isValidNewPassword(password)) {
+      return { user: null, profile: null, session: null, token: null, error: PASSWORD_REQUIREMENTS };
+    }
     try {
       const emailValidation = await validateRealEmail(email);
       if (!emailValidation.valid) {
@@ -1354,6 +1358,7 @@ class AuthService {
 
   /** Sets a new password for the currently signed-in (recovery) user. */
   async updatePassword(newPassword: string): Promise<{ error: string | null }> {
+    if (!isValidNewPassword(newPassword)) return { error: PASSWORD_REQUIREMENTS };
     try {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) {

@@ -40,9 +40,10 @@ import {
   syncFarmerRecords,
   CreateCropPayload,
 } from '../../src/store/cropStore';
-import { useFarmerProfile, refreshFarmerProfile } from '../../src/store/farmerProfileStore';
+import { useFarmerProfile, refreshFarmerProfile, watchFarmerName } from '../../src/store/farmerProfileStore';
 import { useDarkMode } from '../../src/store/uiStore';
 import { useAuth } from '../../src/hooks/useAuth';
+import { useAuth as useAuthState } from '../../src/store/authStore';
 import { supabase } from '../../src/lib/supabase';
 import { BuybackAgreement, contractsService } from '../../src/services/contracts.service';
 
@@ -51,6 +52,7 @@ export default function FarmerHomeScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const { profile: farmerProfile } = useFarmerProfile();
+  const { user: authUser, profile: authProfile } = useAuthState();
   // Ensure the plant growth animation and loop run reliably on dashboard
   const isFocused = true;
 
@@ -69,6 +71,22 @@ export default function FarmerHomeScreen() {
   const [selectedFieldForPhoto, setSelectedFieldForPhoto] = useState<FieldItem | null>(null);
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
   const { farmerId } = useAuth();
+  const displayName = [
+    farmerId === farmerProfile.id ? farmerProfile.fullName : '',
+    authProfile && authProfile.id === farmerId ? authProfile.full_name : '',
+    authUser?.id === farmerId ? authUser.user_metadata?.full_name : '',
+    authUser?.id === farmerId ? authUser.user_metadata?.name : '',
+    authUser?.id === farmerId ? authUser.email?.split('@')[0] : '',
+  ]
+    .find((name) => {
+      if (typeof name !== 'string' || !name.trim()) return false;
+      return !['farmer', 'traceroot user', 'user'].includes(name.trim().toLowerCase());
+    })
+    ?.trim() || 'Farmer';
+  useFocusEffect(useCallback(() => {
+    if (!farmerId || farmerId !== farmerProfile.id) return;
+    return watchFarmerName(farmerId);
+  }, [farmerId, farmerProfile.id]));
   const [resolvedFarmerId, setResolvedFarmerId] = useState<string>('');
   const [buybacks, setBuybacks] = useState<BuybackAgreement[]>([]);
 
@@ -475,7 +493,7 @@ export default function FarmerHomeScreen() {
                   ]}
                 >
                   <Text style={{ color: '#E5EFE7', fontWeight: '700', fontSize: 16 }}>
-                    {(farmerProfile.fullName || 'F').charAt(0).toUpperCase()}
+                    {displayName.charAt(0).toUpperCase()}
                   </Text>
                 </View>
               )}
@@ -483,8 +501,8 @@ export default function FarmerHomeScreen() {
 
             <View style={styles.greetingTextGroup}>
               <Text style={[styles.welcomeSub, isDark && styles.welcomeSubDark]}>Welcome back! 🍃</Text>
-              <Text style={[styles.farmerName, isDark && styles.farmerNameDark]}>
-                {farmerProfile.fullName || 'Farmer'}
+              <Text numberOfLines={1} style={[styles.farmerName, isDark && styles.farmerNameDark]}>
+                {displayName}
               </Text>
             </View>
           </View>
@@ -601,7 +619,7 @@ export default function FarmerHomeScreen() {
                 : `Buyback Agreements from Supplier, ${buybacks.length} received`
             }
             accessibilityHint="Opens your received supplier buyback agreements summary"
-            onPress={() => router.push('/(farmer)/suppliers/buybacks' as any)}
+            onPress={() => router.push('/(farmer)/buybacks?tab=agreements')}
             style={[
               styles.buybackBanner,
               isDark && styles.buybackBannerDark,
@@ -650,7 +668,7 @@ export default function FarmerHomeScreen() {
           </TouchableOpacity>
         )}
 
-        {/* 5. Three Rounded Quick Action Cards (Crops, Trace, Supplier catalogue) */}
+        {/* Dashboard shortcuts */}
         <Animated.View
           style={[
             styles.quickFeaturesRow,
@@ -1063,6 +1081,7 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   headerLeft: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -1084,6 +1103,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   greetingTextGroup: {
+    flexShrink: 1,
     justifyContent: 'center',
   },
   welcomeSub: {
@@ -1216,16 +1236,18 @@ const styles = StyleSheet.create({
   },
   quickFeaturesRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 20,
     alignItems: 'stretch',
   },
   featureCardWrapper: {
-    flex: 1,
+    flexBasis: '46%',
+    flexGrow: 1,
   },
   featureCard: {
     flex: 1,
-    height: 126, // Exact uniform height for all 3 cards
+    minHeight: 126,
     borderRadius: 22,
     padding: 12,
     justifyContent: 'space-between',

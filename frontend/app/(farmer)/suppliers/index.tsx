@@ -328,7 +328,7 @@ export default function FarmerSupplierMarketplaceScreen() {
 
         <View style={styles.headerActionsRow}>
           <TouchableOpacity
-            onPress={() => router.push('/(farmer)/suppliers/buybacks' as any)}
+            onPress={() => router.push('/(farmer)/buybacks?tab=agreements')}
             style={[styles.myOrdersButton, isDark && styles.myOrdersButtonDark]}
             activeOpacity={0.8}
           >

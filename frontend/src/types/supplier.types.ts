@@ -1,6 +1,7 @@
 export interface SupplierProfile {
   id: string;
   name: string;
+  contactName?: string;
   category: string;
   role: string;
   avatarUrl?: string;
@@ -15,6 +16,7 @@ export interface SupplierProfileData {
   isVerified: boolean;
   district: string;
   province: string;
+  country?: string;
   coordinates: string;
   latitude?: number;
   longitude?: number;
