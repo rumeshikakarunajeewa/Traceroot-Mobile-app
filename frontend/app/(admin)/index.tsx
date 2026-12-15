@@ -28,6 +28,13 @@ export default function AdminOverviewScreen() {
   const { data, isRefreshing, isLive, refresh } = useAdminOverview();
   const stats = data?.stats;
   const needsAttention = (stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0) > 0;
+  const activityDays = data?.activityAnalysis.dailyRecords ?? [];
+  const peakActivity = activityDays.reduce(
+    (peak, day) => (day.records > peak.records ? day : peak),
+    { date: '', records: 0, corrections: 0 }
+  );
+  const maxDailyRecords = Math.max(...activityDays.map((day) => day.records), 1);
+  const weeklyCorrections = activityDays.reduce((total, day) => total + day.corrections, 0);
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0E1710' : '#F8F5F0' }]}>
@@ -227,6 +234,101 @@ export default function AdminOverviewScreen() {
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
                 Harvests Listed
+              </Text>
+            </View>
+          </View>
+
+          <View
+            style={[
+              styles.activityAnalysisCard,
+              { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+            ]}
+          >
+            <View style={styles.analysisHeader}>
+              <View>
+                <Text style={[styles.analysisTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
+                  Crop activity · Last 7 days
+                </Text>
+                <Text style={[styles.analysisSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                  {formatCount(data?.activityAnalysis.totalRecords)} records ·{' '}
+                  {weeklyCorrections.toLocaleString()} corrections
+                </Text>
+              </View>
+              <View style={[styles.analysisLiveBadge, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
+                <View style={[styles.analysisLiveDot, isLive && styles.analysisLiveDotConnected]} />
+                <Text style={[styles.analysisLiveText, { color: isDark ? '#A2BBA6' : '#3A6E46' }]}>
+                  {isLive ? 'LIVE' : 'SYNCING'}
+                </Text>
+              </View>
+            </View>
+
+            {activityDays.length > 0 ? (
+              <>
+                <View style={styles.chartContainer}>
+                  {activityDays.map((day) => {
+                    const barHeight = day.records === 0
+                      ? 2
+                      : Math.max(6, (day.records / maxDailyRecords) * 76);
+                    const correctionHeight = day.records === 0
+                      ? 0
+                      : (day.corrections / day.records) * barHeight;
+                    const dayDate = new Date(`${day.date}T12:00:00`);
+
+                    return (
+                      <View key={day.date} style={styles.chartDay}>
+                        <Text style={[styles.chartCount, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                          {day.records}
+                        </Text>
+                        <View style={[styles.chartTrack, { backgroundColor: isDark ? '#253A2A' : '#EEF2ED' }]}>
+                          <View style={[styles.chartBar, { height: barHeight }]}>
+                            {day.corrections > 0 && (
+                              <View style={[styles.chartCorrectionBar, { height: correctionHeight }]} />
+                            )}
+                          </View>
+                        </View>
+                        <Text style={[styles.chartDayLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                          {Number.isNaN(dayDate.getTime())
+                            ? '—'
+                            : dayDate.toLocaleDateString([], { weekday: 'short' })}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.chartLegend}>
+                  <View style={styles.chartLegendItem}>
+                    <View style={styles.chartLegendDot} />
+                    <Text style={[styles.chartLegendText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                      Records
+                    </Text>
+                  </View>
+                  <View style={styles.chartLegendItem}>
+                    <View style={[styles.chartLegendDot, styles.chartLegendCorrectionDot]} />
+                    <Text style={[styles.chartLegendText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                      Corrections
+                    </Text>
+                  </View>
+                </View>
+              </>
+            ) : (
+              <Text style={[styles.analysisSubtitle, styles.analysisEmpty, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                Activity analysis is loading.
+              </Text>
+            )}
+
+            <View style={[styles.analysisFooter, { borderTopColor: isDark ? '#2A3B2D' : '#E8EEE7' }]}>
+              <Text style={[styles.analysisFooterText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                Busiest day
+              </Text>
+              <Text style={[styles.analysisFooterValue, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
+                {peakActivity.records > 0
+                  ? `${new Date(`${peakActivity.date}T12:00:00`).toLocaleDateString([], {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                    })} · ${peakActivity.records} records`
+                  : 'No records this week'}
               </Text>
             </View>
           </View>
@@ -450,5 +552,132 @@ const styles = StyleSheet.create({
   activityLabel: {
     fontSize: 12,
     fontWeight: '500',
+  },
+  activityAnalysisCard: {
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    borderRadius: 18,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 5,
+    elevation: 2,
+  },
+  analysisHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  analysisTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  analysisSubtitle: {
+    fontSize: 11,
+    marginTop: 4,
+  },
+  analysisLiveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radius.full,
+  },
+  analysisLiveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#A6C0A1',
+  },
+  analysisLiveDotConnected: {
+    backgroundColor: '#2E7D32',
+  },
+  analysisLiveText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
+  chartContainer: {
+    height: 120,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginTop: spacing.md,
+  },
+  chartDay: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  chartCount: {
+    fontSize: 10,
+    fontWeight: '600',
+    marginBottom: 5,
+  },
+  chartTrack: {
+    width: '70%',
+    height: 80,
+    borderRadius: 6,
+    justifyContent: 'flex-end',
+    overflow: 'hidden',
+  },
+  chartBar: {
+    width: '100%',
+    backgroundColor: '#3A8D4B',
+    borderRadius: 6,
+    justifyContent: 'flex-start',
+    overflow: 'hidden',
+  },
+  chartCorrectionBar: {
+    width: '100%',
+    backgroundColor: '#E68A28',
+  },
+  chartDayLabel: {
+    fontSize: 9,
+    fontWeight: '600',
+    marginTop: 5,
+  },
+  chartLegend: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginTop: spacing.sm,
+  },
+  chartLegendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  chartLegendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: '#3A8D4B',
+  },
+  chartLegendCorrectionDot: {
+    backgroundColor: '#E68A28',
+  },
+  chartLegendText: {
+    fontSize: 10,
+  },
+  analysisEmpty: {
+    marginTop: spacing.md,
+  },
+  analysisFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+  },
+  analysisFooterText: {
+    fontSize: 11,
+  },
+  analysisFooterValue: {
+    fontSize: 11,
+    fontWeight: '700',
   },
 });

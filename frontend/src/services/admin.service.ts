@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { uniqueChannelName } from '../lib/realtimeChannelName';
 import { UserRole } from '../types/auth.types';
 
-/** Every figure and short list shown on the Admin Overview screen. */
+/** Live figures and activity analysis shown on the Admin Overview screen. */
 export interface AdminOverviewSnapshot {
   generatedAt: string;
   stats: {
@@ -19,6 +19,15 @@ export interface AdminOverviewSnapshot {
     listedHarvests: number;
     pendingVerifications: number;
     openDisputes: number;
+  };
+  activityAnalysis: {
+    generatedAt: string;
+    totalRecords: number;
+    dailyRecords: {
+      date: string;
+      records: number;
+      corrections: number;
+    }[];
   };
   recentRecords: {
     id: string;
@@ -40,10 +49,6 @@ export interface AdminOverviewSnapshot {
     userName?: string;
     district?: string;
   }[];
-  /** Per-role process data; null when it could not be loaded. */
-  processes: AdminRoleProcesses | null;
-  /** Why `processes` is null, if it is. */
-  processesError?: string;
 }
 
 /** One entry in a role's "Latest activity" list. */
@@ -104,68 +109,6 @@ export interface AdminRoleProcesses {
 }
 
 const toNum = (v: unknown) => Number(v) || 0;
-
-function mapActivity(list: unknown): AdminActivityItem[] {
-  return (Array.isArray(list) ? list : []).map((r: any) => ({
-    id: String(r.id),
-    title: r.title || '',
-    status: r.status || '',
-    detail: r.detail || undefined,
-    amount: r.amount === null || r.amount === undefined ? undefined : toNum(r.amount),
-    at: r.at,
-    actor: r.actor || undefined,
-  }));
-}
-
-function mapRoleProcesses(raw: any): AdminRoleProcesses {
-  const f = raw?.farmers ?? {};
-  const b = raw?.buyers ?? {};
-  const s = raw?.suppliers ?? {};
-  return {
-    farmers: {
-      registered: toNum(f.registered),
-      verified: toNum(f.verified),
-      activeJourneys: toNum(f.active_journeys),
-      harvested: toNum(f.harvested),
-      listed: toNum(f.listed),
-      sold: toNum(f.sold),
-      recordsToday: toNum(f.records_today),
-      incomingOrders: toNum(f.incoming_orders),
-      buybackOffers: toNum(f.buyback_offers),
-      recent: mapActivity(f.recent),
-    },
-    buyers: {
-      registered: toNum(b.registered),
-      verified: toNum(b.verified),
-      ordersPlaced: toNum(b.orders_placed),
-      ordersConfirmed: toNum(b.orders_confirmed),
-      ordersShipping: toNum(b.orders_shipping),
-      ordersDelivered: toNum(b.orders_delivered),
-      ordersClosed: toNum(b.orders_closed),
-      ordersToday: toNum(b.orders_today),
-      deliveredValue: toNum(b.delivered_value),
-      recent: mapActivity(b.recent),
-    },
-    suppliers: {
-      registered: toNum(s.registered),
-      verified: toNum(s.verified),
-      catalogueAvailable: toNum(s.catalogue_available),
-      catalogueOut: toNum(s.catalogue_out),
-      ordersNew: toNum(s.orders_new),
-      ordersPacking: toNum(s.orders_packing),
-      ordersCompleted: toNum(s.orders_completed),
-      ordersDeclined: toNum(s.orders_declined),
-      programsActive: toNum(s.programs_active),
-      programsDraft: toNum(s.programs_draft),
-      programsClosed: toNum(s.programs_closed),
-      enrolledFarmers: toNum(s.enrolled_farmers),
-      agreementsPending: toNum(s.agreements_pending),
-      agreementsActive: toNum(s.agreements_active),
-      agreementsFulfilled: toNum(s.agreements_fulfilled),
-      recent: mapActivity(s.recent),
-    },
-  };
-}
 
 /** Tables whose changes can alter the Overview snapshot. */
 const OVERVIEW_TABLES = [
@@ -412,28 +355,26 @@ class AdminService {
     startOfToday.setHours(0, 0, 0, 0);
 
     const since = startOfToday.toISOString();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
-    const [snapshotRes, processesRes] = await Promise.all([
+    const [snapshotRes, activityRes] = await Promise.all([
       supabase.rpc('admin_overview_snapshot', {
         p_since: since,
         p_recent_limit: opts.recentLimit ?? 3,
         p_pending_limit: opts.pendingLimit ?? 3,
       }),
-      supabase.rpc('admin_role_processes', {
-        p_since: since,
-        p_recent_limit: opts.recentLimit ?? 3,
+      supabase.rpc('admin_platform_activity_analysis', {
+        p_timezone: timeZone,
       }),
     ]);
 
     const { data, error } = snapshotRes;
     if (error) throw new Error(error.message);
 
-    // The role tabs degrade on their own; the rest of the Overview still loads.
-    if (processesRes.error) {
-      console.warn('[adminService] admin_role_processes failed:', processesRes.error.message);
-    }
+    if (activityRes.error) throw new Error(activityRes.error.message);
 
     const raw = (data ?? {}) as any;
+    const activity = (activityRes.data ?? {}) as any;
     const s = raw.stats ?? {};
     const n = (v: unknown) => Number(v) || 0;
 
@@ -450,6 +391,17 @@ class AdminService {
         listedHarvests: n(s.listed_harvests),
         pendingVerifications: n(s.pending_verifications),
         openDisputes: n(s.open_disputes),
+      },
+      activityAnalysis: {
+        generatedAt: activity.generated_at ?? new Date().toISOString(),
+        totalRecords: n(activity.total_records),
+        dailyRecords: (Array.isArray(activity.daily_records) ? activity.daily_records : []).map(
+          (day: any) => ({
+            date: String(day.date),
+            records: n(day.records),
+            corrections: n(day.corrections),
+          })
+        ),
       },
       recentRecords: (Array.isArray(raw.recent_records) ? raw.recent_records : []).map((r: any) => ({
         id: r.id,
@@ -473,8 +425,6 @@ class AdminService {
           district: v.district || undefined,
         })
       ),
-      processes: processesRes.error ? null : mapRoleProcesses(processesRes.data),
-      processesError: processesRes.error?.message,
     };
   }
 
