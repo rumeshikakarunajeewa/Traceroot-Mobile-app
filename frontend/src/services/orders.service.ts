@@ -5,6 +5,7 @@
 import { supabase } from '../lib/supabase';
 import { uniqueChannelName } from '../lib/realtimeChannelName';
 import { Order, OrderStatus } from '../lib/api/orders';
+import { getCropImageUrl } from '../utils/cropImages';
 import {
   BuyerOrder,
   ProduceListing,
@@ -78,11 +79,12 @@ class OrdersService {
         for (const item of listingsData) {
           const harvest = item.harvests as any;
           const profile = item.profiles as any;
-          const imageUrl =
+          const cropName = harvest?.crop_name || item.title || 'Produce';
+          const suppliedImageUrl =
             Array.isArray(item.images) && item.images.length > 0 && typeof item.images[0] === 'string'
               ? item.images[0]
-              : harvest?.cover_image_url ||
-                'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80';
+              : harvest?.cover_image_url;
+          const imageUrl = getCropImageUrl(cropName, suppliedImageUrl);
 
           const farmingType: FarmingType =
             harvest?.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
@@ -91,8 +93,8 @@ class OrdersService {
 
           mappedFromListings.push({
             id: item.id,
-            cropName: harvest?.crop_name || item.title || 'Produce',
-            cropEmoji: harvest?.crop_emoji || this.getCropEmoji(harvest?.crop_name || item.title),
+            cropName,
+            cropEmoji: harvest?.crop_emoji || this.getCropEmoji(cropName),
             category: 'Vegetables',
             farmingType,
             quantityKg: Number(item.available_qty) || 0,
@@ -166,9 +168,7 @@ class OrdersService {
               pricePerKg: 180,
               currency: 'LKR',
               isOrganic: true,
-              imageUrl:
-                h.cover_image_url ||
-                'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80',
+              imageUrl: getCropImageUrl(h.crop_name, h.cover_image_url),
             });
           }
         }
@@ -662,9 +662,7 @@ class OrdersService {
       pricePerKg: price,
       totalPrice: qty * price,
       currency: 'LKR',
-      imageUrl:
-        crop?.image_url ||
-        'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80',
+      imageUrl: getCropImageUrl(crop?.name || row.linked_crop_batch, crop?.image_url),
       farmerId: row.farmer_id || '',
       farmerName: farmer?.full_name || farmer?.farm_name || 'Verified Farmer',
       location: farmer?.district || farmer?.province || 'Sri Lanka',

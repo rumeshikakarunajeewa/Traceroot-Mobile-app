@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
-import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useDarkMode } from '../../store/uiStore';
@@ -13,7 +13,6 @@ export interface FarmerBottomTabBarProps {
   emitter?: any;
   navigateToTab?: (routeKey: string) => void;
   descriptors?: Record<string, any>;
-  onAddPress?: () => void;
   [key: string]: any;
 }
 
@@ -22,7 +21,6 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
   navigation,
   emitter,
   navigateToTab,
-  onAddPress,
 }) => {
   const [isDark] = useDarkMode();
   const { user } = useAuth();
@@ -101,6 +99,7 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
     currentRouteName === 'harvests/[id]' ||
     currentRouteName === 'harvests/[id]/stage';
   const isCropsFocused = currentRouteName === 'crops';
+  const isMarketplaceFocused = currentRouteName === 'suppliers';
   const isOrdersFocused = currentRouteName === 'orders';
   const isMessagesFocused =
     currentRouteName === 'messages' || currentRouteName === 'messages/index';
@@ -109,6 +108,7 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
   const isTabScreen = [
     'index',
     'crops',
+    'suppliers',
     'orders',
     'messages',
     'messages/index',
@@ -183,24 +183,42 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
           />
         </TouchableOpacity>
 
-        {/* Center Floating Plus (+) Action Button */}
-        <View style={styles.centerButtonWrapper}>
-          <TouchableOpacity
-            style={[styles.plusButton, isDark && styles.plusButtonDark]}
-            onPress={() => {
-              if (onAddPress) {
-                onAddPress();
-              } else {
-                router.push('/harvests/new');
-              }
-            }}
-            activeOpacity={0.85}
+        {/* Tab 3: Marketplace */}
+        <TouchableOpacity
+          style={styles.tabItem}
+          onPress={() => navigateTab('suppliers')}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Marketplace"
+          accessibilityState={{ selected: isMarketplaceFocused }}
+        >
+          <MaterialCommunityIcons
+            name={isMarketplaceFocused ? 'storefront' : 'storefront-outline'}
+            size={20}
+            color={isMarketplaceFocused ? '#FFFFFF' : '#88A38E'}
+          />
+          <Text
+            numberOfLines={1}
+            style={[
+              styles.tabLabel,
+              {
+                color: isMarketplaceFocused ? '#FFFFFF' : '#88A38E',
+                fontWeight: isMarketplaceFocused ? '700' : '500',
+                fontSize: 9,
+              },
+            ]}
           >
-            <Feather name="plus" size={26} color={isDark ? '#E5EFE7' : '#18361F'} />
-          </TouchableOpacity>
-        </View>
+            Marketplace
+          </Text>
+          <View
+            style={[
+              styles.activeIndicator,
+              { backgroundColor: isMarketplaceFocused ? '#E57338' : 'transparent' },
+            ]}
+          />
+        </TouchableOpacity>
 
-        {/* Tab 3: Orders (with badge '2') */}
+        {/* Tab 4: Orders (with badge '2') */}
         <TouchableOpacity
           style={styles.tabItem}
           onPress={() => navigateTab('orders')}
@@ -232,7 +250,7 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
           />
         </TouchableOpacity>
 
-        {/* Tab 4: Messages (with badge '1') */}
+        {/* Tab 5: Messages (with badge '1') */}
         <TouchableOpacity
           style={styles.tabItem}
           onPress={() => navigateTab('messages')}
@@ -338,26 +356,5 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 1.5,
     marginTop: 2,
-  },
-  centerButtonWrapper: {
-    width: 54,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  plusButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#A6CFA8', // Soft sage/mint circle
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  plusButtonDark: {
-    backgroundColor: '#2D5936',
   },
 });

@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   RefreshControl,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -26,6 +25,7 @@ import { BuyerListingCard } from '../../src/components/buyer/BuyerListingCard';
 import { BuyerContractCard } from '../../src/components/buyer/BuyerContractCard';
 import { ordersService } from '../../src/services/orders.service';
 import { contractsService } from '../../src/services/contracts.service';
+import { notificationsService } from '../../src/services/notifications.service';
 
 import {
   mockQuickActions,
@@ -47,6 +47,7 @@ export default function BuyerHomeScreen() {
   const [orders, setOrders] = useState<BuyerOrder[]>([]);
   const [activeContracts, setActiveContracts] = useState<ActiveContractItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [actions, setActions] = useState(mockQuickActions);
 
@@ -88,6 +89,37 @@ export default function BuyerHomeScreen() {
     }, [loadHomeData])
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      const buyerId = user?.id;
+      if (!buyerId) {
+        setUnreadNotificationsCount(0);
+        return;
+      }
+
+      let isActive = true;
+      const loadUnreadCount = async () => {
+        try {
+          const count = await notificationsService.getUnreadCount(buyerId);
+          if (isActive) setUnreadNotificationsCount(count);
+        } catch (error) {
+          console.warn('[BuyerDashboard] Failed to load unread notifications:', error);
+        }
+      };
+
+      void loadUnreadCount();
+      const unsubscribe = notificationsService.subscribeToBuyerNotifications(
+        buyerId,
+        loadUnreadCount
+      );
+
+      return () => {
+        isActive = false;
+        unsubscribe();
+      };
+    }, [user?.id])
+  );
+
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadHomeData();
@@ -126,10 +158,6 @@ export default function BuyerHomeScreen() {
     avatarUrl: profile?.avatarUrl || authProfile?.avatar_url || user?.user_metadata?.avatar_url || null,
   };
 
-  const pendingOrdersCount = orders.filter(
-    (o) => o.status === 'Pending' || o.status === 'processing'
-  ).length;
-
   const activeOrdersCount = orders.filter(
     (o) => o.status !== 'Delivered' && o.status !== 'delivered' && o.status !== 'cancelled'
   ).length;
@@ -140,36 +168,7 @@ export default function BuyerHomeScreen() {
     verifiedFarmsCount: listings.length > 0 ? new Set(listings.map((l) => l.farmerId)).size : 0,
   };
 
-  const handleNotificationPress = () => {
-    if (pendingOrdersCount > 0) {
-      Alert.alert(
-        'Notifications',
-        `You have ${pendingOrdersCount} pending ${
-          pendingOrdersCount === 1 ? 'order' : 'orders'
-        } awaiting farmer confirmation.`,
-        [
-          { text: 'Close', style: 'cancel' },
-          { text: 'View Orders', onPress: () => router.push('/(buyer)/orders') },
-        ]
-      );
-    } else if (activeOrdersCount > 0 || activeContracts.length > 0) {
-      Alert.alert(
-        'Notifications',
-        `You have ${activeOrdersCount} active ${
-          activeOrdersCount === 1 ? 'order' : 'orders'
-        } and ${activeContracts.length} active ${
-          activeContracts.length === 1 ? 'contract' : 'contracts'
-        } in progress.`,
-        [{ text: 'Close' }]
-      );
-    } else {
-      Alert.alert(
-        'Notifications',
-        "You're all caught up! No new notifications right now.",
-        [{ text: 'OK' }]
-      );
-    }
-  };
+  const handleNotificationPress = () => router.push('/(buyer)/notifications');
 
   // Filter listings based on search query
   const filteredListings = listings.filter((listing) => {
@@ -251,9 +250,8 @@ export default function BuyerHomeScreen() {
         {/* Top App Bar / Profile Header with real owner data */}
         <BuyerHeader
           profile={displayProfile}
-          unreadNotificationsCount={pendingOrdersCount}
+          unreadNotificationsCount={unreadNotificationsCount}
           onPressProfile={() => router.push('/(buyer)/profile')}
-          onSearchPress={() => router.push('/(buyer)/explore')}
           onNotificationPress={handleNotificationPress}
         />
 

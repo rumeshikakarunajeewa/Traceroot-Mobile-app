@@ -37,3 +37,6 @@ supabase db push
 
 # Or apply manually using the Supabase SQL Editor in the Dashboard
 ```
+
+Buyer notification triggers and the realtime notifications publication are defined in
+`../supabase/migrations/034_buyer_notifications.sql`.

@@ -8,7 +8,6 @@ interface BuyerHeaderProps {
   profile: BuyerProfile;
   unreadNotificationsCount?: number;
   onPressProfile?: () => void;
-  onSearchPress?: () => void;
   onNotificationPress?: () => void;
 }
 
@@ -16,7 +15,6 @@ export const BuyerHeader: React.FC<BuyerHeaderProps> = ({
   profile,
   unreadNotificationsCount = 0,
   onPressProfile,
-  onSearchPress,
   onNotificationPress,
 }) => {
   const [isDark] = useDarkMode();
@@ -51,29 +49,26 @@ export const BuyerHeader: React.FC<BuyerHeaderProps> = ({
         </View>
       </TouchableOpacity>
 
-      <View style={styles.actions}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={onSearchPress}
-          style={[styles.actionButton, isDark && styles.actionButtonDark]}
-          accessibilityRole="button"
-          accessibilityLabel="Search"
-        >
-          <Feather name="search" size={21} color={isDark ? '#E5EFE7' : '#203E26'} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={onNotificationPress}
-          style={[styles.actionButton, isDark && styles.actionButtonDark]}
-          accessibilityRole="button"
-          accessibilityLabel="Notifications"
-        >
-          <Feather name="bell" size={20} color={isDark ? '#E5EFE7' : '#203E26'} />
-          {Boolean(unreadNotificationsCount) && (
-            <View style={[styles.notificationDot, isDark && styles.notificationDotDark]} />
-          )}
-        </TouchableOpacity>
-      </View>
+      <TouchableOpacity
+        activeOpacity={0.8}
+        onPress={onNotificationPress}
+        style={[styles.actionButton, isDark && styles.actionButtonDark]}
+        accessibilityRole="button"
+        accessibilityLabel={
+          unreadNotificationsCount > 0
+            ? `Notifications, ${unreadNotificationsCount} unread`
+            : 'Notifications'
+        }
+      >
+        <Feather name="bell" size={20} color={isDark ? '#E5EFE7' : '#203E26'} />
+        {Boolean(unreadNotificationsCount) && (
+          <View style={[styles.notificationDot, isDark && styles.notificationDotDark]}>
+            <Text style={styles.notificationCount}>
+              {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+            </Text>
+          </View>
+        )}
+      </TouchableOpacity>
     </View>
   );
 };
@@ -95,9 +90,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   avatarBorder: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 2,
     borderColor: '#2D6B3C',
     padding: 2,
@@ -106,9 +101,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
   },
   avatarFallback: {
     backgroundColor: '#1E3C25',
@@ -129,7 +124,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   welcomeSubtitle: {
-    fontSize: 15,
+    fontSize: 12,
     color: '#657E6B',
     fontWeight: '500',
     marginBottom: 2,
@@ -138,7 +133,7 @@ const styles = StyleSheet.create({
     color: '#9CB3A0',
   },
   userName: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
     color: '#15321B',
     fontFamily: 'Georgia',
@@ -146,12 +141,6 @@ const styles = StyleSheet.create({
   },
   userNameDark: {
     color: '#F0F5F1',
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginLeft: 12,
   },
   actionButton: {
     width: 54,
@@ -172,15 +161,24 @@ const styles = StyleSheet.create({
   },
   notificationDot: {
     position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: 8,
+    right: 7,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
     backgroundColor: '#E86629',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   notificationDotDark: {
     borderColor: '#18271C',
     borderWidth: 1,
+  },
+  notificationCount: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '700',
+    lineHeight: 12,
   },
 });

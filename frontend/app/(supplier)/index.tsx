@@ -269,7 +269,6 @@ export default function SupplierDashboardScreen() {
         <SupplierHeader
           profile={supplierHeaderProfile}
           onStorePress={handleStorePress}
-          onSearchPress={() => navigation.navigate('catalogue/index')}
           onNotificationPress={handleNotificationPress}
         />
 

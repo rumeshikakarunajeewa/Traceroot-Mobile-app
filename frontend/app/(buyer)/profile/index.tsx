@@ -1057,6 +1057,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderColor: '#F2EFEB',
@@ -1065,6 +1066,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flexShrink: 0,
   },
   detailIconCircle: {
     width: 32,
@@ -1080,9 +1082,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   detailValue: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
     fontSize: 13,
     fontWeight: '600',
     color: '#1C3120',
+    textAlign: 'right',
   },
 
   /* 6. Settings Section */
