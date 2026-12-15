@@ -1,0 +1,3 @@
+[auth.email.template.recovery]
+subject = "Your TraceRoot password reset code"
+content_path = "./supabase/templates/reset-password.html"
