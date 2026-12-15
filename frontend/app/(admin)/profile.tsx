@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,13 +8,17 @@ import {
   ImageBackground,
   Alert,
   Platform,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useDarkMode } from '@/store/uiStore';
+import { useAuth } from '@/store/authStore';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
+import { adminService, AdminAuditLogItem } from '@/services/admin.service';
 
 type AboutDetailItem = {
   label: string;
@@ -23,52 +27,56 @@ type AboutDetailItem = {
   iconName: string;
 };
 
-const ABOUT_DETAILS: AboutDetailItem[] = [
-  {
-    label: 'Phone',
-    value: '+94 11 555 0192',
-    iconLibrary: 'feather',
-    iconName: 'phone',
-  },
-  {
-    label: 'Email',
-    value: 'dilani@traceroot.lk',
-    iconLibrary: 'feather',
-    iconName: 'mail',
-  },
-  {
-    label: 'Team',
-    value: 'Trust & Verification',
-    iconLibrary: 'feather',
-    iconName: 'users',
-  },
-  {
-    label: 'Staff ID',
-    value: 'ADM-007',
-    iconLibrary: 'mci',
-    iconName: 'shield-check-outline',
-  },
-];
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'AD';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
 
-/**
- * Admin Profile Screen
- * UI-only design preview featuring Dilani Fernando (sample persona).
- * Adheres strictly to the design reference:
- * - Circular back button with safe fallback to Admin Overview
- * - "Your account" label with leaf icon & "My Profile" serif heading
- * - Dark green "Edit" pill button triggering local design preview alert
- * - Prominent "Design preview — sample data" badge
- * - Profile summary card with farm produce background, dark green gradient
- * - Initials "DF" squircle avatar with white border and orange check badge
- * - "Platform Admin" pill, "Dilani Fernando", "Colombo HQ · Super admin"
- * - Mission quote and translucent frosted 3-column statistics panel
- * - Bottom navigation clearance with active Profile tab
- */
 export default function AdminProfileScreen() {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
+  const { user, profile, signOut } = useAuth();
+
   const [activeSectionTab, setActiveSectionTab] =
-    React.useState<'About' | 'Activity' | 'Permissions'>('About');
+    useState<'About' | 'Activity' | 'Permissions'>('About');
+
+  const [totalUsers, setTotalUsers] = useState<number>(0);
+  const [verifiedUsers, setVerifiedUsers] = useState<number>(0);
+  const [openFlags, setOpenFlags] = useState<number>(0);
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLogItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  const loadProfileStats = useCallback(async () => {
+    try {
+      const [usersList, stats, logs] = await Promise.all([
+        adminService.getUsers('all', undefined, 500),
+        adminService.getDashboardOverviewStats(),
+        adminService.getAdminAuditLogs(10),
+      ]);
+
+      setTotalUsers(usersList.length);
+      setVerifiedUsers(usersList.filter((u) => u.isVerified).length);
+      setOpenFlags((stats.pendingVerifications || 0) + (stats.openDisputes || 0));
+      setAuditLogs(logs);
+    } catch (err) {
+      console.warn('[AdminProfile] Failed to load live stats:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProfileStats();
+  }, [loadProfileStats]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadProfileStats();
+  };
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -80,10 +88,63 @@ export default function AdminProfileScreen() {
 
   const handleEdit = () => {
     Alert.alert(
-      'Design preview',
-      'Design preview: profile editing is not connected yet.'
+      'Admin Account',
+      'Signed in via Supabase Auth. Profile fields sync from your Supabase profiles row.'
     );
   };
+
+  const handleSignOut = () => {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out of TraceRoot Admin?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign Out',
+        style: 'destructive',
+        onPress: async () => {
+          await signOut();
+          router.replace('/(auth)/login' as any);
+        },
+      },
+    ]);
+  };
+
+  const displayName =
+    profile?.full_name?.trim() ||
+    user?.user_metadata?.full_name ||
+    user?.email?.split('@')[0] ||
+    'TraceRoot Admin';
+  const displayEmail = profile?.email || user?.email || '—';
+  const displayPhone = profile?.phone || 'Not set';
+  const displayDistrict = (profile as any)?.district || 'Colombo HQ';
+  const trustScore = Number((profile as any)?.trust_score ?? 100);
+  const staffId = profile?.id ? `ADM-${profile.id.slice(0, 4).toUpperCase()}` : 'ADM-LIVE';
+  const initials = getInitials(displayName);
+
+  const aboutDetails: AboutDetailItem[] = [
+    {
+      label: 'Phone',
+      value: displayPhone,
+      iconLibrary: 'feather',
+      iconName: 'phone',
+    },
+    {
+      label: 'Email',
+      value: displayEmail,
+      iconLibrary: 'feather',
+      iconName: 'mail',
+    },
+    {
+      label: 'Team',
+      value: 'Trust & Verification',
+      iconLibrary: 'feather',
+      iconName: 'users',
+    },
+    {
+      label: 'Staff ID',
+      value: staffId,
+      iconLibrary: 'mci',
+      iconName: 'shield-check-outline',
+    },
+  ];
 
   return (
     <SafeAreaView
@@ -96,11 +157,13 @@ export default function AdminProfileScreen() {
           styles.scrollContent,
           { paddingBottom: insets.bottom + 120 },
         ]}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
         showsVerticalScrollIndicator={false}
       >
         {/* Top Header */}
         <View style={styles.headerRow}>
-          {/* Circular Back Button */}
           <TouchableOpacity
             style={[styles.backButton, isDark && styles.backButtonDark]}
             activeOpacity={0.7}
@@ -115,7 +178,6 @@ export default function AdminProfileScreen() {
             />
           </TouchableOpacity>
 
-          {/* Title Block */}
           <View style={styles.titleBlock}>
             <View style={styles.eyebrowRow}>
               <Text style={[styles.eyebrowText, isDark && styles.eyebrowTextDark]}>
@@ -133,13 +195,12 @@ export default function AdminProfileScreen() {
             </Text>
           </View>
 
-          {/* Edit Button */}
           <TouchableOpacity
             style={styles.editButton}
             activeOpacity={0.8}
             onPress={handleEdit}
             accessibilityRole="button"
-            accessibilityLabel="Edit profile (design preview)"
+            accessibilityLabel="Admin info"
           >
             <MaterialCommunityIcons
               name="file-document-edit-outline"
@@ -151,16 +212,11 @@ export default function AdminProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Design Preview Notice Banner */}
+        {/* Live Connection Badge */}
         <View style={[styles.previewBadge, isDark && styles.previewBadgeDark]}>
-          <Feather
-            name="info"
-            size={12}
-            color={isDark ? '#A3C6AB' : '#3E6646'}
-            style={styles.previewIcon}
-          />
+          <View style={styles.liveDot} />
           <Text style={[styles.previewBadgeText, isDark && styles.previewBadgeTextDark]}>
-            Design preview — sample data
+            Connected to Supabase • Live Admin Account
           </Text>
         </View>
 
@@ -175,37 +231,30 @@ export default function AdminProfileScreen() {
               colors={['rgba(15, 38, 20, 0.45)', 'rgba(12, 30, 16, 0.88)']}
               style={styles.heroGradient}
             >
-              {/* Top Persona Row: Avatar + Details */}
               <View style={styles.personaRow}>
-                {/* Squircle Avatar with Initials & Check Badge */}
                 <View style={styles.avatarWrapper}>
                   <View style={styles.avatarSquircle}>
-                    <Text style={styles.avatarInitials}>DF</Text>
+                    <Text style={styles.avatarInitials}>{initials}</Text>
                   </View>
-                  {/* Small Orange Check Badge */}
                   <View style={styles.checkBadge}>
                     <Feather name="check" size={12} color="#FFFFFF" />
                   </View>
                 </View>
 
-                {/* Identity & Role Information */}
                 <View style={styles.identityContainer}>
-                  {/* "Platform Admin" Pill Badge */}
                   <View style={styles.platformBadge}>
                     <Feather name="shield" size={11} color="#2D5339" />
                     <Text style={styles.platformBadgeText}>Platform Admin</Text>
                   </View>
 
-                  {/* Name */}
                   <Text
                     style={styles.personaName}
                     numberOfLines={1}
                     ellipsizeMode="tail"
                   >
-                    Dilani Fernando
+                    {displayName}
                   </Text>
 
-                  {/* Location & Role */}
                   <View style={styles.locationRow}>
                     <Feather name="map-pin" size={12} color="#D1E3D3" />
                     <Text
@@ -213,44 +262,44 @@ export default function AdminProfileScreen() {
                       numberOfLines={1}
                       ellipsizeMode="tail"
                     >
-                      Colombo HQ · Super admin
+                      {displayDistrict} · Super admin
                     </Text>
                   </View>
                 </View>
               </View>
 
-              {/* Description / Mission Quote */}
               <Text style={styles.missionQuote}>
                 Keeping TraceRoot honest — verifying farmers, auditing locked
                 records and resolving disputes across the network.
               </Text>
 
-              {/* Translucent Statistics Panel */}
+              {/* Live Statistics Panel */}
               <View style={styles.statsPanel}>
-                {/* Stat 1: Users */}
                 <View style={styles.statColumn}>
                   <Feather name="users" size={14} color="#A3C6AB" />
-                  <Text style={styles.statValue}>1.2k</Text>
+                  <Text style={styles.statValue}>
+                    {loading ? '—' : totalUsers}
+                  </Text>
                   <Text style={styles.statLabel}>Users</Text>
                 </View>
 
-                {/* Divider */}
                 <View style={styles.statDivider} />
 
-                {/* Stat 2: Verified */}
                 <View style={styles.statColumn}>
                   <Feather name="shield" size={14} color="#A3C6AB" />
-                  <Text style={styles.statValue}>318</Text>
+                  <Text style={styles.statValue}>
+                    {loading ? '—' : verifiedUsers}
+                  </Text>
                   <Text style={styles.statLabel}>Verified</Text>
                 </View>
 
-                {/* Divider */}
                 <View style={styles.statDivider} />
 
-                {/* Stat 3: Open Flags */}
                 <View style={styles.statColumn}>
                   <Feather name="bell" size={14} color="#A3C6AB" />
-                  <Text style={styles.statValue}>7</Text>
+                  <Text style={styles.statValue}>
+                    {loading ? '—' : openFlags}
+                  </Text>
                   <Text style={styles.statLabel}>Open flags</Text>
                 </View>
               </View>
@@ -260,18 +309,16 @@ export default function AdminProfileScreen() {
 
         {/* Trust Score Card */}
         <View style={[styles.trustCard, isDark && styles.trustCardDark]}>
-          {/* Circular Score Indicator */}
           <View style={[styles.scoreCircle, isDark && styles.scoreCircleDark]}>
             <Text style={[styles.scoreNumber, isDark && styles.scoreNumberDark]}>
-              100
+              {trustScore}
             </Text>
           </View>
 
-          {/* Details Column */}
           <View style={styles.trustInfoCol}>
             <Text style={styles.trustCategoryLabel}>Trust score</Text>
             <Text style={[styles.trustHeading, isDark && styles.trustHeadingDark]}>
-              Exemplary
+              {trustScore >= 90 ? 'Exemplary' : 'Verified'}
             </Text>
             <Text
               style={[
@@ -280,7 +327,7 @@ export default function AdminProfileScreen() {
               ]}
               numberOfLines={2}
             >
-              Sample: Two-factor authentication enabled
+              Authenticated with Supabase Role Governance
             </Text>
           </View>
         </View>
@@ -320,11 +367,10 @@ export default function AdminProfileScreen() {
         </View>
 
         {/* Section Content */}
-        {activeSectionTab === 'About' ? (
+        {activeSectionTab === 'About' && (
           <>
-            {/* About Details Card */}
             <View style={[styles.contactCard, isDark && styles.contactCardDark]}>
-              {ABOUT_DETAILS.map((item, index) => (
+              {aboutDetails.map((item, index) => (
                 <React.Fragment key={item.label}>
                   {index > 0 && (
                     <View
@@ -373,7 +419,6 @@ export default function AdminProfileScreen() {
                         isDark && styles.contactValueDark,
                       ]}
                       numberOfLines={2}
-                      selectable={false}
                     >
                       {item.value}
                     </Text>
@@ -384,7 +429,6 @@ export default function AdminProfileScreen() {
 
             {/* Location Card */}
             <View style={[styles.locationCard, isDark && styles.locationCardDark]}>
-              {/* Decorative Right Concentric Ring & Dot */}
               <View style={styles.locationGraphic} pointerEvents="none">
                 <View style={styles.locationRing}>
                   <View style={styles.locationDot} />
@@ -396,7 +440,7 @@ export default function AdminProfileScreen() {
                   <Feather name="map-pin" size={12} color="#B5CEBA" />
                   <Text style={styles.locationEyebrowText}>Location</Text>
                 </View>
-                <Text style={styles.locationTitle}>Colombo HQ</Text>
+                <Text style={styles.locationTitle}>{displayDistrict}</Text>
                 <Text style={styles.locationSubtitle}>
                   Western Province, Sri Lanka
                 </Text>
@@ -405,29 +449,82 @@ export default function AdminProfileScreen() {
                 </Text>
               </View>
             </View>
-          </>
-        ) : (
-          /* Unavailable Preview State for Activity & Permissions */
-          <View
-            style={[
-              styles.unavailablePreviewCard,
-              isDark && styles.unavailablePreviewCardDark,
-            ]}
-          >
-            <Feather
-              name={activeSectionTab === 'Activity' ? 'activity' : 'shield'}
-              size={24}
-              color={isDark ? '#78B285' : '#4C7A53'}
-              style={styles.unavailableIcon}
-            />
-            <Text
-              style={[
-                styles.unavailableText,
-                isDark && styles.unavailableTextDark,
-              ]}
+
+            {/* Sign Out Button */}
+            <TouchableOpacity
+              style={[styles.signOutCard, isDark && styles.signOutCardDark]}
+              onPress={handleSignOut}
+              activeOpacity={0.8}
             >
-              This section is not available in the design preview.
-            </Text>
+              <Feather name="log-out" size={18} color="#C84B31" />
+              <Text style={styles.signOutText}>Sign Out of Admin Account</Text>
+            </TouchableOpacity>
+          </>
+        )}
+
+        {activeSectionTab === 'Activity' && (
+          <View style={[styles.contactCard, isDark && styles.contactCardDark]}>
+            {loading ? (
+              <ActivityIndicator size="small" color="#3E6646" style={{ padding: 20 }} />
+            ) : auditLogs.length === 0 ? (
+              <View style={{ alignItems: 'center', paddingVertical: 20 }}>
+                <Feather
+                  name="activity"
+                  size={24}
+                  color={isDark ? '#78B285' : '#4C7A53'}
+                  style={styles.unavailableIcon}
+                />
+                <Text style={[styles.unavailableText, isDark && styles.unavailableTextDark]}>
+                  No admin actions logged yet. Approving users or resolving disputes will appear here.
+                </Text>
+              </View>
+            ) : (
+              auditLogs.map((log, idx) => (
+                <React.Fragment key={log.id}>
+                  {idx > 0 && (
+                    <View style={[styles.contactDivider, isDark && styles.contactDividerDark]} />
+                  )}
+                  <View style={styles.auditRow}>
+                    <View style={[styles.contactIconCircle, isDark && styles.contactIconCircleDark]}>
+                      <Feather name="check-circle" size={16} color={isDark ? '#78B285' : '#3A6843'} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.auditAction, isDark && styles.contactValueDark]}>
+                        {log.action}
+                      </Text>
+                      <Text style={[styles.auditMeta, isDark && styles.contactLabelDark]}>
+                        {log.targetEntity} • {new Date(log.createdAt).toLocaleString()}
+                      </Text>
+                    </View>
+                  </View>
+                </React.Fragment>
+              ))
+            )}
+          </View>
+        )}
+
+        {activeSectionTab === 'Permissions' && (
+          <View style={[styles.contactCard, isDark && styles.contactCardDark]}>
+            {[
+              'Verify & approve platform users',
+              'Read all cultivation & harvest records',
+              'Review & resolve buyer/farmer disputes',
+              'Write immutable admin audit logs',
+            ].map((perm, idx) => (
+              <React.Fragment key={perm}>
+                {idx > 0 && (
+                  <View style={[styles.contactDivider, isDark && styles.contactDividerDark]} />
+                )}
+                <View style={styles.contactRow}>
+                  <View style={[styles.contactIconCircle, isDark && styles.contactIconCircleDark]}>
+                    <Feather name="shield" size={16} color={isDark ? '#78B285' : '#3A6843'} />
+                  </View>
+                  <Text style={[styles.permText, isDark && styles.contactValueDark]}>
+                    {perm}
+                  </Text>
+                </View>
+              </React.Fragment>
+            ))}
           </View>
         )}
       </ScrollView>
@@ -453,8 +550,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
   },
-
-  /* Header */
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -532,8 +627,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-
-  /* Preview Notice Banner */
   previewBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -550,8 +643,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#193320',
     borderColor: '#284E33',
   },
-  previewIcon: {
-    marginRight: 5,
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#2E7D32',
+    marginRight: 6,
   },
   previewBadgeText: {
     fontSize: 11,
@@ -561,8 +658,6 @@ const styles = StyleSheet.create({
   previewBadgeTextDark: {
     color: '#A3C6AB',
   },
-
-  /* Profile Summary Hero Card */
   heroCardContainer: {
     borderRadius: 24,
     overflow: 'hidden',
@@ -584,8 +679,6 @@ const styles = StyleSheet.create({
     padding: 18,
     borderRadius: 24,
   },
-
-  /* Top Persona Row */
   personaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -630,8 +723,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  /* Identity Info */
   identityContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -671,8 +762,6 @@ const styles = StyleSheet.create({
     color: '#D1E3D3',
     flexShrink: 1,
   },
-
-  /* Mission Quote */
   missionQuote: {
     fontSize: 12.5,
     lineHeight: 18,
@@ -680,8 +769,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     fontWeight: '400',
   },
-
-  /* Frosted Statistics Panel */
   statsPanel: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -716,8 +803,6 @@ const styles = StyleSheet.create({
     height: 28,
     backgroundColor: 'rgba(255, 255, 255, 0.16)',
   },
-
-  /* Trust Score Card */
   trustCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -790,8 +875,6 @@ const styles = StyleSheet.create({
   trustSubtitleDark: {
     color: '#8CAE93',
   },
-
-  /* Profile Section Tabs */
   sectionTabsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -837,8 +920,6 @@ const styles = StyleSheet.create({
   sectionTabTextInactiveDark: {
     color: '#A0BEA7',
   },
-
-  /* About Contact Card */
   contactCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
@@ -901,8 +982,6 @@ const styles = StyleSheet.create({
   contactDividerDark: {
     backgroundColor: '#203926',
   },
-
-  /* Location Card */
   locationCard: {
     backgroundColor: '#1B3923',
     borderRadius: 22,
@@ -979,26 +1058,26 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#9FB9A4',
   },
-
-  /* Unavailable Preview State for Activity & Permissions */
-  unavailablePreviewCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 28,
+  signOutCard: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    gap: 8,
+    backgroundColor: '#FFF2EE',
     borderWidth: 1,
-    borderColor: '#EAEFE9',
+    borderColor: '#F5CFC6',
+    borderRadius: 18,
+    paddingVertical: 14,
+    marginTop: 14,
   },
-  unavailablePreviewCardDark: {
-    backgroundColor: '#142517',
-    borderColor: '#243C29',
-    shadowOpacity: 0.25,
+  signOutCardDark: {
+    backgroundColor: '#2A1815',
+    borderColor: '#4A251F',
+  },
+  signOutText: {
+    color: '#C84B31',
+    fontSize: 14,
+    fontWeight: '700',
   },
   unavailableIcon: {
     marginBottom: 10,
@@ -1013,5 +1092,26 @@ const styles = StyleSheet.create({
   },
   unavailableTextDark: {
     color: '#8CAE93',
+  },
+  auditRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  auditAction: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#183821',
+  },
+  auditMeta: {
+    fontSize: 11.5,
+    color: '#657E6B',
+    marginTop: 2,
+  },
+  permText: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#183821',
   },
 });
