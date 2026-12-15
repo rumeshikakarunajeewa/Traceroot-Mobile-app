@@ -77,7 +77,7 @@ export const mockQuickFeatures: QuickFeatureCard[] = [
     iconName: 'handshake-outline',
     themeColor: '#286361',
     bgTint: '#E0F2EF',
-    route: '/(farmer)/suppliers/buybacks?tab=projects',
+    route: '/(farmer)/buybacks?tab=projects',
   },
 ];
 

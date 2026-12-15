@@ -619,7 +619,7 @@ export default function FarmerHomeScreen() {
                 : `Buyback Agreements from Supplier, ${buybacks.length} received`
             }
             accessibilityHint="Opens your received supplier buyback agreements summary"
-            onPress={() => router.push('/(farmer)/suppliers/buybacks?tab=agreements')}
+            onPress={() => router.push('/(farmer)/buybacks?tab=agreements')}
             style={[
               styles.buybackBanner,
               isDark && styles.buybackBannerDark,
