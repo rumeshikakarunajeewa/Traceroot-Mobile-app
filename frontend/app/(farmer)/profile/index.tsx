@@ -9,6 +9,7 @@ import {
   ImageBackground,
   Switch,
   Alert,
+  ActivityIndicator,
   Platform,
   RefreshControl,
 } from 'react-native';
@@ -22,6 +23,7 @@ import { useCropsStore } from '../../../src/store/cropStore';
 import { authService } from '../../../src/services/auth.service';
 import { setAuthState } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
+import { getCurrentGpsLocation } from '../../../src/services/location.service';
 import {
   ratingsService,
   formatRatingScore,
@@ -31,13 +33,59 @@ import {
 type ProfileTab = 'about' | 'products' | 'reviews' | 'documents';
 
 export default function FarmerProfileScreen() {
-  const { profile, settings, isRefreshing, refresh, updateSettings } = useFarmerProfile();
+  const { profile, settings, isRefreshing, refresh, updateProfile, updateSettings } = useFarmerProfile();
   const { fields: crops } = useCropsStore();
   const [darkMode, setDarkMode] = useDarkMode();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('about');
   const [reviews, setReviews] = useState<UserRatingItem[]>([]);
   const [liveRating, setLiveRating] = useState<number>(profile.rating ?? 0);
+  const [isLocating, setIsLocating] = useState(false);
+
+  const handleUpdateGpsLocation = async () => {
+    setIsLocating(true);
+    try {
+      const location = await getCurrentGpsLocation();
+      if (
+        !location.success ||
+        typeof location.latitude !== 'number' ||
+        typeof location.longitude !== 'number'
+      ) {
+        Alert.alert(
+          'Location Detection Failed',
+          location.error || 'Could not access GPS location. Please check device permissions.'
+        );
+        return;
+      }
+
+      const result = await updateProfile({
+        latitude: location.latitude,
+        longitude: location.longitude,
+        coordinates: location.coordinates || '',
+        district: location.district || profile.district,
+        province: location.province || profile.province,
+        country: location.country || profile.country,
+        location: location.address || location.district || profile.location,
+      });
+
+      if (!result.success) {
+        Alert.alert('Location Update Failed', result.error || 'Could not save your GPS location.');
+        return;
+      }
+
+      Alert.alert(
+        'Location Updated',
+        [location.district, location.province, location.country].filter(Boolean).join(', ') ||
+          location.coordinates ||
+          'Your GPS location has been saved.'
+      );
+    } catch (err) {
+      console.warn('[FarmerProfile] Failed to update GPS location:', err);
+      Alert.alert('Location Update Failed', 'Could not update your GPS location. Please try again.');
+    } finally {
+      setIsLocating(false);
+    }
+  };
 
   const loadRatings = useCallback(async () => {
     if (!profile.id) return;
@@ -152,7 +200,7 @@ export default function FarmerProfileScreen() {
         {/* Edit Profile Pill Button matching screenshot */}
         <TouchableOpacity
           style={styles.editBtn}
-          onPress={() => router.push('/(farmer)/profile/edit' as any)}
+          onPress={() => router.push('/(farmer)/profile/edit')}
           activeOpacity={0.85}
         >
           <Feather name="edit-3" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
@@ -252,21 +300,6 @@ export default function FarmerProfileScreen() {
             </View>
           </View>
         </ImageBackground>
-
-        {/* 3. Trust Score Card */}
-        <View style={[styles.trustCard, darkMode && styles.trustCardDark]}>
-          <View style={[styles.trustCircleRing, darkMode && styles.trustCircleRingDark]}>
-            <Text style={[styles.trustScoreNumber, darkMode && styles.trustScoreNumberDark]}>{profile.trustScore}</Text>
-          </View>
-
-          <View style={styles.trustTextCol}>
-            <Text style={[styles.trustLabel, darkMode && styles.trustLabelDark]}>Trust score</Text>
-            <Text style={[styles.trustHeadline, darkMode && styles.trustHeadlineDark]}>Highly trusted</Text>
-            <Text style={[styles.trustSubtext, darkMode && styles.trustSubtextDark]}>
-              Every crop record locked with photo evidence
-            </Text>
-          </View>
-        </View>
 
         {/* 4. Horizontal Navigation Pill Tabs matching screenshot */}
         <View style={styles.tabsRow}>
@@ -372,6 +405,27 @@ export default function FarmerProfileScreen() {
                 {profile.coordinates?.trim() ? (
                   <Text style={styles.locationCoordsText}>{profile.coordinates.trim()}</Text>
                 ) : null}
+                <TouchableOpacity
+                  style={[styles.gpsLocationButton, darkMode && styles.gpsLocationButtonDark]}
+                  onPress={handleUpdateGpsLocation}
+                  disabled={isLocating}
+                  activeOpacity={0.8}
+                >
+                  {isLocating ? (
+                    <ActivityIndicator size="small" color={darkMode ? '#4ADE80' : '#24542B'} />
+                  ) : (
+                    <>
+                      <MaterialCommunityIcons
+                        name="crosshairs-gps"
+                        size={14}
+                        color={darkMode ? '#4ADE80' : '#24542B'}
+                      />
+                      <Text style={[styles.gpsLocationButtonText, darkMode && styles.gpsLocationButtonTextDark]}>
+                        Use Current GPS
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
               </View>
 
               {/* Graphic Radar Circle with Orange Pin dot */}
@@ -763,55 +817,6 @@ const styles = StyleSheet.create({
     height: 30,
     backgroundColor: 'rgba(255, 255, 255, 0.22)',
   },
-  trustCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  trustCircleRing: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    borderWidth: 4,
-    borderColor: '#396A41',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  trustScoreNumber: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#16351E',
-  },
-  trustTextCol: {
-    flex: 1,
-  },
-  trustLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#9E724A',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  trustHeadline: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#16351E',
-    marginTop: 1,
-  },
-  trustSubtext: {
-    fontSize: 11,
-    color: '#657E6B',
-    marginTop: 2,
-  },
   tabsRow: {
     flexDirection: 'row',
     gap: 8,
@@ -932,6 +937,30 @@ const styles = StyleSheet.create({
     color: '#90AF95',
     marginTop: 6,
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+  },
+  gpsLocationButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  gpsLocationButtonDark: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  gpsLocationButtonText: {
+    color: '#DCE8DF',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  gpsLocationButtonTextDark: {
+    color: '#4ADE80',
   },
   radarWrapper: {
     width: 80,
@@ -1153,28 +1182,6 @@ const styles = StyleSheet.create({
   },
   headerTitleDark: {
     color: '#F0F5F1',
-  },
-  trustCardDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#283D2C',
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-  },
-  trustCircleRingDark: {
-    borderColor: '#4ADE80',
-  },
-  trustScoreNumberDark: {
-    color: '#F0F5F1',
-  },
-  trustLabelDark: {
-    color: '#FBBF24',
-  },
-  trustHeadlineDark: {
-    color: '#F0F5F1',
-  },
-  trustSubtextDark: {
-    color: '#9CB3A0',
   },
   tabPillActiveDark: {
     backgroundColor: '#26542D',

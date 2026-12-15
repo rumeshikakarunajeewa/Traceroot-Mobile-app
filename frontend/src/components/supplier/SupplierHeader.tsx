@@ -1,7 +1,7 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import React from 'react';
 import {
-  Platform,
+  Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -9,77 +9,77 @@ import {
 } from 'react-native';
 import { SupplierProfile } from '../../types/supplier.types';
 import { useDarkMode } from '../../store/uiStore';
-import { useLanguage } from '../../i18n/languageStore';
 
 interface SupplierHeaderProps {
   profile: SupplierProfile;
   onStorePress?: () => void;
+  onSearchPress?: () => void;
   onNotificationPress?: () => void;
 }
 
 export const SupplierHeader: React.FC<SupplierHeaderProps> = ({
   profile,
   onStorePress,
+  onSearchPress,
   onNotificationPress,
 }) => {
   const [isDark] = useDarkMode();
-  const { t } = useLanguage();
 
   return (
     <View style={styles.container}>
-      {/* Left: Earthy Brown Circular Storefront Icon */}
       <TouchableOpacity
-        activeOpacity={0.8}
+        activeOpacity={onStorePress ? 0.75 : 1}
         onPress={onStorePress}
-        style={styles.storeIconContainer}
+        style={styles.leftContainer}
+        disabled={!onStorePress}
         accessibilityRole="button"
         accessibilityLabel="Supplier Store"
       >
-        <MaterialCommunityIcons name="storefront" size={22} color="#FFFFFF" />
-      </TouchableOpacity>
-
-      {/* Center: Title & Business Name with Soft Green Marker Underline/Tint */}
-      <View style={styles.centerInfo}>
-        <View style={styles.subtitleRow}>
-          <Text style={[styles.subtitle, isDark && styles.subtitleDark]}>
-            {t('supplierRoleCertified')}
-          </Text>
-          <Text style={styles.emojiWheat}>🌾</Text>
+        <View style={styles.avatarBorder}>
+          {profile.avatarUrl ? (
+            <Image source={{ uri: profile.avatarUrl }} style={styles.avatarImage} />
+          ) : (
+            <View style={[styles.avatarImage, styles.avatarFallback, isDark && styles.avatarFallbackDark]}>
+              <Text style={styles.avatarText}>
+                {(profile.name || 'S').trim().charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )}
         </View>
 
-        <View style={styles.highlightWrapper}>
-          <View
-            // style={[
-            //   styles.highlightBar,
-            //   isDark && styles.highlightBarDark,
-            // ]}
-          />
-          <Text style={[styles.companyName, isDark && styles.companyNameDark]}>
+        <View style={styles.greetingContainer}>
+          <Text style={[styles.welcomeSubtitle, isDark && styles.welcomeSubtitleDark]}>
+            Welcome back! 🍃
+          </Text>
+          <Text numberOfLines={1} style={[styles.userName, isDark && styles.userNameDark]}>
             {profile.name}
           </Text>
         </View>
-      </View>
-
-      {/* Right: Circular Notification Bell with Alert Dot */}
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={onNotificationPress}
-        style={[
-          styles.bellContainer,
-          isDark && styles.bellContainerDark,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Notifications"
-      >
-        <MaterialCommunityIcons
-          name="bell-outline"
-          size={21}
-          color={isDark ? '#E2ECE4' : '#2A3C2E'}
-        />
-        {Boolean(profile.unreadNotificationsCount) && (
-          <View style={styles.notificationDot} />
-        )}
       </TouchableOpacity>
+
+      <View style={styles.actions}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={onSearchPress}
+          style={[styles.actionButton, isDark && styles.actionButtonDark]}
+          accessibilityRole="button"
+          accessibilityLabel="Search"
+        >
+          <Feather name="search" size={21} color={isDark ? '#E5EFE7' : '#203E26'} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={onNotificationPress}
+          style={[styles.actionButton, isDark && styles.actionButtonDark]}
+          accessibilityRole="button"
+          accessibilityLabel="Notifications"
+        >
+          <Feather name="bell" size={20} color={isDark ? '#E5EFE7' : '#203E26'} />
+          {Boolean(profile.unreadNotificationsCount) && (
+            <View style={styles.notificationDot} />
+          )}
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
@@ -89,104 +89,100 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 14,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    marginBottom: 16,
   },
-  storeIconContainer: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: '#845E38', // Rich earthy warm tone matching Figma
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  centerInfo: {
-    fontWeight: '800',
-    alignItems: 'flex-start',
-    justifyContent: 'center',
-  },
-  subtitleRow: {
+  leftContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    marginBottom: 1,
+    gap: 12,
+    flex: 1,
+    flexShrink: 1,
   },
-  subtitle: {
-    fontSize: 12.5,
-    fontWeight: '500',
-    color: '#6F8471',
-    letterSpacing: 0.2,
-  },
-  subtitleDark: {
-    color: '#9BB29D',
-  },
-  emojiWheat: {
-    fontSize: 12,
-  },
-  highlightWrapper: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // highlightBar: {
-  //   position: 'absolute',
-  //   bottom: 2,
-  //   left: -4,
-  //   right: -4,
-  //   height: 10,
-  //   backgroundColor: 'rgba(164, 203, 172, 0.38)', // Soft green highlighter effect
-  //   borderRadius: 3,
-  //   zIndex: -1,
-  // },
-  // highlightBarDark: {
-  //   backgroundColor: 'rgba(64, 115, 75, 0.45)',
-  // },
-  companyName: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#162E1D',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-    letterSpacing: 0.3,
-  },
-  companyNameDark: {
-    color: '#F0F5F1',
-  },
-  bellContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  avatarBorder: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 2,
+    borderColor: '#2D6B3C',
+    padding: 2,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#ECE7DC',
+  },
+  avatarImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+  },
+  avatarFallback: {
+    backgroundColor: '#1E3C25',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarFallbackDark: {
+    backgroundColor: '#1C3B24',
+  },
+  avatarText: {
+    color: '#E5EFE7',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  greetingContainer: {
+    justifyContent: 'center',
+    flex: 1,
+    flexShrink: 1,
+  },
+  welcomeSubtitle: {
+    fontSize: 15,
+    color: '#657E6B',
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  welcomeSubtitleDark: {
+    color: '#9CB3A0',
+  },
+  userName: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#15321B',
+    fontFamily: 'Georgia',
+    letterSpacing: -0.3,
+  },
+  userNameDark: {
+    color: '#F0F5F1',
+  },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginLeft: 12,
+  },
+  actionButton: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
     position: 'relative',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.05,
     shadowRadius: 3,
     elevation: 2,
   },
-  bellContainerDark: {
+  actionButtonDark: {
     backgroundColor: '#18271C',
-    borderColor: '#253B2A',
   },
   notificationDot: {
     position: 'absolute',
-    top: 10,
-    right: 11,
+    top: 14,
+    right: 14,
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#E66826', // Vibrant orange alert dot matching design
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
+    backgroundColor: '#E86629',
   },
 });

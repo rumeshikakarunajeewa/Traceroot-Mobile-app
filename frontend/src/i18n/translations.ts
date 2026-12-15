@@ -18,6 +18,7 @@ export const translations = {
     tabHome: 'Home',
     tabCatalogue: 'Catalogue',
     tabOrders: 'Orders',
+    tabBuyback: 'Buy-back',
     tabMessages: 'Messages',
     tabProfile: 'Profile',
 
@@ -185,6 +186,7 @@ export const translations = {
     tabHome: 'මුල් පිටුව',
     tabCatalogue: 'නාමාවලිය',
     tabOrders: 'ඇණවුම්',
+    tabBuyback: 'ආපසු මිලදී ගැනීම',
     tabMessages: 'පණිවිඩ',
     tabProfile: 'පැතිකඩ',
 
@@ -352,6 +354,7 @@ export const translations = {
     tabHome: 'முகப்பு',
     tabCatalogue: 'பட்டியல்',
     tabOrders: 'ஆர்டர்கள்',
+    tabBuyback: 'திரும்ப வாங்குதல்',
     tabMessages: 'செய்திகள்',
     tabProfile: 'சுயவிவரம்',
 

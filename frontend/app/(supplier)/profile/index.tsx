@@ -118,7 +118,9 @@ export default function SupplierProfileScreen() {
     ? getStaticMapUrl(effectiveLat, effectiveLng, 13, 260, 220)
     : null;
   const locationLabel =
-    [profile.district, profile.province].filter((s) => s && s.trim() && s !== ' ').join(', ') ||
+    [profile.district, profile.province, profile.country]
+      .filter((s) => s && s.trim() && s !== ' ')
+      .join(', ') ||
     profile.district?.trim() ||
     'No location added';
   const displayCoords =
@@ -188,6 +190,57 @@ export default function SupplierProfileScreen() {
         'Location Detection Failed',
         result.error || 'Could not access GPS location. Please check device permissions.'
       );
+    }
+  };
+
+  const handleUpdateGpsLocation = async () => {
+    if (!profile.id) {
+      Alert.alert('Profile Not Ready', 'Please wait for your supplier profile to finish loading.');
+      return;
+    }
+
+    setIsLocating(true);
+    try {
+      const location = await getCurrentGpsLocation();
+      if (
+        !location.success ||
+        typeof location.latitude !== 'number' ||
+        typeof location.longitude !== 'number'
+      ) {
+        Alert.alert(
+          'Location Detection Failed',
+          location.error || 'Could not access GPS location. Please check device permissions.'
+        );
+        return;
+      }
+
+      const result = await updateProfile({
+        district: location.district || profile.district,
+        province: location.province || profile.province,
+        country: location.country || profile.country,
+        coordinates: location.coordinates || '',
+        latitude: location.latitude,
+        longitude: location.longitude,
+        address: location.address || profile.address,
+        store: location.address || profile.store,
+      });
+
+      if (!result.success) {
+        Alert.alert('Location Update Failed', result.error || 'Could not save your GPS location.');
+        return;
+      }
+
+      Alert.alert(
+        'Location Updated',
+        [location.district, location.province, location.country].filter(Boolean).join(', ') ||
+          location.coordinates ||
+          'Your GPS location has been saved.'
+      );
+    } catch (err) {
+      console.warn('Failed to update supplier GPS location:', err);
+      Alert.alert('Location Update Failed', 'Could not update your GPS location. Please try again.');
+    } finally {
+      setIsLocating(false);
     }
   };
 
@@ -306,9 +359,9 @@ export default function SupplierProfileScreen() {
             id: session.user.id,
             role: 'supplier',
             full_name: editContactName.trim() || editCompanyName.trim(),
-            email: editEmail.trim() || session.user.email || '',
+            email: session.user.email || '',
             phone: editPhone.trim() || null,
-            avatar_url: res.avatarUrl || (profile.avatarUrl?.uri ? profile.avatarUrl.uri : null),
+            avatar_url: hasPhotoRemoval ? null : res.avatarUrl || profile.avatarUrl?.uri || null,
           },
         });
       }
@@ -662,6 +715,31 @@ export default function SupplierProfileScreen() {
             )}
           </TouchableOpacity>
         </TouchableOpacity>
+
+        <View style={styles.gpsRefreshRow}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleUpdateGpsLocation}
+            disabled={isLocating || isSaving}
+            style={[styles.gpsButton, isDark && styles.gpsButtonDark]}
+          >
+            {isLocating ? (
+              <ActivityIndicator size="small" color={isDark ? '#4ADE80' : '#1C3723'} />
+            ) : (
+              <>
+                <MaterialCommunityIcons
+                  name="crosshairs-gps"
+                  size={14}
+                  color={isDark ? '#4ADE80' : '#1C3723'}
+                  style={{ marginRight: 4 }}
+                />
+                <Text style={[styles.gpsButtonText, isDark && styles.gpsButtonTextDark]}>
+                  Use Current GPS
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
 
         {/* 4. NAVIGATION TAB PILLS */}
         <View style={styles.tabsRow}>
@@ -1422,7 +1500,7 @@ export default function SupplierProfileScreen() {
                     isDark && styles.modalLabelDark,
                   ]}
                 >
-                  {t('emailAddress')}
+                  Contact email
                 </Text>
                 <TextInput
                   value={editEmail}
@@ -2150,6 +2228,11 @@ const styles = StyleSheet.create({
   },
 
   /* MODAL LOCATION CONTROLS */
+  gpsRefreshRow: {
+    alignItems: 'flex-end',
+    marginTop: -8,
+    marginBottom: 10,
+  },
   modalSectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',

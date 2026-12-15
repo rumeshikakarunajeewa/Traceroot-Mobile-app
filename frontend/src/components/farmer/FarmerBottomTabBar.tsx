@@ -120,7 +120,8 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
   const isMessagesSubscreen =
     currentRouteName === 'messages' &&
     (nestedRouteName === '[userId]' || nestedRouteName === 'select');
-  if (!isTabScreen || isMessagesSubscreen) {
+  const editingProfile = currentRouteName === 'profile' && nestedRouteName === 'edit';
+  if (!isTabScreen || isMessagesSubscreen || editingProfile) {
     return null;
   }
 

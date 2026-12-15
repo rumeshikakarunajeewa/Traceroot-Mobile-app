@@ -62,7 +62,13 @@ export default function FarmerLayout() {
       <Tabs.Screen name="harvests/[id]/stage" />
       <Tabs.Screen name="contracts" />
       <Tabs.Screen name="suppliers" />
-      <Tabs.Screen name="profile" />
+      <Tabs.Screen name="buybacks" options={{ href: null, title: 'Buybacks' }} />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+        }}
+      />
       <Tabs.Screen
         name="buyers"
         options={{

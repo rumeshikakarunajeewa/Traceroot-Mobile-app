@@ -95,25 +95,35 @@ export default function BuyerHomeScreen() {
   }, [loadHomeData]);
 
   // Construct safe display profile for account owner
-  const fallbackName = authProfile?.full_name || 'Buyer';
-  const displayProfile: BuyerProfile = profile || {
-    id: user?.id || '',
-    fullName: fallbackName,
-    initials: fallbackName
-      ? fallbackName
-          .split(' ')
-          .filter(Boolean)
-          .map((part: string) => part[0])
-          .slice(0, 2)
-          .join('')
-          .toUpperCase()
-      : 'TR',
-    isVerified: false,
-    avatarUrl: authProfile?.avatar_url || null,
-    roleTitle: 'Wholesale Buyer',
-    ordersCount: 0,
-    contractsCount: 0,
-    kgSourced: '0 kg',
+  const displayName = [
+    profile?.fullName,
+    authProfile?.full_name,
+    user?.user_metadata?.full_name,
+    user?.user_metadata?.name,
+    user?.email?.split('@')[0],
+  ].find((name) => {
+    if (typeof name !== 'string' || !name.trim()) return false;
+    return !['buyer', 'traceroot user', 'user'].includes(name.trim().toLowerCase());
+  })?.trim() || 'Buyer';
+  const displayInitials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part: string) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase() || 'TR';
+  const displayProfile: BuyerProfile = {
+    ...(profile || {
+      id: user?.id || '',
+      isVerified: false,
+      roleTitle: 'Wholesale Buyer',
+      ordersCount: 0,
+      contractsCount: 0,
+      kgSourced: '0 kg',
+    }),
+    fullName: displayName,
+    initials: displayInitials,
+    avatarUrl: profile?.avatarUrl || authProfile?.avatar_url || user?.user_metadata?.avatar_url || null,
   };
 
   const pendingOrdersCount = orders.filter(
@@ -243,6 +253,7 @@ export default function BuyerHomeScreen() {
           profile={displayProfile}
           unreadNotificationsCount={pendingOrdersCount}
           onPressProfile={() => router.push('/(buyer)/profile')}
+          onSearchPress={() => router.push('/(buyer)/explore')}
           onNotificationPress={handleNotificationPress}
         />
 
