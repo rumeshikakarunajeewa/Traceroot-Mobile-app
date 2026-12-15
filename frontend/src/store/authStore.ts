@@ -85,8 +85,7 @@ export async function initializeAuth() {
         isLoading: false,
       });
     } else {
-      // Don't wipe admin session if admin is currently active
-      if (currentState.profile?.role === 'admin') {
+      if (event !== 'SIGNED_OUT' && currentState.user?.id === 'admin-fixed-id') {
         return;
       }
       setAuthState({

@@ -12,7 +12,6 @@ import {
   SupplierProfileDetails,
 } from '../types/auth.types';
 import {
-  isAdminCredentials,
   isAdminIdentifier,
   getAdminProfile,
 } from '../constants/adminConfig';
@@ -216,55 +215,6 @@ class AuthService {
    */
   async signIn({ email, password, selectedRole }: SignInParams): Promise<AuthResponse> {
     try {
-      // 1. Check fixed administrator authentication
-      if (isAdminCredentials(email, password)) {
-        const adminProfile = getAdminProfile();
-        const adminUser = {
-          id: adminProfile.id,
-          email: adminProfile.email,
-          user_metadata: {
-            full_name: adminProfile.full_name,
-            role: 'admin',
-          },
-        };
-
-        const adminSession = {
-          access_token: 'fixed-admin-access-token',
-          user: adminUser,
-        };
-
-        await AsyncStorage.setItem(
-          '@traceroot_admin_session',
-          JSON.stringify({
-            user: adminUser,
-            profile: adminProfile,
-            session: adminSession,
-            token: adminSession.access_token,
-          })
-        );
-
-        return {
-          user: adminUser,
-          profile: adminProfile,
-          session: adminSession,
-          token: adminSession.access_token,
-          roleMismatch: false,
-          actualRole: 'admin',
-          error: null,
-        };
-      }
-
-      // If the admin username/email was entered but password did not match
-      if (isAdminIdentifier(email)) {
-        return {
-          user: null,
-          profile: null,
-          session: null,
-          token: null,
-          error: 'Incorrect admin password. Please verify your credentials.',
-        };
-      }
-
       const emailValidation = await validateRealEmail(email);
       if (!emailValidation.valid) {
         return {
@@ -342,8 +292,8 @@ class AuthService {
 
       const actualRole = profile.role;
 
-      // Enforce strict role matching: block login if selected tab doesn't match fixed registered role
-      if (selectedRole && actualRole !== selectedRole) {
+      // Enforce strict role matching (allow admins to sign in from any role tab)
+      if (selectedRole && actualRole !== 'admin' && actualRole !== selectedRole) {
         await supabase.auth.signOut();
 
         const readableActual = actualRole.charAt(0).toUpperCase() + actualRole.slice(1);
@@ -359,6 +309,14 @@ class AuthService {
           error: `This account is permanently registered as a ${readableActual}, not a ${readableSelected}. Account roles cannot be changed after creation. Please select "${readableActual}" above to sign in.`,
         };
       }
+
+      authStateUpdater?.({
+        user: data.user,
+        profile,
+        session: data.session,
+        token: data.session?.access_token || null,
+        isLoading: false,
+      });
 
       return {
         user: data.user,
