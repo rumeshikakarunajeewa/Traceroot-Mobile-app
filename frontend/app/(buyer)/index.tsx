@@ -253,7 +253,6 @@ export default function BuyerHomeScreen() {
           profile={displayProfile}
           unreadNotificationsCount={pendingOrdersCount}
           onPressProfile={() => router.push('/(buyer)/profile')}
-          onSearchPress={() => router.push('/(buyer)/explore')}
           onNotificationPress={handleNotificationPress}
         />
 
