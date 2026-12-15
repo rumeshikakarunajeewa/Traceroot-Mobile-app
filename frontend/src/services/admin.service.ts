@@ -181,6 +181,64 @@ const OVERVIEW_TABLES = [
   'catalogue_items',
 ] as const;
 
+/** Tables whose changes can alter the member list or a member's history. */
+const MEMBER_TABLES = [...OVERVIEW_TABLES, 'admin_audit_logs'] as const;
+
+/** A member row on the Admin Users screen (from `admin_members`, migration 036). */
+export interface AdminMemberItem {
+  id: string;
+  role: UserRole;
+  fullName: string;
+  farmName?: string;
+  email?: string;
+  district?: string;
+  province?: string;
+  avatarUrl?: string;
+  isVerified: boolean;
+  hasPendingVerification: boolean;
+  createdAt: string;
+  lastSignInAt?: string;
+  lastActivityAt?: string;
+}
+
+export interface AdminMembersResult {
+  generatedAt: string;
+  counts: {
+    total: number;
+    farmers: number;
+    buyers: number;
+    suppliers: number;
+    verified: number;
+    joinedLast7Days: number;
+  };
+  /** How many members match the current search / role filter. */
+  matched: number;
+  members: AdminMemberItem[];
+}
+
+/** One entry in a member's history timeline (from `admin_user_history`). */
+export interface AdminUserHistoryEvent {
+  key: string;
+  kind:
+    | 'account'
+    | 'sign_in'
+    | 'verification'
+    | 'harvest'
+    | 'record'
+    | 'order'
+    | 'supplier_order'
+    | 'buyback'
+    | 'program'
+    | 'catalogue'
+    | 'dispute'
+    | 'admin';
+  title: string;
+  detail?: string;
+  status?: string;
+  amount?: number;
+  at: string;
+}
+
 export interface AdminDashboardStats {
   totalUsers: number;
   totalFarmers: number;
@@ -388,6 +446,96 @@ class AdminService {
     let channel = supabase.channel(uniqueChannelName('admin-overview'));
 
     OVERVIEW_TABLES.forEach((table) => {
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange(table));
+    });
+
+    channel.subscribe((status) => {
+      onStatus?.(status === 'SUBSCRIBED');
+    });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }
+
+  /**
+   * Live member list for the Users screen via the `admin_members` RPC
+   * (migration 036). Throws on failure; no sample data is substituted.
+   */
+  async getMembers(
+    opts: { role?: UserRole | 'all'; search?: string; limit?: number } = {}
+  ): Promise<AdminMembersResult> {
+    const { data, error } = await supabase.rpc('admin_members', {
+      p_role: opts.role && opts.role !== 'all' ? opts.role : null,
+      p_search: opts.search?.trim() || null,
+      p_limit: opts.limit ?? 100,
+    });
+    if (error) throw new Error(error.message);
+
+    const raw = (data ?? {}) as any;
+    const c = raw.counts ?? {};
+    return {
+      generatedAt: raw.generated_at ?? new Date().toISOString(),
+      counts: {
+        total: toNum(c.total),
+        farmers: toNum(c.farmers),
+        buyers: toNum(c.buyers),
+        suppliers: toNum(c.suppliers),
+        verified: toNum(c.verified),
+        joinedLast7Days: toNum(c.joined_7d),
+      },
+      matched: toNum(raw.matched),
+      members: (Array.isArray(raw.members) ? raw.members : []).map((m: any) => ({
+        id: m.id,
+        role: m.role as UserRole,
+        fullName: m.full_name || 'Unnamed user',
+        farmName: m.farm_name || undefined,
+        email: m.email || undefined,
+        district: m.district || undefined,
+        province: m.province || undefined,
+        avatarUrl: m.avatar_url || undefined,
+        isVerified: Boolean(m.is_verified),
+        hasPendingVerification: Boolean(m.has_pending_verification),
+        createdAt: m.created_at,
+        lastSignInAt: m.last_sign_in_at || undefined,
+        lastActivityAt: m.last_activity_at || undefined,
+      })),
+    };
+  }
+
+  /**
+   * One member's activity timeline (newest first) via the
+   * `admin_user_history` RPC (migration 036).
+   */
+  async getUserHistory(userId: string, limit = 30): Promise<AdminUserHistoryEvent[]> {
+    const { data, error } = await supabase.rpc('admin_user_history', {
+      p_user_id: userId,
+      p_limit: limit,
+    });
+    if (error) throw new Error(error.message);
+
+    return (Array.isArray(data) ? data : []).map((e: any, i: number) => ({
+      key: `${e.kind}-${e.at}-${i}`,
+      kind: e.kind as AdminUserHistoryEvent['kind'],
+      title: e.title || '',
+      detail: e.detail || undefined,
+      status: e.status || undefined,
+      amount: e.amount === null || e.amount === undefined ? undefined : toNum(e.amount),
+      at: e.at,
+    }));
+  }
+
+  /**
+   * Listen for changes that can alter the member list or any member's
+   * history. `onChange` is called per event; callers should debounce.
+   */
+  subscribeToMemberChanges(
+    onChange: (table: string) => void,
+    onStatus?: (connected: boolean) => void
+  ): () => void {
+    let channel = supabase.channel(uniqueChannelName('admin-members'));
+
+    MEMBER_TABLES.forEach((table) => {
       channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange(table));
     });
 
