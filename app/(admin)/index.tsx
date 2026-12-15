@@ -12,9 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useDarkMode } from '@/store/uiStore';
-import { colors, darkColors, spacing, radius } from '@/lib/theme';
-import { AdminTabBar } from '@/components/admin/AdminTabBar';
+import { colors, darkColors, spacing, radius } from '../../frontend/src/lib/theme';
 
 export default function AdminOverviewScreen() {
   const [isDark] = useDarkMode();
