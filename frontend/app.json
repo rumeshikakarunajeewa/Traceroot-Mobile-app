@@ -32,22 +32,13 @@
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-image",
+      "expo-router",
+      "expo-splash-screen",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
-    // "plugins": [
-    //   "expo-router",
-    //   [
-    //     "expo-splash-screen",
-    //     {
-    //       "backgroundColor": "#FFFFFF",
-    //       "image": "./assets/images/traceroot-splash-white.png",
-    //       "imageWidth": 160,
-    //       "resizeMode": "contain"
-    //     }
-    //   ],
-    //   "expo-image",
-    //   "expo-web-browser"
-    // ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
