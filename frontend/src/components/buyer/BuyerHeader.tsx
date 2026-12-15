@@ -54,11 +54,19 @@ export const BuyerHeader: React.FC<BuyerHeaderProps> = ({
         onPress={onNotificationPress}
         style={[styles.actionButton, isDark && styles.actionButtonDark]}
         accessibilityRole="button"
-        accessibilityLabel="Notifications"
+        accessibilityLabel={
+          unreadNotificationsCount > 0
+            ? `Notifications, ${unreadNotificationsCount} unread`
+            : 'Notifications'
+        }
       >
         <Feather name="bell" size={20} color={isDark ? '#E5EFE7' : '#203E26'} />
         {Boolean(unreadNotificationsCount) && (
-          <View style={[styles.notificationDot, isDark && styles.notificationDotDark]} />
+          <View style={[styles.notificationDot, isDark && styles.notificationDotDark]}>
+            <Text style={styles.notificationCount}>
+              {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+            </Text>
+          </View>
         )}
       </TouchableOpacity>
     </View>
@@ -153,15 +161,24 @@ const styles = StyleSheet.create({
   },
   notificationDot: {
     position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: 8,
+    right: 7,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
     backgroundColor: '#E86629',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   notificationDotDark: {
     borderColor: '#18271C',
     borderWidth: 1,
+  },
+  notificationCount: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '700',
+    lineHeight: 12,
   },
 });
