@@ -40,7 +40,7 @@ import {
   syncFarmerRecords,
   CreateCropPayload,
 } from '../../src/store/cropStore';
-import { useFarmerProfile, refreshFarmerProfile } from '../../src/store/farmerProfileStore';
+import { useFarmerProfile, refreshFarmerProfile, watchFarmerName } from '../../src/store/farmerProfileStore';
 import { useDarkMode } from '../../src/store/uiStore';
 import { useAuth } from '../../src/hooks/useAuth';
 import { supabase } from '../../src/lib/supabase';
@@ -69,6 +69,11 @@ export default function FarmerHomeScreen() {
   const [selectedFieldForPhoto, setSelectedFieldForPhoto] = useState<FieldItem | null>(null);
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
   const { farmerId } = useAuth();
+  const displayName = farmerId === farmerProfile.id && farmerProfile.fullName.trim() || 'Farmer';
+  useFocusEffect(useCallback(() => {
+    if (!farmerId || farmerId !== farmerProfile.id) return;
+    return watchFarmerName(farmerId);
+  }, [farmerId, farmerProfile.id]));
   const [resolvedFarmerId, setResolvedFarmerId] = useState<string>('');
   const [buybacks, setBuybacks] = useState<BuybackAgreement[]>([]);
 
@@ -475,7 +480,7 @@ export default function FarmerHomeScreen() {
                   ]}
                 >
                   <Text style={{ color: '#E5EFE7', fontWeight: '700', fontSize: 16 }}>
-                    {(farmerProfile.fullName || 'F').charAt(0).toUpperCase()}
+                    {displayName.charAt(0).toUpperCase()}
                   </Text>
                 </View>
               )}
@@ -483,8 +488,8 @@ export default function FarmerHomeScreen() {
 
             <View style={styles.greetingTextGroup}>
               <Text style={[styles.welcomeSub, isDark && styles.welcomeSubDark]}>Welcome back! 🍃</Text>
-              <Text style={[styles.farmerName, isDark && styles.farmerNameDark]}>
-                {farmerProfile.fullName || 'Farmer'}
+              <Text numberOfLines={1} style={[styles.farmerName, isDark && styles.farmerNameDark]}>
+                {displayName}
               </Text>
             </View>
           </View>
@@ -1084,6 +1089,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   greetingTextGroup: {
+    flexShrink: 1,
     justifyContent: 'center',
   },
   welcomeSub: {

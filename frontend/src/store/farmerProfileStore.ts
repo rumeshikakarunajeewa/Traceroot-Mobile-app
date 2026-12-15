@@ -81,6 +81,7 @@ export const INITIAL_FARMER_SETTINGS: FarmerSettingsData = {
 let currentProfile: FarmerProfileData = { ...INITIAL_FARMER_PROFILE };
 let currentSettings: FarmerSettingsData = { ...INITIAL_FARMER_SETTINGS };
 let isLoaded = false;
+let profileRevision = 0;
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -101,7 +102,38 @@ async function persist() {
 /**
  * Fetch fresh profile and related stats from Supabase
  */
+export function watchFarmerName(userId: string) {
+  let active = true;
+  const applyName = (value: unknown) => {
+    const name = typeof value === 'string' ? value.trim() : '';
+    if (!active || currentProfile.id !== userId || !name || name === currentProfile.fullName) return;
+    profileRevision++;
+    currentProfile = { ...currentProfile, fullName: name };
+    notify();
+    void persist();
+  };
+  const syncName = async () => {
+    const revision = profileRevision;
+    const { data, error } = await supabase.from('profiles')
+      .select('full_name').eq('id', userId).maybeSingle();
+    if (!error && revision === profileRevision) applyName(data?.full_name);
+  };
+  const channel = supabase.channel(`farmer-name:${userId}`)
+    .on('postgres_changes', {
+      event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}`,
+    }, ({ new: row }) => applyName(row.full_name))
+    .subscribe((status) => {
+      // Catch up on changes made while the dashboard was closed or disconnected.
+      if (active && status === 'SUBSCRIBED') void syncName();
+    });
+  return () => {
+    active = false;
+    void supabase.removeChannel(channel);
+  };
+}
+
 export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
+  const revision = profileRevision;
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user) {
@@ -145,6 +177,7 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
     // 4. Fetch live rating summary from user_ratings
     const ratingSummary = await ratingsService.getUserRatingSummary(userId);
 
+    if (revision !== profileRevision) return currentProfile;
     if (dbProfile) {
       const fp = Array.isArray(dbProfile.farmer_profiles)
         ? dbProfile.farmer_profiles[0]
@@ -194,7 +227,7 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
 
       await persist();
       notify();
-    } else if (authName) {
+    } else if (authName && (currentProfile.id !== userId || !currentProfile.fullName)) {
       currentProfile = {
         ...currentProfile,
         id: userId,
@@ -212,6 +245,7 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
 }
 
 export async function resetFarmerProfileStore() {
+  profileRevision++;
   currentProfile = { ...INITIAL_FARMER_PROFILE };
   isLoaded = false;
   try {
@@ -317,9 +351,10 @@ export async function updateFarmerProfile(
       return { success: false, error: 'Your farm profile could not be saved. Please try again.' };
     }
 
+    profileRevision++;
     currentProfile = updatedProfile;
-    await persist();
     notify();
+    await persist();
 
     return { success: true, error: null };
   } catch (e: any) {
