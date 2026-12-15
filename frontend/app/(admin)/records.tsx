@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,126 +8,202 @@ import {
   Image,
   TouchableOpacity,
   TextInput,
+  ActivityIndicator,
+  RefreshControl,
+  Alert,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { useDarkMode } from '@/store/uiStore';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
+import { supabase } from '@/lib/supabase';
 
-interface LedgerRecordPreview {
+interface LedgerRecordItem {
   id: string;
   traceId: string;
   type: 'Original' | 'Correction';
-  isFlagged?: boolean;
+  isFlagged: boolean;
   title: string;
+  stage: string;
   crop: string;
   farmer: string;
+  location: string;
+  notes?: string;
+  integrityHash: string;
   time: string;
-  dateGroup: 'TODAY' | 'YESTERDAY';
-  image: any;
+  recordedAt: string;
+  dateGroup: 'TODAY' | 'YESTERDAY' | 'EARLIER';
+  photoUrl?: string | null;
   nodeColor: 'orange' | 'green';
 }
 
 type RecordFilterOption = 'All' | 'Original' | 'Correction' | 'Flagged';
 
-const PREVIEW_RECORDS: LedgerRecordPreview[] = [
-  {
-    id: 'record-preview-1',
-    traceId: 'TR-0053',
-    type: 'Correction',
-    title: 'Correction Record',
-    crop: 'Tomato',
-    farmer: 'Priya Kumari',
-    time: '10:15 AM',
-    dateGroup: 'TODAY',
-    image: require('@/assets/images/supplier_tomato_seeds.jpg'),
-    nodeColor: 'orange',
-  },
-  {
-    id: 'record-preview-2',
-    traceId: 'TR-0051',
-    type: 'Original',
-    title: 'Fertilizer Applied',
-    crop: 'Tomato',
-    farmer: 'Priya Kumari',
-    time: '09:20 AM',
-    dateGroup: 'TODAY',
-    image: require('@/assets/images/supplier_tomato_seeds.jpg'),
-    nodeColor: 'green',
-  },
-  {
-    id: 'record-preview-3',
-    traceId: 'TR-0049',
-    type: 'Original',
-    isFlagged: true,
-    title: 'Watering',
-    crop: 'Cabbage',
-    farmer: 'Roshan Silva',
-    time: '07:45 AM',
-    dateGroup: 'TODAY',
-    image: require('@/assets/images/auth_sprouts.jpg'),
-    nodeColor: 'orange',
-  },
-  {
-    id: 'record-preview-4',
-    traceId: 'TR-0046',
-    type: 'Original',
-    title: 'Harvest Logged',
-    crop: 'Broccoli',
-    farmer: 'Amali Fernando',
-    time: '05:30 PM',
-    dateGroup: 'YESTERDAY',
-    image: require('@/assets/images/farm_card_bg.jpg'),
-    nodeColor: 'green',
-  },
-  {
-    id: 'record-preview-5',
-    traceId: 'TR-0044',
-    type: 'Original',
-    title: 'Pest Inspection',
-    crop: 'Cabbage',
-    farmer: 'Roshan Silva',
-    time: '11:10 AM',
-    dateGroup: 'YESTERDAY',
-    image: require('@/assets/images/auth_sprouts.jpg'),
-    nodeColor: 'green',
-  },
-];
+function formatActivityTitle(raw?: string | null, isCorrection?: boolean): string {
+  if (isCorrection) return 'Correction Record';
+  if (!raw) return 'Cultivation Record';
+  return raw
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
-const RECORD_FILTERS: { label: RecordFilterOption; count?: number }[] = [
-  { label: 'All' },
-  { label: 'Original' },
-  { label: 'Correction' },
-  { label: 'Flagged', count: 1 },
-];
+function getDateGroup(dateStr?: string): 'TODAY' | 'YESTERDAY' | 'EARLIER' {
+  if (!dateStr) return 'EARLIER';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return 'EARLIER';
+
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const yesterdayStart = todayStart - 24 * 60 * 60 * 1000;
+  const itemTime = d.getTime();
+
+  if (itemTime >= todayStart) return 'TODAY';
+  if (itemTime >= yesterdayStart) return 'YESTERDAY';
+  return 'EARLIER';
+}
+
+function formatTimeOrDate(dateStr?: string, group?: 'TODAY' | 'YESTERDAY' | 'EARLIER'): string {
+  if (!dateStr) return 'Recent';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return 'Recent';
+  if (group === 'EARLIER') {
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  }
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
 
 export default function AdminRecordsScreen() {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
 
+  const [records, setRecords] = useState<LedgerRecordItem[]>([]);
+  const [totalSeasonCount, setTotalSeasonCount] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<RecordFilterOption>('All');
+
+  const loadRecords = useCallback(async () => {
+    try {
+      const [recordsRes, countRes] = await Promise.all([
+        supabase
+          .from('cultivation_records')
+          .select(
+            'id, trace_id, stage, activity_type, notes, photo_url, location_name, recorded_at, is_correction, integrity_hash, farmer:profiles!cultivation_records_farmer_id_fkey(full_name, farm_name), harvest:harvests(crop_name)'
+          )
+          .order('recorded_at', { ascending: false })
+          .limit(100),
+        supabase
+          .from('cultivation_records')
+          .select('id', { count: 'exact', head: true }),
+      ]);
+
+      if (!recordsRes.error && Array.isArray(recordsRes.data)) {
+        const mapped: LedgerRecordItem[] = recordsRes.data.map((row: any) => {
+          const isCorrection = Boolean(row.is_correction);
+          const hash = String(row.integrity_hash || '').trim();
+          const hasValidHash = hash.length >= 8 && hash !== 'UNHASHED_LEGACY';
+          const dateGroup = getDateGroup(row.recorded_at);
+
+          return {
+            id: row.id,
+            traceId: row.trace_id || 'TR-LOG',
+            type: isCorrection ? 'Correction' : 'Original',
+            isFlagged: !hasValidHash,
+            title: formatActivityTitle(row.activity_type, isCorrection),
+            stage: row.stage ? formatActivityTitle(row.stage, false) : 'Cultivation',
+            crop: row.harvest?.crop_name || 'Crop',
+            farmer: row.farmer?.farm_name || row.farmer?.full_name || 'Farmer',
+            location: row.location_name || 'Farm Plot',
+            notes: row.notes || undefined,
+            integrityHash: hash || 'MISSING',
+            time: formatTimeOrDate(row.recorded_at, dateGroup),
+            recordedAt: row.recorded_at,
+            dateGroup,
+            photoUrl: row.photo_url,
+            nodeColor: isCorrection || !hasValidHash ? 'orange' : 'green',
+          };
+        });
+
+        setRecords(mapped);
+        setTotalSeasonCount(countRes.count ?? mapped.length);
+      }
+    } catch (err) {
+      console.warn('[AdminRecords] Failed to load cultivation records:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRecords();
+  }, [loadRecords]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadRecords();
+  };
 
   const handleClearFilters = () => {
     setSearchQuery('');
     setSelectedFilter('All');
   };
 
-  // Filter records matching both search (traceId, farmer, crop, title) and category chip
+  const handleInspectRecord = (item: LedgerRecordItem) => {
+    Alert.alert(
+      `${item.traceId} • ${item.title}`,
+      [
+        `Crop: ${item.crop}`,
+        `Stage: ${item.stage}`,
+        `Farmer: ${item.farmer}`,
+        `Location: ${item.location}`,
+        item.notes ? `Notes: ${item.notes}` : null,
+        `Integrity Hash: ${item.integrityHash.slice(0, 18)}...`,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    );
+  };
+
+  const { todayCount, correctionsCount, flaggedCount, verifiedPct } = useMemo(() => {
+    const todayTotal = records.filter((r) => r.dateGroup === 'TODAY').length;
+    const correctionsTotal = records.filter((r) => r.type === 'Correction').length;
+    const flaggedTotal = records.filter((r) => r.isFlagged).length;
+    const pct =
+      records.length === 0
+        ? '100%'
+        : `${(((records.length - flaggedTotal) / records.length) * 100).toFixed(1)}%`;
+
+    return {
+      todayCount: todayTotal,
+      correctionsCount: correctionsTotal,
+      flaggedCount: flaggedTotal,
+      verifiedPct: pct,
+    };
+  }, [records]);
+
+  const recordFilters: { label: RecordFilterOption; count?: number }[] = [
+    { label: 'All' },
+    { label: 'Original' },
+    { label: 'Correction' },
+    { label: 'Flagged', count: flaggedCount > 0 ? flaggedCount : undefined },
+  ];
+
   const filteredRecords = useMemo(() => {
     const trimmed = searchQuery.trim().toLowerCase();
 
-    return PREVIEW_RECORDS.filter((rec) => {
-      // Filter tab check
+    return records.filter((rec) => {
       if (selectedFilter === 'Original' && rec.type !== 'Original') return false;
       if (selectedFilter === 'Correction' && rec.type !== 'Correction') return false;
       if (selectedFilter === 'Flagged' && !rec.isFlagged) return false;
 
-      // Text query check
       if (!trimmed) return true;
       const matchesTraceId = rec.traceId.toLowerCase().includes(trimmed);
       const matchesFarmer = rec.farmer.toLowerCase().includes(trimmed);
@@ -136,9 +212,8 @@ export default function AdminRecordsScreen() {
 
       return matchesTraceId || matchesFarmer || matchesCrop || matchesTitle;
     });
-  }, [searchQuery, selectedFilter]);
+  }, [records, searchQuery, selectedFilter]);
 
-  // Group filtered records into Today and Yesterday sections
   const todayRecords = useMemo(
     () => filteredRecords.filter((r) => r.dateGroup === 'TODAY'),
     [filteredRecords]
@@ -147,6 +222,144 @@ export default function AdminRecordsScreen() {
     () => filteredRecords.filter((r) => r.dateGroup === 'YESTERDAY'),
     [filteredRecords]
   );
+  const earlierRecords = useMemo(
+    () => filteredRecords.filter((r) => r.dateGroup === 'EARLIER'),
+    [filteredRecords]
+  );
+
+  const renderRecordGroup = (
+    groupTitle: string,
+    iconName: keyof typeof MaterialCommunityIcons.glyphMap,
+    iconColor: string,
+    items: LedgerRecordItem[]
+  ) => {
+    if (items.length === 0) return null;
+    return (
+      <View style={styles.dateGroupBlock}>
+        <View style={styles.dateGroupHeaderRow}>
+          <MaterialCommunityIcons name={iconName} size={13} color={iconColor} />
+          <Text style={[styles.dateGroupHeaderText, { color: isDark ? '#A2BBA6' : '#8B9B8E' }]}>
+            {groupTitle}
+          </Text>
+          <View style={[styles.dateGroupRule, { backgroundColor: isDark ? '#283D2C' : '#E2E7E0' }]} />
+        </View>
+
+        <View style={styles.timelineList}>
+          <View
+            style={[
+              styles.timelineConnectingLine,
+              { backgroundColor: isDark ? '#283D2C' : '#DDE3DA' },
+            ]}
+          />
+
+          {items.map((item) => (
+            <View key={item.id} style={styles.recordTimelineRow}>
+              <View
+                style={[
+                  styles.timelineNode,
+                  {
+                    backgroundColor:
+                      item.nodeColor === 'orange' ? '#E66926' : '#2E7D32',
+                  },
+                ]}
+              />
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => handleInspectRecord(item)}
+                style={[
+                  styles.recordCard,
+                  { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+                ]}
+                accessibilityLabel={`${item.title}, ${item.crop}, ${item.farmer}`}
+              >
+                <View style={styles.thumbnailWrapper}>
+                  <Image
+                    source={
+                      item.photoUrl && item.photoUrl.startsWith('http')
+                        ? { uri: item.photoUrl }
+                        : require('@/assets/images/auth_sprouts.jpg')
+                    }
+                    style={styles.recordThumbnail}
+                  />
+                  <View style={styles.thumbnailCameraPill}>
+                    <Feather name="camera" size={10} color="#FFFFFF" />
+                  </View>
+                </View>
+
+                <View style={styles.recordInfoCol}>
+                  <View style={styles.recordMetaTopRow}>
+                    <Text style={[styles.traceIdText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
+                      {item.traceId}
+                    </Text>
+                    <View
+                      style={[
+                        styles.typeBadge,
+                        item.type === 'Correction'
+                          ? styles.typeBadgeCorrection
+                          : styles.typeBadgeOriginal,
+                      ]}
+                    >
+                      {item.type === 'Correction' ? (
+                        <MaterialCommunityIcons
+                          name="gas-station-outline"
+                          size={10}
+                          color="#C45A1A"
+                        />
+                      ) : (
+                        <MaterialCommunityIcons
+                          name="check-circle-outline"
+                          size={10}
+                          color="#3E6B47"
+                        />
+                      )}
+                      <Text
+                        style={[
+                          styles.typeBadgeText,
+                          item.type === 'Correction'
+                            ? styles.typeBadgeTextCorrection
+                            : styles.typeBadgeTextOriginal,
+                        ]}
+                      >
+                        {item.type}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text
+                    style={[styles.recordTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
+                    numberOfLines={1}
+                  >
+                    {item.title}
+                  </Text>
+
+                  <Text
+                    style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}
+                    numberOfLines={1}
+                  >
+                    {item.crop} • {item.farmer} • {item.time}
+                  </Text>
+                </View>
+
+                <View style={styles.recordRightCol}>
+                  {item.isFlagged && (
+                    <View style={styles.flaggedIconCircle}>
+                      <Feather name="bell" size={12} color="#E66926" />
+                    </View>
+                  )}
+                  <Feather
+                    name="chevron-right"
+                    size={16}
+                    color={isDark ? '#738C77' : '#94A396'}
+                  />
+                </View>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0E1710' : '#F8F5F0' }]}>
@@ -160,6 +373,9 @@ export default function AdminRecordsScreen() {
             paddingBottom: insets.bottom + 120,
           },
         ]}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -181,11 +397,10 @@ export default function AdminRecordsScreen() {
             </Text>
           </View>
 
-          {/* Decorative Action Button */}
           <TouchableOpacity
             style={[styles.leafCircleButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
             activeOpacity={0.7}
-            disabled={true}
+            onPress={() => router.replace('/(admin)/reports' as any)}
             accessibilityLabel="Cultivation reports"
           >
             <MaterialCommunityIcons
@@ -196,10 +411,10 @@ export default function AdminRecordsScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Design Preview Notice Banner */}
-        <View style={styles.previewNoticeBadge}>
-          <MaterialCommunityIcons name="information-outline" size={14} color="#E68A28" />
-          <Text style={styles.previewNoticeText}>Design preview — sample data</Text>
+        {/* Live Connection Notice Banner */}
+        <View style={styles.liveNoticeBadge}>
+          <View style={styles.liveDot} />
+          <Text style={styles.liveNoticeText}>Connected to Supabase • Live Ledger</Text>
         </View>
 
         {/* Hero Card: Cultivation Records Summary */}
@@ -213,43 +428,48 @@ export default function AdminRecordsScreen() {
               colors={['rgba(16, 40, 22, 0.45)', 'rgba(10, 25, 14, 0.88)']}
               style={styles.heroGradient}
             >
-              {/* Top Row: Metric & Chain Status Pill */}
               <View style={styles.heroTopRow}>
                 <View>
                   <Text style={styles.recordsMetricLabel}>Records this season</Text>
                   <View style={styles.recordsMetricRow}>
-                    <Text style={styles.recordsCountNumber}>1,284</Text>
-                    <Text style={styles.recordsCountSubtext}>+5 today</Text>
+                    <Text style={styles.recordsCountNumber}>
+                      {loading ? '—' : totalSeasonCount.toLocaleString()}
+                    </Text>
+                    <Text style={styles.recordsCountSubtext}>
+                      +{todayCount} today
+                    </Text>
                   </View>
                 </View>
 
-                {/* Chain intact pill badge */}
                 <View style={styles.chainStatusPill}>
-                  <View style={styles.chainDot} />
-                  <Text style={styles.chainStatusText}>Chain intact</Text>
+                  <View
+                    style={[
+                      styles.chainDot,
+                      flaggedCount > 0 && { backgroundColor: '#F59E0B' },
+                    ]}
+                  />
+                  <Text style={styles.chainStatusText}>
+                    {flaggedCount > 0 ? `${flaggedCount} flagged` : 'Chain intact'}
+                  </Text>
                 </View>
               </View>
 
-              {/* Stats Shelf */}
               <View style={styles.recordsShelf}>
-                {/* Verified */}
                 <View style={styles.recordStatCol}>
                   <MaterialCommunityIcons name="shield-check" size={15} color="#A6C0A1" />
-                  <Text style={styles.recordStatNumber}>99.6%</Text>
+                  <Text style={styles.recordStatNumber}>{loading ? '—' : verifiedPct}</Text>
                   <Text style={styles.recordStatLabel}>Verified</Text>
                 </View>
 
-                {/* Corrections */}
                 <View style={styles.recordStatCol}>
                   <MaterialCommunityIcons name="file-document-edit-outline" size={15} color="#A6C0A1" />
-                  <Text style={styles.recordStatNumber}>1</Text>
+                  <Text style={styles.recordStatNumber}>{loading ? '—' : correctionsCount}</Text>
                   <Text style={styles.recordStatLabel}>Corrections</Text>
                 </View>
 
-                {/* Flagged */}
                 <View style={styles.recordStatCol}>
                   <MaterialCommunityIcons name="bell-ring-outline" size={15} color="#A6C0A1" />
-                  <Text style={styles.recordStatNumber}>1</Text>
+                  <Text style={styles.recordStatNumber}>{loading ? '—' : flaggedCount}</Text>
                   <Text style={styles.recordStatLabel}>Flagged</Text>
                 </View>
               </View>
@@ -257,7 +477,7 @@ export default function AdminRecordsScreen() {
           </ImageBackground>
         </View>
 
-        {/* Immutability Banner (Records cannot be edited or deleted) */}
+        {/* Immutability Banner */}
         <View style={[styles.immutabilityBanner, { backgroundColor: isDark ? '#1C3122' : '#1E3523' }]}>
           <View style={styles.immutabilityIconCircle}>
             <MaterialCommunityIcons name="shield-lock-outline" size={18} color="#FFFFFF" />
@@ -274,7 +494,6 @@ export default function AdminRecordsScreen() {
             Activity ledger
           </Text>
 
-          {/* Search Input Bar */}
           <View
             style={[
               styles.searchBarWrapper,
@@ -316,13 +535,12 @@ export default function AdminRecordsScreen() {
             )}
           </View>
 
-          {/* Filter Chips Bar */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRowContainer}
           >
-            {RECORD_FILTERS.map((filter) => {
+            {recordFilters.map((filter) => {
               const isSelected = selectedFilter === filter.label;
               return (
                 <TouchableOpacity
@@ -361,257 +579,18 @@ export default function AdminRecordsScreen() {
             })}
           </ScrollView>
 
-          {/* Timeline Ledger Content */}
-          {filteredRecords.length > 0 ? (
+          {loading ? (
+            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+              <ActivityIndicator size="small" color={theme.primary} />
+              <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C', marginTop: 10, marginBottom: 0 }]}>
+                Loading cultivation records from Supabase...
+              </Text>
+            </View>
+          ) : filteredRecords.length > 0 ? (
             <View style={styles.timelineWrapper}>
-              {/* Group 1: TODAY */}
-              {todayRecords.length > 0 && (
-                <View style={styles.dateGroupBlock}>
-                  <View style={styles.dateGroupHeaderRow}>
-                    <MaterialCommunityIcons name="white-balance-sunny" size={13} color="#E68A28" />
-                    <Text style={[styles.dateGroupHeaderText, { color: isDark ? '#A2BBA6' : '#8B9B8E' }]}>
-                      TODAY
-                    </Text>
-                    <View style={[styles.dateGroupRule, { backgroundColor: isDark ? '#283D2C' : '#E2E7E0' }]} />
-                  </View>
-
-                  <View style={styles.timelineList}>
-                    {/* Vertical connecting line */}
-                    <View
-                      style={[
-                        styles.timelineConnectingLine,
-                        { backgroundColor: isDark ? '#283D2C' : '#DDE3DA' },
-                      ]}
-                    />
-
-                    {todayRecords.map((item) => (
-                      <View key={item.id} style={styles.recordTimelineRow}>
-                        {/* Node circle */}
-                        <View
-                          style={[
-                            styles.timelineNode,
-                            {
-                              backgroundColor:
-                                item.nodeColor === 'orange' ? '#E66926' : '#2E7D32',
-                            },
-                          ]}
-                        />
-
-                        {/* Card */}
-                        <TouchableOpacity
-                          activeOpacity={0.85}
-                          disabled={true}
-                          style={[
-                            styles.recordCard,
-                            { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                          ]}
-                          accessibilityLabel={`${item.title}, ${item.crop}, ${item.farmer}. Details under development`}
-                        >
-                          <View style={styles.thumbnailWrapper}>
-                            <Image source={item.image} style={styles.recordThumbnail} />
-                            <View style={styles.thumbnailCameraPill}>
-                              <Feather name="camera" size={10} color="#FFFFFF" />
-                            </View>
-                          </View>
-
-                          <View style={styles.recordInfoCol}>
-                            {/* Meta Top: Trace ID & Badge */}
-                            <View style={styles.recordMetaTopRow}>
-                              <Text style={[styles.traceIdText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                                {item.traceId}
-                              </Text>
-                              <View
-                                style={[
-                                  styles.typeBadge,
-                                  item.type === 'Correction'
-                                    ? styles.typeBadgeCorrection
-                                    : styles.typeBadgeOriginal,
-                                ]}
-                              >
-                                {item.type === 'Correction' ? (
-                                  <MaterialCommunityIcons
-                                    name="gas-station-outline"
-                                    size={10}
-                                    color="#C45A1A"
-                                  />
-                                ) : (
-                                  <MaterialCommunityIcons
-                                    name="check-circle-outline"
-                                    size={10}
-                                    color="#3E6B47"
-                                  />
-                                )}
-                                <Text
-                                  style={[
-                                    styles.typeBadgeText,
-                                    item.type === 'Correction'
-                                      ? styles.typeBadgeTextCorrection
-                                      : styles.typeBadgeTextOriginal,
-                                  ]}
-                                >
-                                  {item.type}
-                                </Text>
-                              </View>
-                            </View>
-
-                            {/* Title */}
-                            <Text
-                              style={[styles.recordTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                              numberOfLines={1}
-                            >
-                              {item.title}
-                            </Text>
-
-                            {/* Subtitle */}
-                            <Text
-                              style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}
-                              numberOfLines={1}
-                            >
-                              {item.crop} • {item.farmer} • {item.time}
-                            </Text>
-                          </View>
-
-                          {/* Right Alert or Chevron Icon */}
-                          <View style={styles.recordRightCol}>
-                            {item.isFlagged && (
-                              <View style={styles.flaggedIconCircle}>
-                                <Feather name="bell" size={12} color="#E66926" />
-                              </View>
-                            )}
-                            <Feather
-                              name="chevron-right"
-                              size={16}
-                              color={isDark ? '#738C77' : '#94A396'}
-                            />
-                          </View>
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              )}
-
-              {/* Group 2: YESTERDAY */}
-              {yesterdayRecords.length > 0 && (
-                <View style={styles.dateGroupBlock}>
-                  <View style={styles.dateGroupHeaderRow}>
-                    <MaterialCommunityIcons name="weather-sunset" size={13} color="#8B9B8E" />
-                    <Text style={[styles.dateGroupHeaderText, { color: isDark ? '#A2BBA6' : '#8B9B8E' }]}>
-                      YESTERDAY
-                    </Text>
-                    <View style={[styles.dateGroupRule, { backgroundColor: isDark ? '#283D2C' : '#E2E7E0' }]} />
-                  </View>
-
-                  <View style={styles.timelineList}>
-                    {/* Vertical connecting line */}
-                    <View
-                      style={[
-                        styles.timelineConnectingLine,
-                        { backgroundColor: isDark ? '#283D2C' : '#DDE3DA' },
-                      ]}
-                    />
-
-                    {yesterdayRecords.map((item) => (
-                      <View key={item.id} style={styles.recordTimelineRow}>
-                        {/* Node circle */}
-                        <View
-                          style={[
-                            styles.timelineNode,
-                            {
-                              backgroundColor:
-                                item.nodeColor === 'orange' ? '#E66926' : '#2E7D32',
-                            },
-                          ]}
-                        />
-
-                        {/* Card */}
-                        <TouchableOpacity
-                          activeOpacity={0.85}
-                          disabled={true}
-                          style={[
-                            styles.recordCard,
-                            { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                          ]}
-                          accessibilityLabel={`${item.title}, ${item.crop}, ${item.farmer}. Details under development`}
-                        >
-                          <View style={styles.thumbnailWrapper}>
-                            <Image source={item.image} style={styles.recordThumbnail} />
-                            <View style={styles.thumbnailCameraPill}>
-                              <Feather name="camera" size={10} color="#FFFFFF" />
-                            </View>
-                          </View>
-
-                          <View style={styles.recordInfoCol}>
-                            {/* Meta Top: Trace ID & Badge */}
-                            <View style={styles.recordMetaTopRow}>
-                              <Text style={[styles.traceIdText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                                {item.traceId}
-                              </Text>
-                              <View
-                                style={[
-                                  styles.typeBadge,
-                                  item.type === 'Correction'
-                                    ? styles.typeBadgeCorrection
-                                    : styles.typeBadgeOriginal,
-                                ]}
-                              >
-                                {item.type === 'Correction' ? (
-                                  <MaterialCommunityIcons
-                                    name="gas-station-outline"
-                                    size={10}
-                                    color="#C45A1A"
-                                  />
-                                ) : (
-                                  <MaterialCommunityIcons
-                                    name="check-circle-outline"
-                                    size={10}
-                                    color="#3E6B47"
-                                  />
-                                )}
-                                <Text
-                                  style={[
-                                    styles.typeBadgeText,
-                                    item.type === 'Correction'
-                                      ? styles.typeBadgeTextCorrection
-                                      : styles.typeBadgeTextOriginal,
-                                  ]}
-                                >
-                                  {item.type}
-                                </Text>
-                              </View>
-                            </View>
-
-                            {/* Title */}
-                            <Text
-                              style={[styles.recordTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                              numberOfLines={1}
-                            >
-                              {item.title}
-                            </Text>
-
-                            {/* Subtitle */}
-                            <Text
-                              style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}
-                              numberOfLines={1}
-                            >
-                              {item.crop} • {item.farmer} • {item.time}
-                            </Text>
-                          </View>
-
-                          {/* Right Chevron Icon */}
-                          <View style={styles.recordRightCol}>
-                            <Feather
-                              name="chevron-right"
-                              size={16}
-                              color={isDark ? '#738C77' : '#94A396'}
-                            />
-                          </View>
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              )}
+              {renderRecordGroup('TODAY', 'white-balance-sunny', '#E68A28', todayRecords)}
+              {renderRecordGroup('YESTERDAY', 'weather-sunset', '#8B9B8E', yesterdayRecords)}
+              {renderRecordGroup('EARLIER', 'calendar-clock', '#8B9B8E', earlierRecords)}
             </View>
           ) : (
             <View
@@ -654,7 +633,6 @@ export default function AdminRecordsScreen() {
         </View>
       </ScrollView>
 
-      {/* 5-Tab Floating Shell with Records Active */}
       <AdminTabBar activeTab="records" />
     </View>
   );
@@ -703,21 +681,29 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-  previewNoticeBadge: {
+  liveNoticeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(230, 138, 40, 0.12)',
+    backgroundColor: '#E7EFE7',
+    borderWidth: 1,
+    borderColor: '#CFDEC0',
     paddingVertical: 5,
     paddingHorizontal: 12,
     borderRadius: radius.full,
     marginVertical: spacing.sm,
     alignSelf: 'flex-start',
   },
-  previewNoticeText: {
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#2E7D32',
+  },
+  liveNoticeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#D97706',
+    color: '#3E6646',
   },
   heroCardContainer: {
     borderRadius: 22,
