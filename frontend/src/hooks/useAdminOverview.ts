@@ -8,6 +8,16 @@ import { adminService, AdminOverviewSnapshot } from '../services/admin.service';
 
 /** Bursts of changes (e.g. a batch of synced records) collapse into one refetch. */
 const REFETCH_DEBOUNCE_MS = 800;
+/** Safety-net polling: frequent while realtime is down, occasional while it is live. */
+const POLL_OFFLINE_MS = 15_000;
+const POLL_LIVE_MS = 60_000;
+
+/** Milliseconds until the next local midnight (plus a small margin). */
+function msUntilNextMidnight(): number {
+  const next = new Date();
+  next.setHours(24, 0, 1, 0);
+  return Math.max(1000, next.getTime() - Date.now());
+}
 
 export function useAdminOverview() {
   const [data, setData] = useState<AdminOverviewSnapshot | null>(null);
@@ -63,7 +73,12 @@ export function useAdminOverview() {
     // Initial fetch runs as a callback (not synchronously in the effect body).
     const initialLoad = setTimeout(load, 0);
 
-    const unsubscribe = adminService.subscribeToOverviewChanges(scheduleRefetch, setIsLive);
+    let hasConnectedBefore = false;
+    const unsubscribe = adminService.subscribeToOverviewChanges(scheduleRefetch, (connected) => {
+      setIsLive(connected);
+      if (connected && hasConnectedBefore) scheduleRefetch();
+      if (connected) hasConnectedBefore = true;
+    });
 
     // Realtime events are missed while the app is backgrounded; catch up on return.
     const appStateSub = AppState.addEventListener('change', (state) => {
@@ -78,6 +93,28 @@ export function useAdminOverview() {
       appStateSub.remove();
     };
   }, [load, scheduleRefetch]);
+
+  // Keep the Platform Activity counters fresh even if a realtime event is
+  // missed or the channel is down.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') load();
+    }, isLive ? POLL_LIVE_MS : POLL_OFFLINE_MS);
+    return () => clearInterval(interval);
+  }, [isLive, load]);
+
+  // "Records Today" starts from local midnight; refetch when the day rolls over.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      timer = setTimeout(() => {
+        load();
+        arm();
+      }, msUntilNextMidnight());
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, [load]);
 
   return { data, isLoading, isRefreshing, isLive, error, refresh };
 }

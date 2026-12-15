@@ -25,10 +25,10 @@ export default function AdminOverviewScreen() {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
-  const { data, isRefreshing, isLive, refresh } = useAdminOverview();
+  const { data, isRefreshing, isLive, error, refresh } = useAdminOverview();
   const stats = data?.stats;
   const needsAttention = (stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0) > 0;
-  const activityDays = data?.activityAnalysis.dailyRecords ?? [];
+  const activityDays = data?.activityAnalysis?.dailyRecords ?? [];
   const peakActivity = activityDays.reduce(
     (peak, day) => (day.records > peak.records ? day : peak),
     { date: '', records: 0, corrections: 0 }
@@ -250,8 +250,10 @@ export default function AdminOverviewScreen() {
                   Crop activity · Last 7 days
                 </Text>
                 <Text style={[styles.analysisSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                  {formatCount(data?.activityAnalysis.totalRecords)} records ·{' '}
-                  {weeklyCorrections.toLocaleString()} corrections
+                  {formatCount(data?.activityAnalysis?.totalRecords)} records ·{' '}
+                  {data?.activityAnalysis
+                    ? `${weeklyCorrections.toLocaleString()} corrections`
+                    : 'correction analysis unavailable'}
                 </Text>
               </View>
               <View style={[styles.analysisLiveBadge, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
@@ -313,7 +315,9 @@ export default function AdminOverviewScreen() {
               </>
             ) : (
               <Text style={[styles.analysisSubtitle, styles.analysisEmpty, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                Activity analysis is loading.
+                {data?.activityAnalysisError
+                  ? 'Daily analysis is unavailable. The live platform counters remain active.'
+                  : 'Activity analysis is loading.'}
               </Text>
             )}
 
@@ -333,6 +337,11 @@ export default function AdminOverviewScreen() {
             </View>
           </View>
         </View>
+        {error && (
+          <Text style={styles.overviewError}>
+            Could not refresh platform counters: {error}
+          </Text>
+        )}
       </ScrollView>
 
       {/* 5-Tab Floating Shell (Decorative with Overview active) */}
@@ -664,6 +673,11 @@ const styles = StyleSheet.create({
   },
   analysisEmpty: {
     marginTop: spacing.md,
+  },
+  overviewError: {
+    color: '#D97706',
+    fontSize: 12,
+    marginBottom: spacing.md,
   },
   analysisFooter: {
     flexDirection: 'row',

@@ -28,7 +28,8 @@ export interface AdminOverviewSnapshot {
       records: number;
       corrections: number;
     }[];
-  };
+  } | null;
+  activityAnalysisError?: string;
   recentRecords: {
     id: string;
     traceId: string;
@@ -368,10 +369,18 @@ class AdminService {
       }),
     ]);
 
-    const { data, error } = snapshotRes;
-    if (error) throw new Error(error.message);
+    let { data } = snapshotRes;
+    const { error } = snapshotRes;
+    if (error) {
+      // The RPC is missing when migration 034 hasn't been applied (PGRST202) or
+      // can fail on its own; count the tables directly (admin RLS allows it).
+      console.warn('[adminService] admin_overview_snapshot failed, using direct counts:', error.message);
+      data = { generated_at: new Date().toISOString(), stats: await this.countOverviewStats(since) };
+    }
 
-    if (activityRes.error) throw new Error(activityRes.error.message);
+    if (activityRes.error) {
+      console.warn('[adminService] admin_platform_activity_analysis failed:', activityRes.error.message);
+    }
 
     const raw = (data ?? {}) as any;
     const activity = (activityRes.data ?? {}) as any;
@@ -392,17 +401,20 @@ class AdminService {
         pendingVerifications: n(s.pending_verifications),
         openDisputes: n(s.open_disputes),
       },
-      activityAnalysis: {
-        generatedAt: activity.generated_at ?? new Date().toISOString(),
-        totalRecords: n(activity.total_records),
-        dailyRecords: (Array.isArray(activity.daily_records) ? activity.daily_records : []).map(
-          (day: any) => ({
-            date: String(day.date),
-            records: n(day.records),
-            corrections: n(day.corrections),
-          })
-        ),
-      },
+      activityAnalysis: activityRes.error
+        ? null
+        : {
+            generatedAt: activity.generated_at ?? new Date().toISOString(),
+            totalRecords: n(activity.total_records),
+            dailyRecords: (Array.isArray(activity.daily_records) ? activity.daily_records : []).map(
+              (day: any) => ({
+                date: String(day.date),
+                records: n(day.records),
+                corrections: n(day.corrections),
+              })
+            ),
+          },
+      activityAnalysisError: activityRes.error?.message,
       recentRecords: (Array.isArray(raw.recent_records) ? raw.recent_records : []).map((r: any) => ({
         id: r.id,
         traceId: r.trace_id,
@@ -426,6 +438,51 @@ class AdminService {
         })
       ),
     };
+  }
+
+  /**
+   * Overview stats counted straight from the tables, with the same filters as
+   * `admin_overview_snapshot`. Returns snake_case keys like the RPC.
+   * Throws if every count fails (e.g. the session is not an admin).
+   */
+  private async countOverviewStats(since: string): Promise<Record<string, number>> {
+    const count = async (
+      table: string,
+      filter: (q: any) => any = (q) => q
+    ): Promise<number | null> => {
+      const { count: c, error } = await filter(
+        supabase.from(table).select('*', { count: 'exact', head: true })
+      );
+      if (error) {
+        console.warn(`[adminService] count ${table} failed:`, error.message);
+        return null;
+      }
+      return c ?? 0;
+    };
+
+    const entries: [string, Promise<number | null>][] = [
+      ['farmers', count('profiles', (q) => q.eq('role', 'farmer'))],
+      ['buyers', count('profiles', (q) => q.eq('role', 'buyer'))],
+      ['suppliers', count('profiles', (q) => q.eq('role', 'supplier'))],
+      ['records', count('cultivation_records')],
+      ['records_today', count('cultivation_records', (q) => q.gte('recorded_at', since))],
+      ['active_journeys', count('harvests', (q) => q.eq('status', 'active'))],
+      ['active_contracts', count('buyback_agreements', (q) => q.eq('status', 'active'))],
+      ['listed_harvests', count('harvests', (q) => q.eq('is_listed', true))],
+      ['pending_verifications', count('verification_requests', (q) => q.eq('status', 'pending'))],
+      ['open_disputes', count('disputes', (q) => q.in('status', ['open', 'under_investigation']))],
+    ];
+
+    const values = await Promise.all(entries.map(([, p]) => p));
+    if (values.every((v) => v === null)) {
+      throw new Error('Could not read platform counts. Make sure you are signed in as the admin.');
+    }
+
+    const stats: Record<string, number> = {};
+    entries.forEach(([key], i) => {
+      stats[key] = values[i] ?? 0;
+    });
+    return stats;
   }
 
   /**
