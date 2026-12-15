@@ -227,7 +227,10 @@ export interface AdminMemberItem {
   role: UserRole;
   fullName: string;
   farmName?: string;
+  /** Buyer / supplier company, or the farm name from farmer_profiles (migration 039). */
+  businessName?: string;
   email?: string;
+  phone?: string;
   district?: string;
   province?: string;
   avatarUrl?: string;
@@ -250,6 +253,9 @@ export interface AdminMembersResult {
   };
   /** How many members match the current search / role filter. */
   matched: number;
+  /** Matching members per role, for the group headers. */
+  matchedByRole: Record<'farmer' | 'buyer' | 'supplier', number>;
+  /** Every matching member, ordered farmers → buyers → suppliers, then most recently active. */
   members: AdminMemberItem[];
 }
 
@@ -497,7 +503,8 @@ class AdminService {
 
   /**
    * Live member list for the Users screen via the `admin_members` RPC
-   * (migration 036). Throws on failure; no sample data is substituted.
+   * (migrations 037, 039). Returns every matching member unless `limit` is
+   * given. Throws on failure; no sample data is substituted.
    */
   async getMembers(
     opts: { role?: UserRole | 'all'; search?: string; limit?: number } = {}
@@ -505,13 +512,21 @@ class AdminService {
     const { data, error } = await supabase.rpc('admin_members', {
       p_role: opts.role && opts.role !== 'all' ? opts.role : null,
       p_search: opts.search?.trim() || null,
-      p_limit: opts.limit ?? 100,
+      p_limit: opts.limit ?? null,
     });
     if (error) throw new Error(error.message);
 
     const raw = (data ?? {}) as any;
     const c = raw.counts ?? {};
+    const rawMembers: any[] = Array.isArray(raw.members) ? raw.members : [];
+    const byRole = raw.matched_by_role;
+    const countRole = (role: string) => rawMembers.filter((m) => m.role === role).length;
     return {
+      matchedByRole: {
+        farmer: byRole ? toNum(byRole.farmer) : countRole('farmer'),
+        buyer: byRole ? toNum(byRole.buyer) : countRole('buyer'),
+        supplier: byRole ? toNum(byRole.supplier) : countRole('supplier'),
+      },
       generatedAt: raw.generated_at ?? new Date().toISOString(),
       counts: {
         total: toNum(c.total),
@@ -522,12 +537,14 @@ class AdminService {
         joinedLast7Days: toNum(c.joined_7d),
       },
       matched: toNum(raw.matched),
-      members: (Array.isArray(raw.members) ? raw.members : []).map((m: any) => ({
+      members: rawMembers.map((m: any) => ({
         id: m.id,
         role: m.role as UserRole,
         fullName: m.full_name || 'Unnamed user',
         farmName: m.farm_name || undefined,
+        businessName: m.business_name || undefined,
         email: m.email || undefined,
+        phone: m.phone || undefined,
         district: m.district || undefined,
         province: m.province || undefined,
         avatarUrl: m.avatar_url || undefined,

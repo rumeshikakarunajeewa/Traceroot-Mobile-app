@@ -32,6 +32,21 @@ const ROLE_FILTERS: { label: string; value: RoleFilterOption }[] = [
   { label: 'Suppliers', value: 'supplier' },
 ];
 
+type MemberRole = 'farmer' | 'buyer' | 'supplier';
+
+/** The three groups "All members" is split into, in display order. */
+const ROLE_GROUPS: {
+  role: MemberRole;
+  label: string;
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  tint: string;
+  countKey: 'farmers' | 'buyers' | 'suppliers';
+}[] = [
+  { role: 'farmer', label: 'Farmers', icon: 'sprout', tint: '#2E7D32', countKey: 'farmers' },
+  { role: 'buyer', label: 'Buyers', icon: 'crown-outline', tint: '#D97706', countKey: 'buyers' },
+  { role: 'supplier', label: 'Suppliers', icon: 'storefront-outline', tint: '#854D0E', countKey: 'suppliers' },
+];
+
 /** Shows "—" until the first load arrives, then a grouped number. */
 function formatCount(value: number | undefined): string {
   return value === undefined ? '—' : value.toLocaleString();
@@ -69,6 +84,7 @@ export default function AdminUsersScreen() {
   const [selectedFilter, setSelectedFilter] = useState<RoleFilterOption>('all');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [panelTab, setPanelTab] = useState<'details' | 'history'>('details');
+  const [collapsedGroups, setCollapsedGroups] = useState<Partial<Record<MemberRole, boolean>>>({});
 
   const { data, isLoading, isRefreshing, isLive, error, refresh, changeVersion } = useAdminMembers(
     selectedFilter,
@@ -257,9 +273,9 @@ export default function AdminUsersScreen() {
           <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>All members</Text>
           <Text style={[styles.sectionSubtitle, { color: isDark ? '#A2BBA6' : '#738275' }]}>
             {data
-              ? `${data.matched === members.length ? members.length : `${members.length} of ${data.matched}`} ${
-                  data.matched === 1 ? 'member' : 'members'
-                } · most recently active first · tap for full details`
+              ? `${data.matched.toLocaleString()} ${data.matched === 1 ? 'member' : 'members'}${
+                  hasFilters ? ' found' : ''
+                } · grouped by role · most recently active first · tap for full details`
               : 'Tap a member to see their full details and history'}
           </Text>
 
@@ -268,7 +284,7 @@ export default function AdminUsersScreen() {
             <Feather name="search" size={18} color={isDark ? '#A2BBA6' : '#88A38E'} style={styles.searchIcon} />
             <TextInput
               style={[styles.searchInput, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-              placeholder="Search by name, email, phone or location..."
+              placeholder="Search name, company, email, phone or location..."
               placeholderTextColor={isDark ? '#738C77' : '#94A396'}
               value={searchQuery}
               onChangeText={setSearchQuery}
@@ -322,124 +338,178 @@ export default function AdminUsersScreen() {
             })}
           </ScrollView>
 
-          {/* Member List or Empty State */}
+          {/* Members grouped by role, or Empty State */}
           {members.length > 0 ? (
-            <View style={styles.cardsList}>
-              {members.map((member) => {
-                const expanded = expandedId === member.id;
-                const place = member.farmName || [member.district, member.province].filter(Boolean).join(', ');
+            <View style={styles.groupsList}>
+              {ROLE_GROUPS.filter((g) => selectedFilter === 'all' || g.role === selectedFilter).map((group) => {
+                const groupMembers = members.filter((m) => m.role === group.role);
+                const collapsed = Boolean(collapsedGroups[group.role]);
+                const matchedCount = data?.matchedByRole[group.role] ?? groupMembers.length;
+                const totalCount = counts?.[group.countKey];
                 return (
-                  <View
-                    key={member.id}
-                    style={[styles.memberCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
-                  >
+                  <View key={group.role} style={styles.roleGroup}>
+                    {/* Group header */}
                     <TouchableOpacity
-                      activeOpacity={0.85}
-                      onPress={() => setExpandedId(expanded ? null : member.id)}
-                      style={styles.memberRow}
+                      activeOpacity={0.8}
+                      onPress={() => setCollapsedGroups((prev) => ({ ...prev, [group.role]: !collapsed }))}
+                      style={[styles.groupHeader, { backgroundColor: isDark ? '#1F3224' : '#EEF2ED' }]}
                       accessibilityRole="button"
-                      accessibilityState={{ expanded }}
-                      accessibilityLabel={`${member.fullName}, ${roleLabel(member.role)}. ${
-                        expanded ? 'Hide' : 'Show'
-                      } details and activity history`}
+                      accessibilityState={{ expanded: !collapsed }}
+                      accessibilityLabel={`${group.label}, ${matchedCount} members. ${collapsed ? 'Show' : 'Hide'} list`}
                     >
-                      {/* Avatar with Role Badge */}
-                      <View style={styles.avatarWrapper}>
-                        {member.avatarUrl ? (
-                          <Image source={{ uri: member.avatarUrl }} style={styles.avatarCircle} />
-                        ) : (
-                          <View
-                            style={[
-                              styles.avatarCircle,
-                              {
-                                backgroundColor:
-                                  member.role === 'buyer'
-                                    ? isDark
-                                      ? '#3A2710'
-                                      : '#FCEFE9'
-                                    : isDark
-                                      ? '#283D2C'
-                                      : '#E6EAE5',
-                              },
-                            ]}
-                          >
-                            <Text
-                              style={[
-                                styles.avatarText,
-                                {
-                                  color:
-                                    member.role === 'buyer' ? '#D97706' : isDark ? '#F0F5F1' : '#2D4432',
-                                },
-                              ]}
-                            >
-                              {initialsOf(member.fullName)}
-                            </Text>
-                          </View>
-                        )}
-                        <View style={[styles.roleBadgePill, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
-                          {getRoleIcon(member.role)}
-                        </View>
+                      <View style={[styles.groupIcon, { backgroundColor: group.tint }]}>
+                        <MaterialCommunityIcons name={group.icon} size={16} color="#FFFFFF" />
                       </View>
-
-                      {/* Name and details */}
-                      <View style={styles.memberInfoCol}>
-                        <Text style={[styles.memberNameText, { color: isDark ? '#F0F5F1' : '#16301A' }]} numberOfLines={1}>
-                          {member.fullName}
-                        </Text>
-                        <Text style={[styles.memberSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]} numberOfLines={1}>
-                          {[roleLabel(member.role), place].filter(Boolean).join(' • ')}
-                        </Text>
-                        <Text style={[styles.memberActivityText, { color: isDark ? '#88A38E' : '#94A396' }]} numberOfLines={1}>
-                          {member.lastActivityAt
-                            ? `Active ${timeAgo(member.lastActivityAt)} · joined ${timeAgo(member.createdAt)}`
-                            : `Joined ${timeAgo(member.createdAt)}`}
+                      <Text style={[styles.groupTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>{group.label}</Text>
+                      <View style={[styles.groupCountPill, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+                        <Text style={[styles.groupCountText, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
+                          {hasFilters && totalCount !== undefined && totalCount !== matchedCount
+                            ? `${matchedCount.toLocaleString()} of ${totalCount.toLocaleString()}`
+                            : matchedCount.toLocaleString()}
                         </Text>
                       </View>
-
-                      {renderStatusPill(member)}
-
                       <Feather
-                        name={expanded ? 'chevron-up' : 'chevron-down'}
+                        name={collapsed ? 'chevron-down' : 'chevron-up'}
                         size={16}
-                        color={isDark ? '#738C77' : '#94A396'}
-                        style={styles.chevronIcon}
+                        color={isDark ? '#A2BBA6' : '#6B7E6C'}
+                        style={styles.groupChevron}
                       />
                     </TouchableOpacity>
 
-                    {/* Live member details and activity history */}
-                    {expanded && (
-                      <View style={[styles.historyPanel, { borderTopColor: isDark ? '#283D2C' : '#EEF2ED' }]}>
-                        <View style={[styles.panelTabs, { backgroundColor: isDark ? '#1F3224' : '#F1F4F1' }]}>
-                          {(['details', 'history'] as const).map((tab) => {
-                            const active = panelTab === tab;
+                    {!collapsed &&
+                      (groupMembers.length === 0 ? (
+                        <Text style={[styles.groupEmptyText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
+                          {hasFilters
+                            ? `No ${group.label.toLowerCase()} match your search.`
+                            : `No ${group.label.toLowerCase()} registered yet.`}
+                        </Text>
+                      ) : (
+                        <View style={styles.cardsList}>
+                          {groupMembers.map((member) => {
+                            const expanded = expandedId === member.id;
+                            const place = [
+                              member.businessName || member.farmName,
+                              [member.district, member.province].filter(Boolean).join(', '),
+                            ]
+                              .filter(Boolean)
+                              .join(' • ');
                             return (
-                              <TouchableOpacity
-                                key={tab}
-                                onPress={() => setPanelTab(tab)}
-                                activeOpacity={0.8}
-                                style={[styles.panelTab, active && styles.panelTabActive]}
-                                accessibilityRole="tab"
-                                accessibilityState={{ selected: active }}
+                              <View
+                                key={member.id}
+                                style={[styles.memberCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
                               >
-                                <Text
-                                  style={[
-                                    styles.panelTabText,
-                                    { color: active ? '#FFFFFF' : isDark ? '#A2BBA6' : '#5C6E60' },
-                                  ]}
+                                <TouchableOpacity
+                                  activeOpacity={0.85}
+                                  onPress={() => setExpandedId(expanded ? null : member.id)}
+                                  style={styles.memberRow}
+                                  accessibilityRole="button"
+                                  accessibilityState={{ expanded }}
+                                  accessibilityLabel={`${member.fullName}, ${roleLabel(member.role)}. ${
+                                    expanded ? 'Hide' : 'Show'
+                                  } details and activity history`}
                                 >
-                                  {tab === 'details' ? 'Details' : 'History'}
-                                </Text>
-                              </TouchableOpacity>
+                                  {/* Avatar with Role Badge */}
+                                  <View style={styles.avatarWrapper}>
+                                    {member.avatarUrl ? (
+                                      <Image source={{ uri: member.avatarUrl }} style={styles.avatarCircle} />
+                                    ) : (
+                                      <View
+                                        style={[
+                                          styles.avatarCircle,
+                                          {
+                                            backgroundColor:
+                                              member.role === 'buyer'
+                                                ? isDark
+                                                  ? '#3A2710'
+                                                  : '#FCEFE9'
+                                                : isDark
+                                                  ? '#283D2C'
+                                                  : '#E6EAE5',
+                                          },
+                                        ]}
+                                      >
+                                        <Text
+                                          style={[
+                                            styles.avatarText,
+                                            {
+                                              color:
+                                                member.role === 'buyer' ? '#D97706' : isDark ? '#F0F5F1' : '#2D4432',
+                                            },
+                                          ]}
+                                        >
+                                          {initialsOf(member.fullName)}
+                                        </Text>
+                                      </View>
+                                    )}
+                                    <View style={[styles.roleBadgePill, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+                                      {getRoleIcon(member.role)}
+                                    </View>
+                                  </View>
+            
+                                  {/* Name and details */}
+                                  <View style={styles.memberInfoCol}>
+                                    <Text style={[styles.memberNameText, { color: isDark ? '#F0F5F1' : '#16301A' }]} numberOfLines={1}>
+                                      {member.fullName}
+                                    </Text>
+                                    <Text style={[styles.memberSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]} numberOfLines={1}>
+                                      {place || roleLabel(member.role)}
+                                    </Text>
+                                    <Text style={[styles.memberActivityText, { color: isDark ? '#88A38E' : '#94A396' }]} numberOfLines={1}>
+                                      {member.lastActivityAt
+                                        ? `Active ${timeAgo(member.lastActivityAt)} · joined ${timeAgo(member.createdAt)}`
+                                        : `Joined ${timeAgo(member.createdAt)}`}
+                                    </Text>
+                                  </View>
+            
+                                  {renderStatusPill(member)}
+            
+                                  <Feather
+                                    name={expanded ? 'chevron-up' : 'chevron-down'}
+                                    size={16}
+                                    color={isDark ? '#738C77' : '#94A396'}
+                                    style={styles.chevronIcon}
+                                  />
+                                </TouchableOpacity>
+            
+                                {/* Live member details and activity history */}
+                                {expanded && (
+                                  <View style={[styles.historyPanel, { borderTopColor: isDark ? '#283D2C' : '#EEF2ED' }]}>
+                                    <View style={[styles.panelTabs, { backgroundColor: isDark ? '#1F3224' : '#F1F4F1' }]}>
+                                      {(['details', 'history'] as const).map((tab) => {
+                                        const active = panelTab === tab;
+                                        return (
+                                          <TouchableOpacity
+                                            key={tab}
+                                            onPress={() => setPanelTab(tab)}
+                                            activeOpacity={0.8}
+                                            style={[styles.panelTab, active && styles.panelTabActive]}
+                                            accessibilityRole="tab"
+                                            accessibilityState={{ selected: active }}
+                                          >
+                                            <Text
+                                              style={[
+                                                styles.panelTabText,
+                                                { color: active ? '#FFFFFF' : isDark ? '#A2BBA6' : '#5C6E60' },
+                                              ]}
+                                            >
+                                              {tab === 'details' ? 'Details' : 'History'}
+                                            </Text>
+                                          </TouchableOpacity>
+                                        );
+                                      })}
+                                    </View>
+                                    {panelTab === 'details' ? (
+                                      <MemberDetails userId={member.id} changeVersion={changeVersion} isDark={isDark} />
+                                    ) : (
+                                      <MemberHistory userId={member.id} changeVersion={changeVersion} isDark={isDark} />
+                                    )}
+                                  </View>
+                                )}
+                              </View>
                             );
                           })}
                         </View>
-                        {panelTab === 'details' ? (
-                          <MemberDetails userId={member.id} changeVersion={changeVersion} isDark={isDark} />
-                        ) : (
-                          <MemberHistory userId={member.id} changeVersion={changeVersion} isDark={isDark} />
-                        )}
-                      </View>
-                    )}
+                      ))}
                   </View>
                 );
               })}
@@ -576,6 +646,52 @@ const styles = StyleSheet.create({
   },
   cardsList: {
     gap: spacing.sm,
+  },
+
+  // Role groups
+  groupsList: {
+    gap: spacing.md,
+  },
+  roleGroup: {
+    gap: spacing.sm,
+  },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: radius.full,
+  },
+  groupIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  groupTitle: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+  },
+  groupCountPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: radius.full,
+  },
+  groupCountText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  groupChevron: {
+    marginLeft: 8,
+  },
+  groupEmptyText: {
+    fontSize: 12,
+    fontStyle: 'italic',
+    paddingHorizontal: 12,
   },
   avatarWrapper: {
     position: 'relative',
