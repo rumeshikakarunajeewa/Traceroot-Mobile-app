@@ -9,6 +9,7 @@ import {
   Alert,
   RefreshControl,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,7 +20,7 @@ import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
 import { useAdminReports } from '@/hooks/useAdminReports';
 import { COMPLIANCE_FOLLOW_UP, ReportPeriod } from '@/services/adminReports.service';
-import { systemReportService } from '@/services/systemReport.service';
+import { GeneratedSystemReport, systemReportService } from '@/services/systemReport.service';
 
 const PERIOD_OPTIONS: { key: ReportPeriod; label: string }[] = [
   { key: 'week', label: 'This week' },
@@ -49,7 +50,8 @@ export default function AdminReportsScreen() {
   const theme = isDark ? darkColors : colors;
 
   const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriod>('month');
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [busyAction, setBusyAction] = useState<'generate' | 'share' | 'download' | null>(null);
+  const [generatedReport, setGeneratedReport] = useState<GeneratedSystemReport | null>(null);
   const { data, isLoading, isRefreshing, isLive, error, refresh } = useAdminReports(selectedPeriod);
 
   const textMain = isDark ? '#F0F5F1' : '#16301A';
@@ -498,21 +500,25 @@ export default function AdminReportsScreen() {
 
             {/* 6. Generate full system report (PDF) */}
             <TouchableOpacity
-              style={[styles.customReportButton, isGenerating && styles.customReportButtonBusy]}
+              style={[styles.customReportButton, isBusy && styles.customReportButtonBusy]}
               activeOpacity={0.85}
               onPress={handleGenerateSystemReport}
-              disabled={isGenerating}
+              disabled={isBusy}
               accessibilityRole="button"
-              accessibilityState={{ busy: isGenerating, disabled: isGenerating }}
+              accessibilityState={{ busy: busyAction === 'generate', disabled: isBusy }}
               accessibilityLabel={`Generate full system report for ${periodLabel || 'the selected period'}`}
             >
-              {isGenerating ? (
+              {busyAction === 'generate' ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <MaterialCommunityIcons name="file-document-outline" size={18} color="#FFFFFF" />
               )}
               <Text style={styles.customReportButtonText}>
-                {isGenerating ? 'Generating report…' : 'Generate full system report'}
+                {busyAction === 'generate'
+                  ? 'Generating report…'
+                  : generatedReport
+                    ? 'Generate new full system report'
+                    : 'Generate full system report'}
               </Text>
             </TouchableOpacity>
             <Text style={[styles.reportButtonHint, { color: textMuted }]}>
@@ -992,6 +998,73 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     marginBottom: spacing.sm,
     paddingHorizontal: spacing.sm,
+  },
+  readyCard: {
+    borderRadius: 20,
+    padding: 14,
+    marginBottom: spacing.sm,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  readyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  readyIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  readyInfo: {
+    flex: 1,
+  },
+  readyTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  readySub: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  readyActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  readyButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+  },
+  readyButtonPrimary: {
+    backgroundColor: '#1E3523',
+    borderColor: '#1E3523',
+  },
+  readyButtonPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  readyButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  readyHint: {
+    fontSize: 11,
+    marginTop: 10,
+    textAlign: 'center',
   },
   customReportButtonText: {
     color: '#FFFFFF',
