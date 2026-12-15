@@ -200,7 +200,7 @@ export default function FarmerProfileScreen() {
         {/* Edit Profile Pill Button matching screenshot */}
         <TouchableOpacity
           style={styles.editBtn}
-          onPress={() => router.push('/(farmer)/profile/edit' as any)}
+          onPress={() => router.push('/(farmer)/profile/edit')}
           activeOpacity={0.85}
         >
           <Feather name="edit-3" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />

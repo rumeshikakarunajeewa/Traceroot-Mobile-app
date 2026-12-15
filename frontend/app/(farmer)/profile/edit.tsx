@@ -8,13 +8,14 @@ import {
   TextInput,
   Image,
   Alert,
+  BackHandler,
   ActivityIndicator,
   Modal,
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -104,7 +105,8 @@ export default function EditFarmerProfileScreen() {
     profile,
   ]);
 
-  const handleBack = () => {
+  const handleBack = React.useCallback(() => {
+    if (isSaving) return;
     if (hasChanges) {
       Alert.alert(
         'Discard unsaved changes?',
@@ -117,7 +119,16 @@ export default function EditFarmerProfileScreen() {
     } else {
       router.back();
     }
-  };
+  }, [hasChanges, isSaving]);
+
+  useFocusEffect(React.useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [handleBack]));
 
   // Image picking methods
   const handleTakePhoto = async () => {
@@ -241,7 +252,7 @@ export default function EditFarmerProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, darkMode && styles.safeAreaDark]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.safeArea, darkMode && styles.safeAreaDark]}>
       <StatusBar style={darkMode ? 'light' : 'dark'} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -252,12 +263,15 @@ export default function EditFarmerProfileScreen() {
           <TouchableOpacity
             style={[styles.backCircleBtn, darkMode && styles.backCircleBtnDark]}
             onPress={handleBack}
+            accessibilityRole="button"
+            accessibilityLabel="Close profile editor"
+            disabled={isSaving}
             activeOpacity={0.7}
           >
-            <Feather name="arrow-left" size={20} color={darkMode ? '#E5EFE7' : '#16351E'} />
+            <Feather name="x" size={20} color={darkMode ? '#E5EFE7' : '#16351E'} />
           </TouchableOpacity>
 
-          <Text style={[styles.headerTitle, darkMode && styles.headerTitleDark]}>Edit Profile</Text>
+          <Text style={[styles.headerTitle, darkMode && styles.headerTitleDark]}>Edit farmer profile</Text>
 
           <TouchableOpacity
             style={[styles.saveHeaderBtn, isSaving && { opacity: 0.7 }]}

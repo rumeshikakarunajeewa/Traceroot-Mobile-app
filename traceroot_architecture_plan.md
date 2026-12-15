@@ -1497,5 +1497,3 @@ SUPABASE_SERVICE_ROLE_KEY=eyJhbGci...     # Only used in admin dashboard
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_SERVICE_ROLE_KEY=eyJhbGci...
 ```
-
-SuryoYxyhZoy9XdWJ2NNvbkjSgFWCc6mQYgHmHOxh5piJabf#WH6QlMhrXBr-T_k2ZZpRJrTb5TpMMw26BZuq_s3ruV0
