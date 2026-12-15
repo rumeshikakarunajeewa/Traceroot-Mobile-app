@@ -15,7 +15,6 @@ import { useDarkMode } from '@/store/uiStore';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
 import { useAdminOverview } from '@/hooks/useAdminOverview';
-import { RoleProcessPanel } from '@/components/admin/RoleProcessPanel';
 
 /** Shows "—" until the first snapshot arrives, then a grouped number. */
 function formatCount(value: number | undefined): string {
@@ -26,7 +25,7 @@ export default function AdminOverviewScreen() {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
-  const { data, isLoading, isRefreshing, isLive, refresh } = useAdminOverview();
+  const { data, isRefreshing, isLive, refresh } = useAdminOverview();
   const stats = data?.stats;
   const needsAttention = (stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0) > 0;
 
@@ -150,20 +149,6 @@ export default function AdminOverviewScreen() {
               </View>
             </LinearGradient>
           </ImageBackground>
-        </View>
-
-        {/* Role Processes: live Farmers / Buyers / Suppliers pipelines */}
-        <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-            Role Processes
-          </Text>
-
-          <RoleProcessPanel
-            processes={data?.processes}
-            isLoading={isLoading && !data}
-            error={data?.processesError}
-            isDark={isDark}
-          />
         </View>
 
         {/* 2. Platform Activity Section */}

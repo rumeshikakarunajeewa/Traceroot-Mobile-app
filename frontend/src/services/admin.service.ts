@@ -336,6 +336,7 @@ export interface VerificationRequestItem {
 
 export interface TraceabilityAuditItem {
   id: string;
+  traceId: string;
   harvestId?: string;
   cropName: string;
   farmerId: string;
@@ -643,6 +644,18 @@ class AdminService {
     channel.subscribe((status) => {
       onStatus?.(status === 'SUBSCRIBED');
     });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }
+
+  subscribeToTraceabilityRecordChanges(onChange: () => void): () => void {
+    const channel = supabase
+      .channel(uniqueChannelName('admin-traceability-records'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cultivation_records' }, onChange);
+
+    channel.subscribe();
 
     return () => {
       supabase.removeChannel(channel);
@@ -1001,87 +1014,77 @@ class AdminService {
     }
   }
 
-  /**
-   * Fetch cultivation records for traceability monitoring & audit.
-   * Cross-checks integrity hashes and compliance.
-   */
+  /** Fetch the latest cultivation records for the admin traceability ledger. */
   async getTraceabilityAuditRecords(
     searchQuery?: string,
-    limit = 40
+    limit = 100
   ): Promise<TraceabilityAuditItem[]> {
-    try {
-      let query = supabase
-        .from('cultivation_records')
-        .select(`
-          id,
-          harvest_id,
-          farmer_id,
-          stage,
-          activity_type,
-          title,
-          photo_url,
-          location_name,
-          latitude,
-          longitude,
-          recorded_at,
-          integrity_hash,
-          is_correction,
-          corrects_id,
-          harvests (
-            crop_name
-          ),
-          profiles!cultivation_records_farmer_id_fkey (
-            full_name,
-            farm_name
-          )
-        `)
-        .order('recorded_at', { ascending: false })
-        .limit(limit);
+    let query = supabase
+      .from('cultivation_records')
+      .select(`
+        id,
+        trace_id,
+        harvest_id,
+        farmer_id,
+        stage,
+        activity_type,
+        photo_url,
+        location_name,
+        latitude,
+        longitude,
+        recorded_at,
+        integrity_hash,
+        is_correction,
+        corrects_id,
+        harvests (
+          crop_name
+        ),
+        profiles!cultivation_records_farmer_id_fkey (
+          full_name,
+          farm_name
+        )
+      `)
+      .order('recorded_at', { ascending: false })
+      .limit(limit);
 
-      if (searchQuery && searchQuery.trim()) {
-        const q = `%${searchQuery.trim()}%`;
-        query = query.or(`title.ilike.${q},stage.ilike.${q},location_name.ilike.${q}`);
-      }
-
-      const { data, error } = await query;
-      if (error || !data) {
-        console.warn('[AdminService] getTraceabilityAuditRecords error:', error?.message);
-        return [];
-      }
-
-      return data.map((row: any) => {
-        const harvest = row.harvests as any;
-        const profile = row.profiles as any;
-
-        // Verify SHA-256 integrity hash is present and valid 64-char hex
-        const hasValidHashFormat =
-          typeof row.integrity_hash === 'string' &&
-          row.integrity_hash.length === 64;
-
-        return {
-          id: row.id,
-          harvestId: row.harvest_id || undefined,
-          cropName: harvest?.crop_name || 'Field Crop',
-          farmerId: row.farmer_id,
-          farmerName: profile?.farm_name || profile?.full_name || 'Verified Farmer',
-          stage: row.stage,
-          activityType: row.activity_type,
-          title: row.title || 'Cultivation Record',
-          photoUrl: row.photo_url || undefined,
-          locationName: row.location_name || 'Farm Coordinates',
-          latitude: row.latitude ? Number(row.latitude) : undefined,
-          longitude: row.longitude ? Number(row.longitude) : undefined,
-          recordedAt: row.recorded_at,
-          integrityHash: row.integrity_hash || 'UNHASHED_LEGACY',
-          isCorrection: Boolean(row.is_correction),
-          correctsId: row.corrects_id || undefined,
-          isHashValid: hasValidHashFormat,
-        };
-      });
-    } catch (err) {
-      console.warn('[AdminService] getTraceabilityAuditRecords exception:', err);
-      return [];
+    if (searchQuery && searchQuery.trim()) {
+      const q = `%${searchQuery.trim()}%`;
+      query = query.or(
+        `trace_id.ilike.${q},activity_type.ilike.${q},stage.ilike.${q},location_name.ilike.${q}`
+      );
     }
+
+    const { data, error } = await query;
+    if (error) {
+      console.warn('[AdminService] getTraceabilityAuditRecords error:', error.message);
+      throw error;
+    }
+
+    return (data ?? []).map((row: any) => {
+      const harvest = row.harvests as any;
+      const profile = row.profiles as any;
+
+      return {
+        id: row.id,
+        traceId: row.trace_id,
+        harvestId: row.harvest_id || undefined,
+        cropName: harvest?.crop_name || 'Crop unavailable',
+        farmerId: row.farmer_id,
+        farmerName: profile?.farm_name || profile?.full_name || 'Farmer unavailable',
+        stage: row.stage,
+        activityType: row.activity_type,
+        title: row.activity_type,
+        photoUrl: row.photo_url || undefined,
+        locationName: row.location_name || undefined,
+        latitude: row.latitude ? Number(row.latitude) : undefined,
+        longitude: row.longitude ? Number(row.longitude) : undefined,
+        recordedAt: row.recorded_at,
+        integrityHash: row.integrity_hash || '',
+        isCorrection: Boolean(row.is_correction),
+        correctsId: row.corrects_id || undefined,
+        isHashValid: typeof row.integrity_hash === 'string' && row.integrity_hash.length === 64,
+      };
+    });
   }
 
   /**
