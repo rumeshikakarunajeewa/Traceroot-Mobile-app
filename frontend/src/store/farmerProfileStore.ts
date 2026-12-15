@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { ratingsService } from '../services/ratings.service';
+import { formatCoordinates } from '../services/location.service';
 
 export interface FarmerProfileData {
   id: string;
@@ -14,6 +15,8 @@ export interface FarmerProfileData {
   province: string;
   country: string;
   coordinates: string;
+  latitude?: number;
+  longitude?: number;
   avatarUrl: string;
   bio: string;
   phone: string;
@@ -50,6 +53,8 @@ export const INITIAL_FARMER_PROFILE: FarmerProfileData = {
   province: '',
   country: '',
   coordinates: '',
+  latitude: undefined,
+  longitude: undefined,
   avatarUrl: '',
   bio: '',
   phone: '',
@@ -104,6 +109,12 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
     }
 
     const userId = session.user.id;
+    const metadataName = [
+      session.user.user_metadata?.full_name,
+      session.user.user_metadata?.name,
+    ].find((name): name is string => typeof name === 'string' && name.trim().length > 0)?.trim();
+    const emailName = session.user.email?.split('@')[0]?.trim();
+    const authName = metadataName || emailName || '';
 
     // 1. Fetch profiles and farmer_profiles
     const { data: dbProfile, error: profileErr } = await supabase
@@ -140,12 +151,12 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
         : dbProfile.farmer_profiles;
 
       const farmLocation = fp?.farm_location || dbProfile.district || '';
-      const farmSizeStr = fp?.total_acreage ? `${fp.total_acreage} acres` : '';
+      const farmSizeStr = fp?.total_acreage != null ? `${fp.total_acreage} acres` : '';
       const farmerTypeStr = fp?.farming_type === 'greenhouse' ? 'Greenhouse farmer' : 'Open field farmer';
 
       currentProfile = {
         id: dbProfile.id,
-        fullName: dbProfile.full_name || '',
+        fullName: dbProfile.full_name?.trim() || authName,
         farmerType: farmerTypeStr,
         farmName: fp?.farm_name || dbProfile.farm_name || '',
         farmSize: farmSizeStr,
@@ -153,9 +164,11 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
         district: dbProfile.district || '',
         province: dbProfile.province || '',
         country: dbProfile.country || '',
-        coordinates: fp?.farm_lat && fp?.farm_lng
-          ? `${Number(fp.farm_lat).toFixed(4)}° N, ${Number(fp.farm_lng).toFixed(4)}° E`
+        coordinates: fp?.farm_lat != null && fp?.farm_lng != null
+          ? formatCoordinates(Number(fp.farm_lat), Number(fp.farm_lng))
           : '',
+        latitude: fp?.farm_lat != null ? Number(fp.farm_lat) : undefined,
+        longitude: fp?.farm_lng != null ? Number(fp.farm_lng) : undefined,
         avatarUrl: dbProfile.avatar_url || '',
         bio: dbProfile.bio || '',
         phone: dbProfile.phone || '',
@@ -165,7 +178,7 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
         trustScore: dbProfile.trust_score ?? 85,
         deliveryAvailable: currentProfile.deliveryAvailable ?? true,
         farmingExperience: fp?.description?.match(/Experience:\s*([^,]+)/)?.[1] || '',
-        farmingMethod: 'Natural',
+        farmingMethod: fp?.farming_method || 'Natural',
         rating:
           ratingSummary.totalRatings > 0
             ? ratingSummary.averageRating
@@ -179,6 +192,15 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
         ordersCount: typeof liveOrdersCount === 'number' ? liveOrdersCount : 0,
       };
 
+      await persist();
+      notify();
+    } else if (authName) {
+      currentProfile = {
+        ...currentProfile,
+        id: userId,
+        fullName: authName,
+        email: session.user.email || currentProfile.email,
+      };
       await persist();
       notify();
     }
@@ -223,61 +245,81 @@ export async function loadFarmerProfileFromStorage() {
 export async function updateFarmerProfile(
   updates: Partial<FarmerProfileData>
 ): Promise<{ success: boolean; error: string | null }> {
-  currentProfile = { ...currentProfile, ...updates };
-  await persist();
-  notify();
-
-  // Sync with Supabase profiles and farmer_profiles
   try {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user) {
-      return { success: true, error: null };
+      return { success: false, error: 'You must be signed in to update your profile.' };
     }
 
     const userId = session.user.id;
+    const updatedProfile = { ...currentProfile, ...updates };
 
     // 1. Update public.profiles
     const profileUpdates: Record<string, any> = {
-      full_name: currentProfile.fullName,
-      phone: currentProfile.phone,
-      avatar_url: currentProfile.avatarUrl,
-      bio: currentProfile.bio,
-      farm_name: currentProfile.farmName,
-      district: currentProfile.district,
-      province: currentProfile.province,
-      country: currentProfile.country,
+      full_name: updatedProfile.fullName,
+      phone: updatedProfile.phone,
+      avatar_url: updatedProfile.avatarUrl,
+      bio: updatedProfile.bio,
+      farm_name: updatedProfile.farmName,
+      district: updatedProfile.district,
+      province: updatedProfile.province,
+      country: updatedProfile.country,
       updated_at: new Date().toISOString(),
     };
 
-    const { error: profileErr } = await supabase
+    const { data: savedProfile, error: profileErr } = await supabase
       .from('profiles')
       .update(profileUpdates)
-      .eq('id', userId);
+      .eq('id', userId)
+      .select('id')
+      .maybeSingle();
 
     if (profileErr) {
       console.error('[ProfileStore] Error updating profiles:', profileErr.message);
       return { success: false, error: profileErr.message };
     }
+    if (!savedProfile) {
+      return { success: false, error: 'Your profile could not be found. Please refresh and try again.' };
+    }
 
     // 2. Upsert into public.farmer_profiles
-    const acreageNum = parseFloat(currentProfile.farmSize) || 1.0;
-    const farmingTypeVal = currentProfile.farmerType.toLowerCase().includes('open') ? 'open_field' : 'greenhouse';
+    const acreageNum = parseFloat(updatedProfile.farmSize);
+    const farmingTypeVal = updatedProfile.farmerType.toLowerCase().includes('open') ? 'open_field' : 'greenhouse';
 
-    const { error: farmerErr } = await supabase
+    const farmerProfileUpdates: Record<string, string | number | null> = {
+      id: userId,
+      farmer_name: updatedProfile.fullName,
+      farming_method: updatedProfile.farmingMethod,
+      farm_name: updatedProfile.farmName,
+      farm_location: updatedProfile.location,
+      farming_type: farmingTypeVal,
+      total_acreage: Number.isFinite(acreageNum) ? acreageNum : null,
+      updated_at: new Date().toISOString(),
+    };
+    if (updatedProfile.latitude !== undefined) {
+      farmerProfileUpdates.farm_lat = updatedProfile.latitude;
+    }
+    if (updatedProfile.longitude !== undefined) {
+      farmerProfileUpdates.farm_lng = updatedProfile.longitude;
+    }
+
+    const { data: savedFarmerProfile, error: farmerErr } = await supabase
       .from('farmer_profiles')
-      .upsert({
-        id: userId,
-        farm_name: currentProfile.farmName,
-        farm_location: currentProfile.location,
-        farming_type: farmingTypeVal,
-        total_acreage: acreageNum,
-        updated_at: new Date().toISOString(),
-      });
+      .upsert(farmerProfileUpdates)
+      .select('id')
+      .single();
 
     if (farmerErr) {
       console.error('[ProfileStore] Error updating farmer_profiles:', farmerErr.message);
       return { success: false, error: farmerErr.message };
     }
+    if (!savedFarmerProfile) {
+      return { success: false, error: 'Your farm profile could not be saved. Please try again.' };
+    }
+
+    currentProfile = updatedProfile;
+    await persist();
+    notify();
 
     return { success: true, error: null };
   } catch (e: any) {
@@ -300,8 +342,19 @@ export function useFarmerProfile() {
     loadFarmerProfileFromStorage();
     const listener = () => setTick((t) => t + 1);
     listeners.add(listener);
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session?.user && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN')) {
+        setTimeout(() => {
+          void refreshFarmerProfile();
+        }, 0);
+      }
+    });
+
     return () => {
       listeners.delete(listener);
+      subscription.unsubscribe();
     };
   }, []);
 

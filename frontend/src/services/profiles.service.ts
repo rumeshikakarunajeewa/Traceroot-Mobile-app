@@ -68,7 +68,7 @@ class ProfilesService {
       ]);
 
       const fullName = profile?.full_name?.trim() || ' ';
-      const email = profile?.email?.trim() || ' ';
+      const email = buyerProfile?.contact_email?.trim() || profile?.email?.trim() || '';
       const phone = profile?.phone?.trim() || ' ';
       const company = buyerProfile?.company_name?.trim() || ' ';
       const businessType = buyerProfile?.buyer_type?.trim() || 'supermarket';
@@ -180,11 +180,21 @@ class ProfilesService {
       if (finalAvatarUrl !== undefined) {
         profileUpdates.avatar_url = finalAvatarUrl;
       }
+      if (data.district !== undefined) {
+        profileUpdates.district = data.district.trim();
+      }
+      if (data.province !== undefined) {
+        profileUpdates.province = data.province.trim();
+      }
+      if (data.country !== undefined) {
+        profileUpdates.country = data.country.trim();
+      }
 
       const { error: pErr } = await supabase
         .from('profiles')
         .update(profileUpdates)
-        .eq('id', userId);
+        .eq('id', userId)
+        .select('id').single();
 
       if (pErr) {
         console.error('Error updating profiles table:', pErr.message);
@@ -200,6 +210,7 @@ class ProfilesService {
       if (data.fullName !== undefined) {
         buyerUpdates.buyer_name = data.fullName.trim();
       }
+      if (data.email !== undefined) buyerUpdates.contact_email = data.email.trim();
       if (data.company !== undefined) {
         buyerUpdates.company_name = data.company.trim();
       }
@@ -208,7 +219,6 @@ class ProfilesService {
       }
       if (data.district !== undefined) {
         buyerUpdates.district = data.district.trim();
-        profileUpdates.district = data.district.trim();
         if (data.address === undefined) {
           buyerUpdates.address = data.province
             ? `${data.district.trim()}, ${data.province.trim()}`
@@ -217,7 +227,9 @@ class ProfilesService {
       }
       if (data.province !== undefined) {
         buyerUpdates.province = data.province.trim();
-        profileUpdates.province = data.province.trim();
+      }
+      if (data.country !== undefined) {
+        buyerUpdates.country = data.country.trim();
       }
       if (data.address !== undefined) {
         buyerUpdates.address = data.address.trim();
@@ -332,13 +344,14 @@ class ProfilesService {
 
       const companyName = supplierProfile?.company_name?.trim() || ' ';
       const contactName = profile?.full_name?.trim() || supplierProfile?.supplier_name?.trim() || ' ';
-      const email = profile?.email?.trim() || ' ';
+      const email = supplierProfile?.contact_email?.trim() || profile?.email?.trim() || '';
       const phone = profile?.phone?.trim() || ' ';
       const store = supplierProfile?.address?.trim() || ' ';
       const licence = supplierProfile?.br_number?.trim() || ' ';
       const bio = supplierProfile?.description?.trim() || profile?.bio?.trim() || ' ';
       const district = supplierProfile?.district?.trim() || profile?.district?.trim() || '';
       const province = supplierProfile?.province?.trim() || profile?.province?.trim() || '';
+      const country = supplierProfile?.country?.trim() || '';
       const coordinates = supplierProfile?.coordinates?.trim() || profile?.coordinates?.trim() || '';
       const latitude = supplierProfile?.latitude ? Number(supplierProfile.latitude) : undefined;
       const longitude = supplierProfile?.longitude ? Number(supplierProfile.longitude) : undefined;
@@ -365,6 +378,7 @@ class ProfilesService {
         isVerified: profile?.is_verified ?? false,
         district,
         province,
+        country,
         coordinates,
         latitude,
         longitude,
@@ -414,7 +428,7 @@ class ProfilesService {
       if (localAvatarUri) {
         const uploadRes = await uploadAvatar(userId, localAvatarUri, avatarBase64);
         if (uploadRes.error) {
-          console.warn('Avatar upload failed, proceeding with other profile fields:', uploadRes.error);
+          return { success: false, error: uploadRes.error };
         } else if (uploadRes.url) {
           finalAvatarUrl = uploadRes.url;
         }
@@ -447,12 +461,15 @@ class ProfilesService {
       }
       if (finalAvatarUrl !== undefined) {
         profileUpdates.avatar_url = finalAvatarUrl;
+      } else if ('avatarUrl' in data) {
+        profileUpdates.avatar_url = null;
       }
 
       const { error: pErr } = await supabase
         .from('profiles')
         .update(profileUpdates)
-        .eq('id', userId);
+        .eq('id', userId)
+        .select('id').single();
 
       if (pErr) {
         console.error('Error updating profiles table for supplier:', pErr.message);
@@ -474,6 +491,7 @@ class ProfilesService {
       if (data.name !== undefined) {
         supplierUpdates.company_name = data.name.trim();
       }
+      if (data.email !== undefined) supplierUpdates.contact_email = data.email.trim();
       if (data.store !== undefined || data.address !== undefined) {
         supplierUpdates.address = (data.store || data.address || '').trim();
       }
@@ -488,6 +506,9 @@ class ProfilesService {
       }
       if (data.province !== undefined) {
         supplierUpdates.province = data.province.trim();
+      }
+      if (data.country !== undefined) {
+        supplierUpdates.country = data.country.trim();
       }
       if (data.coordinates !== undefined) {
         supplierUpdates.coordinates = data.coordinates.trim();

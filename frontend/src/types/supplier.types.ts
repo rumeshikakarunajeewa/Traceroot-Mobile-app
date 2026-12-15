@@ -15,6 +15,7 @@ export interface SupplierProfileData {
   isVerified: boolean;
   district: string;
   province: string;
+  country?: string;
   coordinates: string;
   latitude?: number;
   longitude?: number;
