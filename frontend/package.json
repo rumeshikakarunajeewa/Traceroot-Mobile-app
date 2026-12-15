@@ -3,10 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
-<<<<<<< HEAD
-=======
     "@expo/ngrok": "4.1.0",
->>>>>>> 01c20e0e83a1ff7358ad2a28fc040f7a585a05b4
     "@expo/ui": "~58.1.2",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "2.2.0",

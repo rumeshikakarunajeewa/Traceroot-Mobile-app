@@ -2,7 +2,184 @@
 // Supabase Service for TraceRoot Administrator Operations & Oversight
 
 import { supabase } from '../lib/supabase';
+import { uniqueChannelName } from '../lib/realtimeChannelName';
 import { UserRole } from '../types/auth.types';
+
+/** Every figure and short list shown on the Admin Overview screen. */
+export interface AdminOverviewSnapshot {
+  generatedAt: string;
+  stats: {
+    farmers: number;
+    buyers: number;
+    suppliers: number;
+    records: number;
+    recordsToday: number;
+    activeJourneys: number;
+    activeContracts: number;
+    listedHarvests: number;
+    pendingVerifications: number;
+    openDisputes: number;
+  };
+  recentRecords: {
+    id: string;
+    traceId: string;
+    stage: string;
+    activityType: string;
+    photoUrl?: string;
+    recordedAt: string;
+    isCorrection: boolean;
+    cropName?: string;
+    farmerName?: string;
+  }[];
+  pendingVerifications: {
+    id: string;
+    userId: string;
+    role: UserRole;
+    documentType: VerificationRequestItem['documentType'];
+    submittedAt: string;
+    userName?: string;
+    district?: string;
+  }[];
+  /** Per-role process data; null when it could not be loaded. */
+  processes: AdminRoleProcesses | null;
+  /** Why `processes` is null, if it is. */
+  processesError?: string;
+}
+
+/** One entry in a role's "Latest activity" list. */
+export interface AdminActivityItem {
+  id: string;
+  title: string;
+  status: string;
+  detail?: string;
+  amount?: number;
+  at: string;
+  actor?: string;
+}
+
+/** Live process figures per role, from the `admin_role_processes` RPC (migration 035). */
+export interface AdminRoleProcesses {
+  farmers: {
+    registered: number;
+    verified: number;
+    activeJourneys: number;
+    harvested: number;
+    listed: number;
+    sold: number;
+    recordsToday: number;
+    incomingOrders: number;
+    buybackOffers: number;
+    recent: AdminActivityItem[];
+  };
+  buyers: {
+    registered: number;
+    verified: number;
+    ordersPlaced: number;
+    ordersConfirmed: number;
+    ordersShipping: number;
+    ordersDelivered: number;
+    ordersClosed: number;
+    ordersToday: number;
+    deliveredValue: number;
+    recent: AdminActivityItem[];
+  };
+  suppliers: {
+    registered: number;
+    verified: number;
+    catalogueAvailable: number;
+    catalogueOut: number;
+    ordersNew: number;
+    ordersPacking: number;
+    ordersCompleted: number;
+    ordersDeclined: number;
+    programsActive: number;
+    programsDraft: number;
+    programsClosed: number;
+    enrolledFarmers: number;
+    agreementsPending: number;
+    agreementsActive: number;
+    agreementsFulfilled: number;
+    recent: AdminActivityItem[];
+  };
+}
+
+const toNum = (v: unknown) => Number(v) || 0;
+
+function mapActivity(list: unknown): AdminActivityItem[] {
+  return (Array.isArray(list) ? list : []).map((r: any) => ({
+    id: String(r.id),
+    title: r.title || '',
+    status: r.status || '',
+    detail: r.detail || undefined,
+    amount: r.amount === null || r.amount === undefined ? undefined : toNum(r.amount),
+    at: r.at,
+    actor: r.actor || undefined,
+  }));
+}
+
+function mapRoleProcesses(raw: any): AdminRoleProcesses {
+  const f = raw?.farmers ?? {};
+  const b = raw?.buyers ?? {};
+  const s = raw?.suppliers ?? {};
+  return {
+    farmers: {
+      registered: toNum(f.registered),
+      verified: toNum(f.verified),
+      activeJourneys: toNum(f.active_journeys),
+      harvested: toNum(f.harvested),
+      listed: toNum(f.listed),
+      sold: toNum(f.sold),
+      recordsToday: toNum(f.records_today),
+      incomingOrders: toNum(f.incoming_orders),
+      buybackOffers: toNum(f.buyback_offers),
+      recent: mapActivity(f.recent),
+    },
+    buyers: {
+      registered: toNum(b.registered),
+      verified: toNum(b.verified),
+      ordersPlaced: toNum(b.orders_placed),
+      ordersConfirmed: toNum(b.orders_confirmed),
+      ordersShipping: toNum(b.orders_shipping),
+      ordersDelivered: toNum(b.orders_delivered),
+      ordersClosed: toNum(b.orders_closed),
+      ordersToday: toNum(b.orders_today),
+      deliveredValue: toNum(b.delivered_value),
+      recent: mapActivity(b.recent),
+    },
+    suppliers: {
+      registered: toNum(s.registered),
+      verified: toNum(s.verified),
+      catalogueAvailable: toNum(s.catalogue_available),
+      catalogueOut: toNum(s.catalogue_out),
+      ordersNew: toNum(s.orders_new),
+      ordersPacking: toNum(s.orders_packing),
+      ordersCompleted: toNum(s.orders_completed),
+      ordersDeclined: toNum(s.orders_declined),
+      programsActive: toNum(s.programs_active),
+      programsDraft: toNum(s.programs_draft),
+      programsClosed: toNum(s.programs_closed),
+      enrolledFarmers: toNum(s.enrolled_farmers),
+      agreementsPending: toNum(s.agreements_pending),
+      agreementsActive: toNum(s.agreements_active),
+      agreementsFulfilled: toNum(s.agreements_fulfilled),
+      recent: mapActivity(s.recent),
+    },
+  };
+}
+
+/** Tables whose changes can alter the Overview snapshot. */
+const OVERVIEW_TABLES = [
+  'profiles',
+  'cultivation_records',
+  'harvests',
+  'buyback_agreements',
+  'verification_requests',
+  'disputes',
+  'orders',
+  'supplier_orders',
+  'buyback_programs',
+  'catalogue_items',
+] as const;
 
 export interface AdminDashboardStats {
   totalUsers: number;
@@ -124,6 +301,105 @@ export interface AdminContractItem {
 }
 
 class AdminService {
+  /**
+   * Fetch the live Overview snapshot via the `admin_overview_snapshot` RPC
+   * (migration 034). Throws on failure; no sample numbers are substituted.
+   */
+  async getOverviewSnapshot(opts: { recentLimit?: number; pendingLimit?: number } = {}): Promise<AdminOverviewSnapshot> {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const since = startOfToday.toISOString();
+
+    const [snapshotRes, processesRes] = await Promise.all([
+      supabase.rpc('admin_overview_snapshot', {
+        p_since: since,
+        p_recent_limit: opts.recentLimit ?? 3,
+        p_pending_limit: opts.pendingLimit ?? 3,
+      }),
+      supabase.rpc('admin_role_processes', {
+        p_since: since,
+        p_recent_limit: opts.recentLimit ?? 3,
+      }),
+    ]);
+
+    const { data, error } = snapshotRes;
+    if (error) throw new Error(error.message);
+
+    // The role tabs degrade on their own; the rest of the Overview still loads.
+    if (processesRes.error) {
+      console.warn('[adminService] admin_role_processes failed:', processesRes.error.message);
+    }
+
+    const raw = (data ?? {}) as any;
+    const s = raw.stats ?? {};
+    const n = (v: unknown) => Number(v) || 0;
+
+    return {
+      generatedAt: raw.generated_at ?? new Date().toISOString(),
+      stats: {
+        farmers: n(s.farmers),
+        buyers: n(s.buyers),
+        suppliers: n(s.suppliers),
+        records: n(s.records),
+        recordsToday: n(s.records_today),
+        activeJourneys: n(s.active_journeys),
+        activeContracts: n(s.active_contracts),
+        listedHarvests: n(s.listed_harvests),
+        pendingVerifications: n(s.pending_verifications),
+        openDisputes: n(s.open_disputes),
+      },
+      recentRecords: (Array.isArray(raw.recent_records) ? raw.recent_records : []).map((r: any) => ({
+        id: r.id,
+        traceId: r.trace_id,
+        stage: r.stage,
+        activityType: r.activity_type,
+        photoUrl: r.photo_url || undefined,
+        recordedAt: r.recorded_at,
+        isCorrection: Boolean(r.is_correction),
+        cropName: r.crop_name || undefined,
+        farmerName: r.farmer_name || undefined,
+      })),
+      pendingVerifications: (Array.isArray(raw.pending_verifications) ? raw.pending_verifications : []).map(
+        (v: any) => ({
+          id: v.id,
+          userId: v.user_id,
+          role: v.role as UserRole,
+          documentType: v.document_type,
+          submittedAt: v.submitted_at,
+          userName: v.user_name || undefined,
+          district: v.district || undefined,
+        })
+      ),
+      processes: processesRes.error ? null : mapRoleProcesses(processesRes.data),
+      processesError: processesRes.error?.message,
+    };
+  }
+
+  /**
+   * Listen for any insert/update/delete on the tables behind the Overview.
+   * `onChange` is called per event; callers should debounce and refetch.
+   * `onStatus` reports whether the realtime channel is connected.
+   */
+  subscribeToOverviewChanges(
+    onChange: (table: string) => void,
+    onStatus?: (connected: boolean) => void
+  ): () => void {
+    let channel = supabase.channel(uniqueChannelName('admin-overview'));
+
+    OVERVIEW_TABLES.forEach((table) => {
+      channel = channel.on('postgres_changes', { event: '*', schema: 'public', table }, () => onChange(table));
+    });
+
+    channel.subscribe((status) => {
+      onStatus?.(status === 'SUBSCRIBED');
+    });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }
+
   /**
    * Fetch aggregate platform statistics for Admin Dashboard.
    */
