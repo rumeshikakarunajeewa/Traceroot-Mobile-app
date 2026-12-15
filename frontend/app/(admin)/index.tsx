@@ -1,234 +1,4 @@
-// import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-// import { router } from 'expo-router';
-// import { StatusBar } from 'expo-status-bar';
-// import React, { useState } from 'react';
-// import {
-//   Alert,
-//   ScrollView,
-//   StyleSheet,
-//   Text,
-//   TouchableOpacity,
-//   View,
-// } from 'react-native';
-// import { SafeAreaView } from 'react-native-safe-area-context';
-
-// import { authService } from '../../src/services/auth.service';
-
-// type AdminTab = 'overview' | 'verifications' | 'users' | 'contracts' | 'traceability' | 'disputes';
-
-// interface TabItem {
-//   key: AdminTab;
-//   label: string;
-//   icon: keyof typeof Feather.glyphMap;
-// }
-
-// const TABS: TabItem[] = [
-//   { key: 'overview', label: 'Overview', icon: 'grid' },
-//   { key: 'verifications', label: 'Verifications', icon: 'check-circle' },
-//   { key: 'users', label: 'Users', icon: 'users' },
-//   { key: 'contracts', label: 'Contracts', icon: 'file-text' },
-//   { key: 'traceability', label: 'Traceability', icon: 'shield' },
-//   { key: 'disputes', label: 'Disputes', icon: 'alert-triangle' },
-// ];
-
-// export default function AdminScreen() {
-//   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
-
-//   const handleSignOut = () => {
-//     Alert.alert('Sign Out', 'Are you sure you want to exit Admin mode?', [
-//       { text: 'Cancel', style: 'cancel' },
-//       {
-//         text: 'Sign Out',
-//         style: 'destructive',
-//         onPress: async () => {
-//           await authService.signOut();
-//           router.replace('/(auth)/login');
-//         },
-//       },
-//     ]);
-//   };
-
-//   const currentTab = TABS.find((t) => t.key === activeTab);
-
-//   return (
-//     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-//       <StatusBar style="light" />
-
-//       {/* Header */}
-//       <View style={styles.header}>
-//         <View style={styles.headerTitleWrap}>
-//           <View style={styles.badge}>
-//             <MaterialCommunityIcons name="shield-crown" size={12} color="#FFFFFF" />
-//             <Text style={styles.badgeText}>ADMIN CONSOLE</Text>
-//           </View>
-//           <Text style={styles.headerTitle}>TraceRoot Admin</Text>
-//         </View>
-
-//         <TouchableOpacity
-//           style={styles.signOutBtn}
-//           onPress={handleSignOut}
-//           activeOpacity={0.7}
-//         >
-//           <Feather name="log-out" size={18} color="#FFFFFF" />
-//         </TouchableOpacity>
-//       </View>
-
-//       {/* Sub-tabs Navigation */}
-//       <View style={styles.tabBar}>
-//         <ScrollView
-//           horizontal
-//           showsHorizontalScrollIndicator={false}
-//           contentContainerStyle={styles.tabScroll}
-//         >
-//           {TABS.map((tab) => {
-//             const isActive = activeTab === tab.key;
-//             return (
-//               <TouchableOpacity
-//                 key={tab.key}
-//                 style={[styles.tabItem, isActive && styles.tabItemActive]}
-//                 onPress={() => setActiveTab(tab.key)}
-//                 activeOpacity={0.7}
-//               >
-//                 <Feather
-//                   name={tab.icon}
-//                   size={14}
-//                   color={isActive ? '#FFFFFF' : '#888888'}
-//                 />
-//                 <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
-//                   {tab.label}
-//                 </Text>
-//               </TouchableOpacity>
-//             );
-//           })}
-//         </ScrollView>
-//       </View>
-
-//       {/* Empty Black Canvas for active tab */}
-//       <View style={styles.content}>
-//         <View style={styles.emptyCard}>
-//           <Feather
-//             name={currentTab?.icon || 'grid'}
-//             size={40}
-//             color="#333333"
-//             style={styles.emptyIcon}
-//           />
-//           <Text style={styles.emptyTitle}>{currentTab?.label}</Text>
-//           <Text style={styles.emptySubtitle}>Empty Screen</Text>
-//         </View>
-//       </View>
-//     </SafeAreaView>
-//   );
-// }
-
-// const styles = StyleSheet.create({
-//   container: {
-//     flex: 1,
-//     backgroundColor: '#000000',
-//   },
-//   header: {
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     justifyContent: 'space-between',
-//     paddingHorizontal: 20,
-//     paddingVertical: 14,
-//     backgroundColor: '#000000',
-//     borderBottomWidth: 1,
-//     borderBottomColor: '#1A1A1A',
-//   },
-//   headerTitleWrap: {
-//     flex: 1,
-//   },
-//   badge: {
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     gap: 4,
-//     backgroundColor: '#1E1E1E',
-//     paddingHorizontal: 8,
-//     paddingVertical: 2,
-//     borderRadius: 4,
-//     alignSelf: 'flex-start',
-//     marginBottom: 4,
-//   },
-//   badgeText: {
-//     fontSize: 9,
-//     fontWeight: '700',
-//     color: '#888888',
-//     letterSpacing: 0.5,
-//   },
-//   headerTitle: {
-//     fontSize: 20,
-//     fontWeight: '800',
-//     color: '#FFFFFF',
-//   },
-//   signOutBtn: {
-//     width: 38,
-//     height: 38,
-//     borderRadius: 19,
-//     backgroundColor: '#141414',
-//     alignItems: 'center',
-//     justifyContent: 'center',
-//     borderWidth: 1,
-//     borderColor: '#222222',
-//   },
-//   tabBar: {
-//     backgroundColor: '#000000',
-//     borderBottomWidth: 1,
-//     borderBottomColor: '#1A1A1A',
-//     paddingVertical: 10,
-//   },
-//   tabScroll: {
-//     paddingHorizontal: 16,
-//     gap: 8,
-//   },
-//   tabItem: {
-//     flexDirection: 'row',
-//     alignItems: 'center',
-//     gap: 6,
-//     paddingHorizontal: 14,
-//     paddingVertical: 7,
-//     borderRadius: 20,
-//     backgroundColor: '#121212',
-//     borderWidth: 1,
-//     borderColor: '#222222',
-//   },
-//   tabItemActive: {
-//     backgroundColor: '#222222',
-//     borderColor: '#444444',
-//   },
-//   tabText: {
-//     fontSize: 12,
-//     fontWeight: '600',
-//     color: '#888888',
-//   },
-//   tabTextActive: {
-//     color: '#FFFFFF',
-//   },
-//   content: {
-//     flex: 1,
-//     backgroundColor: '#000000',
-//     alignItems: 'center',
-//     justifyContent: 'center',
-//     padding: 24,
-//   },
-//   emptyCard: {
-//     alignItems: 'center',
-//     justifyContent: 'center',
-//   },
-//   emptyIcon: {
-//     marginBottom: 14,
-//   },
-//   emptyTitle: {
-//     fontSize: 18,
-//     fontWeight: '700',
-//     color: '#CCCCCC',
-//   },
-//   emptySubtitle: {
-//     fontSize: 12,
-//     color: '#555555',
-//     marginTop: 4,
-//   },
-// });
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -237,19 +7,169 @@ import {
   ImageBackground,
   Image,
   TouchableOpacity,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { useDarkMode } from '@/store/uiStore';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
+import { supabase } from '@/lib/supabase';
+import { adminService, AdminUserItem } from '@/services/admin.service';
+
+interface OverviewStats {
+  farmers: number;
+  buyers: number;
+  suppliers: number;
+  records: number;
+  pendingVerifications: number;
+  recordsToday: number;
+  activeJourneys: number;
+  activeContracts: number;
+  harvestsListed: number;
+}
+
+interface RecentRecordRow {
+  id: string;
+  traceId: string;
+  activityLabel: string;
+  farmerName: string;
+  cropName: string;
+  timeLabel: string;
+  photoUrl?: string | null;
+  isCorrection: boolean;
+}
+
+function formatActivityLabel(raw?: string | null, isCorrection?: boolean): string {
+  if (isCorrection) return 'Correction Record';
+  if (!raw) return 'Cultivation Record';
+  return raw
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatTime(dateStr?: string): string {
+  if (!dateStr) return 'Recent';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return 'Recent';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
 
 export default function AdminOverviewScreen() {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
+
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [stats, setStats] = useState<OverviewStats>({
+    farmers: 0,
+    buyers: 0,
+    suppliers: 0,
+    records: 0,
+    pendingVerifications: 0,
+    recordsToday: 0,
+    activeJourneys: 0,
+    activeContracts: 0,
+    harvestsListed: 0,
+  });
+  const [pendingUsers, setPendingUsers] = useState<AdminUserItem[]>([]);
+  const [recentRecords, setRecentRecords] = useState<RecentRecordRow[]>([]);
+
+  const loadOverview = useCallback(async () => {
+    try {
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+
+      const [
+        usersList,
+        pendingReqs,
+        recordsCountRes,
+        recordsTodayRes,
+        activeHarvestsRes,
+        buybackContractsRes,
+        listedHarvestsRes,
+        recentRecordsRes,
+      ] = await Promise.all([
+        adminService.getUsers('all', undefined, 500),
+        adminService.getVerificationRequests('pending'),
+        supabase.from('cultivation_records').select('id', { count: 'exact', head: true }),
+        supabase
+          .from('cultivation_records')
+          .select('id', { count: 'exact', head: true })
+          .gte('recorded_at', todayStart.toISOString()),
+        supabase.from('harvests').select('id', { count: 'exact', head: true }).eq('status', 'active'),
+        supabase
+          .from('buyback_agreements')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['active', 'matched', 'in_progress', 'pending']),
+        supabase
+          .from('harvest_listings')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_active', true),
+        supabase
+          .from('cultivation_records')
+          .select(
+            'id, trace_id, activity_type, photo_url, recorded_at, is_correction, farmer:profiles!cultivation_records_farmer_id_fkey(full_name, farm_name), harvest:harvests(crop_name)'
+          )
+          .order('recorded_at', { ascending: false })
+          .limit(3),
+      ]);
+
+      const farmers = usersList.filter((u) => u.role === 'farmer').length;
+      const buyers = usersList.filter((u) => u.role === 'buyer').length;
+      const suppliers = usersList.filter((u) => u.role === 'supplier').length;
+      const unverified = usersList.filter((u) => u.role !== 'admin' && !u.isVerified);
+
+      setStats({
+        farmers,
+        buyers,
+        suppliers,
+        records: recordsCountRes.count ?? 0,
+        pendingVerifications:
+          pendingReqs.length > 0 ? pendingReqs.length : unverified.length,
+        recordsToday: recordsTodayRes.count ?? 0,
+        activeJourneys: activeHarvestsRes.count ?? 0,
+        activeContracts: buybackContractsRes.count ?? 0,
+        harvestsListed: listedHarvestsRes.count ?? 0,
+      });
+
+      setPendingUsers(unverified.slice(0, 3));
+
+      if (!recentRecordsRes.error && Array.isArray(recentRecordsRes.data)) {
+        setRecentRecords(
+          recentRecordsRes.data.map((row: any) => ({
+            id: row.id,
+            traceId: row.trace_id || 'TR-LOG',
+            activityLabel: formatActivityLabel(row.activity_type, row.is_correction),
+            farmerName: row.farmer?.farm_name || row.farmer?.full_name || 'Farmer',
+            cropName: row.harvest?.crop_name || 'Crop',
+            timeLabel: formatTime(row.recorded_at),
+            photoUrl: row.photo_url,
+            isCorrection: Boolean(row.is_correction),
+          }))
+        );
+      }
+    } catch (err) {
+      console.warn('[AdminOverview] Failed to load live overview:', err);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadOverview();
+  }, [loadOverview]);
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadOverview();
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0E1710' : '#F8F5F0' }]}>
@@ -263,6 +183,9 @@ export default function AdminOverviewScreen() {
             paddingBottom: insets.bottom + 110,
           },
         ]}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
         showsVerticalScrollIndicator={false}
       >
         {/* Top Header */}
@@ -285,23 +208,22 @@ export default function AdminOverviewScreen() {
             </View>
           </View>
 
-          {/* Notification Bell (Decorative) */}
           <TouchableOpacity
             style={[styles.bellButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
             activeOpacity={0.7}
-            disabled={true}
-            accessibilityLabel="Notifications"
+            onPress={() => router.replace('/(admin)/users' as any)}
+            accessibilityLabel="Pending verifications"
           >
             <Feather
               name="bell"
               size={18}
               color={isDark ? '#F0F5F1' : '#16301A'}
             />
-            <View style={styles.bellDot} />
+            {stats.pendingVerifications > 0 && <View style={styles.bellDot} />}
           </TouchableOpacity>
         </View>
 
-        {/* Hero Card with Paddy Field Background & Option B ("—") Stats */}
+        {/* Hero Card with Paddy Field Background & Live Stats */}
         <View style={styles.heroCardContainer}>
           <ImageBackground
             source={require('@/assets/images/farm_card_bg.jpg')}
@@ -312,21 +234,18 @@ export default function AdminOverviewScreen() {
               colors={['rgba(16, 40, 22, 0.55)', 'rgba(10, 25, 14, 0.88)']}
               style={styles.heroGradient}
             >
-              {/* Badge & Status pill */}
               <View style={styles.heroTopRow}>
                 <View style={styles.heroPillLeft}>
                   <MaterialCommunityIcons name="leaf" size={14} color="#7CD958" />
                   <Text style={styles.heroPillLeftText}>Platform monitoring</Text>
                 </View>
 
-                {/* Neutral status pill without unsupported health claim */}
                 <View style={styles.heroPillRight}>
-                  <View style={styles.neutralDot} />
-                  <Text style={styles.heroPillRightText}>Overview</Text>
+                  <View style={styles.liveHeroDot} />
+                  <Text style={styles.heroPillRightText}>Live</Text>
                 </View>
               </View>
 
-              {/* Tagline */}
               <View style={styles.heroTaglineBlock}>
                 <Text style={styles.heroTaglineMain}>
                   Every record, rooted in{' '}
@@ -334,33 +253,29 @@ export default function AdminOverviewScreen() {
                 </Text>
               </View>
 
-              {/* Stats Bar */}
+              {/* Live Stats Bar */}
               <View style={styles.heroStatsBar}>
-                {/* Farmers */}
                 <View style={styles.statColumn}>
                   <MaterialCommunityIcons name="account" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>—</Text>
+                  <Text style={styles.statNumber}>{loading ? '—' : stats.farmers}</Text>
                   <Text style={styles.statLabel}>Farmers</Text>
                 </View>
 
-                {/* Buyers */}
                 <View style={styles.statColumn}>
                   <MaterialCommunityIcons name="basket" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>—</Text>
+                  <Text style={styles.statNumber}>{loading ? '—' : stats.buyers}</Text>
                   <Text style={styles.statLabel}>Buyers</Text>
                 </View>
 
-                {/* Suppliers */}
                 <View style={styles.statColumn}>
                   <MaterialCommunityIcons name="storefront-outline" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>—</Text>
+                  <Text style={styles.statNumber}>{loading ? '—' : stats.suppliers}</Text>
                   <Text style={styles.statLabel}>Suppliers</Text>
                 </View>
 
-                {/* Records */}
                 <View style={styles.statColumn}>
                   <MaterialCommunityIcons name="file-document-outline" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>—</Text>
+                  <Text style={styles.statNumber}>{loading ? '—' : stats.records}</Text>
                   <Text style={styles.statLabel}>Records</Text>
                 </View>
               </View>
@@ -368,17 +283,18 @@ export default function AdminOverviewScreen() {
           </ImageBackground>
         </View>
 
-        {/* Data connection disclaimer */}
         <Text style={[styles.disclaimerText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-          Live admin data is not connected. Stats will display once administrative access is configured.
+          Connected to Supabase. Pull down anytime to refresh live statistics.
         </Text>
 
-        {/* Verification Alert Banner (Option B - Informational / Non-Interactive) */}
-        <View
+        {/* Verification Alert Banner */}
+        <TouchableOpacity
           style={[
             styles.alertBanner,
             { backgroundColor: isDark ? '#233827' : '#1E3523' },
           ]}
+          activeOpacity={0.85}
+          onPress={() => router.replace('/(admin)/users' as any)}
         >
           <View style={styles.alertLeft}>
             <View style={styles.alertIconCircle}>
@@ -387,12 +303,14 @@ export default function AdminOverviewScreen() {
             <View style={styles.alertTextGroup}>
               <Text style={styles.alertTitle}>Verification Governance</Text>
               <Text style={styles.alertSubtitle}>
-                Connect admin backend to review registrations
+                {stats.pendingVerifications > 0
+                  ? `${stats.pendingVerifications} accounts awaiting verification`
+                  : 'All member verifications are up to date'}
               </Text>
             </View>
           </View>
           <Feather name="arrow-up-right" size={20} color="#A6C0A1" />
-        </View>
+        </TouchableOpacity>
 
         {/* Management Section */}
         <View style={styles.sectionContainer}>
@@ -401,16 +319,12 @@ export default function AdminOverviewScreen() {
           </Text>
 
           <View style={styles.managementGrid}>
-            {/* Farmers (Active aesthetic, but disabled control) */}
             <TouchableOpacity
-              style={[
-                styles.managementButton,
-                styles.managementButtonSelected,
-                styles.controlDisabled,
-              ]}
-              disabled={true}
+              style={[styles.managementButton, styles.managementButtonSelected]}
+              activeOpacity={0.8}
+              onPress={() => router.replace('/(admin)/users' as any)}
               accessibilityRole="button"
-              accessibilityLabel="Farmers management (under development)"
+              accessibilityLabel="Farmers management"
             >
               <View style={styles.managementIconWrapSelected}>
                 <MaterialCommunityIcons name="account-cowboy-hat" size={22} color="#FFFFFF" />
@@ -418,16 +332,15 @@ export default function AdminOverviewScreen() {
               <Text style={styles.managementTextSelected}>Farmers</Text>
             </TouchableOpacity>
 
-            {/* Buyers */}
             <TouchableOpacity
               style={[
                 styles.managementButton,
                 { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                styles.controlDisabled,
               ]}
-              disabled={true}
+              activeOpacity={0.8}
+              onPress={() => router.replace('/(admin)/users' as any)}
               accessibilityRole="button"
-              accessibilityLabel="Buyers management (under development)"
+              accessibilityLabel="Buyers management"
             >
               <View style={[styles.managementIconWrap, { backgroundColor: isDark ? '#253A2A' : '#F1F4F1' }]}>
                 <MaterialCommunityIcons
@@ -441,16 +354,15 @@ export default function AdminOverviewScreen() {
               </Text>
             </TouchableOpacity>
 
-            {/* Suppliers */}
             <TouchableOpacity
               style={[
                 styles.managementButton,
                 { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                styles.controlDisabled,
               ]}
-              disabled={true}
+              activeOpacity={0.8}
+              onPress={() => router.replace('/(admin)/users' as any)}
               accessibilityRole="button"
-              accessibilityLabel="Suppliers management (under development)"
+              accessibilityLabel="Suppliers management"
             >
               <View style={[styles.managementIconWrap, { backgroundColor: isDark ? '#253A2A' : '#F1F4F1' }]}>
                 <MaterialCommunityIcons
@@ -464,16 +376,15 @@ export default function AdminOverviewScreen() {
               </Text>
             </TouchableOpacity>
 
-            {/* Reports */}
             <TouchableOpacity
               style={[
                 styles.managementButton,
                 { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                styles.controlDisabled,
               ]}
-              disabled={true}
+              activeOpacity={0.8}
+              onPress={() => router.replace('/(admin)/reports' as any)}
               accessibilityRole="button"
-              accessibilityLabel="Reports management (under development)"
+              accessibilityLabel="Reports management"
             >
               <View style={[styles.managementIconWrap, { backgroundColor: isDark ? '#253A2A' : '#F1F4F1' }]}>
                 <MaterialCommunityIcons
@@ -487,9 +398,6 @@ export default function AdminOverviewScreen() {
               </Text>
             </TouchableOpacity>
           </View>
-          <Text style={[styles.subnoteText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-            Management sections are under development
-          </Text>
         </View>
 
         {/* Pending Verification Section */}
@@ -499,9 +407,8 @@ export default function AdminOverviewScreen() {
               Pending Verification
             </Text>
             <TouchableOpacity
-              disabled={true}
-              style={styles.controlDisabled}
-              accessibilityLabel="See all pending verifications (disabled)"
+              onPress={() => router.replace('/(admin)/users' as any)}
+              accessibilityLabel="See all pending verifications"
             >
               <View style={styles.seeAllPill}>
                 <Text style={styles.seeAllText}>See All</Text>
@@ -510,31 +417,64 @@ export default function AdminOverviewScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Honest placeholder state */}
-          <View
-            style={[
-              styles.emptyStateCard,
-              { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="account-clock-outline"
-              size={36}
-              color={isDark ? '#A2BBA6' : '#88A38E'}
-            />
-            <Text style={[styles.emptyStateTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-              No Live Queue Connected
-            </Text>
-            <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-              User verification requests will appear here once administrative privileges and backend queries are enabled.
-            </Text>
-          </View>
+          {loading ? (
+            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+              <ActivityIndicator size="small" color={theme.primary} />
+            </View>
+          ) : pendingUsers.length === 0 ? (
+            <View
+              style={[
+                styles.emptyStateCard,
+                { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+              ]}
+            >
+              <MaterialCommunityIcons
+                name="check-circle-outline"
+                size={36}
+                color={theme.primary}
+              />
+              <Text style={[styles.emptyStateTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
+                All Caught Up
+              </Text>
+              <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                No pending user verifications at the moment.
+              </Text>
+            </View>
+          ) : (
+            <View style={{ gap: spacing.xs }}>
+              {pendingUsers.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[styles.recordCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
+                  activeOpacity={0.8}
+                  onPress={() => router.replace('/(admin)/users' as any)}
+                >
+                  <View style={[styles.pendingAvatar, { backgroundColor: isDark ? '#283D2C' : '#E6EAE5' }]}>
+                    <Text style={[styles.pendingAvatarText, { color: isDark ? '#F0F5F1' : '#2D4432' }]}>
+                      {item.fullName.slice(0, 2).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.recordInfo}>
+                    <Text style={[styles.recordTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]} numberOfLines={1}>
+                      {item.fullName}
+                    </Text>
+                    <Text style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]} numberOfLines={1}>
+                      {item.role.charAt(0).toUpperCase() + item.role.slice(1)} • {item.district || 'Sri Lanka'}
+                    </Text>
+                  </View>
+                  <View style={[styles.traceBadge, styles.traceBadgeOrange]}>
+                    <Text style={[styles.traceBadgeText, styles.traceBadgeTextOrange]}>Review</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
         </View>
 
-        {/* Design Preview Section Banner */}
-        <View style={styles.previewNoticeBadge}>
-          <MaterialCommunityIcons name="information-outline" size={14} color="#E68A28" />
-          <Text style={styles.previewNoticeText}>Design preview — sample data</Text>
+        {/* Live Connection Badge */}
+        <View style={styles.liveNoticeBadge}>
+          <View style={styles.liveDot} />
+          <Text style={styles.liveNoticeText}>Connected to Supabase • Live Records</Text>
         </View>
 
         {/* 1. Recent Records Section */}
@@ -544,9 +484,8 @@ export default function AdminOverviewScreen() {
               Recent Records
             </Text>
             <TouchableOpacity
-              disabled={true}
-              style={styles.controlDisabled}
-              accessibilityLabel="See all recent records (disabled)"
+              onPress={() => router.replace('/(admin)/records' as any)}
+              accessibilityLabel="See all recent records"
             >
               <View style={styles.seeAllPill}>
                 <Text style={styles.seeAllText}>See All</Text>
@@ -555,118 +494,88 @@ export default function AdminOverviewScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Timeline and Record List */}
-          <View style={styles.timelineContainer}>
-            {/* Connecting Vertical Line */}
-            <View
-              style={[
-                styles.timelineLine,
-                { backgroundColor: isDark ? '#283D2C' : '#DDE3DA' },
-              ]}
-            />
-
-            {/* Record 1: Correction Record */}
-            <View style={styles.timelineRow}>
-              <View style={[styles.timelineNode, { backgroundColor: '#E66926' }]} />
+          {loading ? (
+            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+              <ActivityIndicator size="small" color={theme.primary} />
+            </View>
+          ) : recentRecords.length === 0 ? (
+            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+              <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+                No cultivation records logged yet.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.timelineContainer}>
               <View
                 style={[
-                  styles.recordCard,
-                  { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+                  styles.timelineLine,
+                  { backgroundColor: isDark ? '#283D2C' : '#DDE3DA' },
                 ]}
-              >
-                <Image
-                  source={require('@/assets/images/supplier_tomato_seeds.jpg')}
-                  style={styles.recordThumbnail}
-                />
-                <View style={styles.recordInfo}>
-                  <Text
-                    style={[styles.recordTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                    numberOfLines={1}
-                  >
-                    Correction Record
-                  </Text>
-                  <Text
-                    style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}
-                    numberOfLines={1}
-                  >
-                    Priya Kumari • Tomato • 10:15 AM
-                  </Text>
-                </View>
-                <View style={[styles.traceBadge, styles.traceBadgeOrange]}>
-                  <MaterialCommunityIcons name="gas-station-outline" size={11} color="#C45A1A" />
-                  <Text style={[styles.traceBadgeText, styles.traceBadgeTextOrange]}>TR-0053</Text>
-                </View>
-              </View>
-            </View>
+              />
 
-            {/* Record 2: Fertilizer Applied */}
-            <View style={styles.timelineRow}>
-              <View style={[styles.timelineNode, { backgroundColor: '#2E7D32' }]} />
-              <View
-                style={[
-                  styles.recordCard,
-                  { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                ]}
-              >
-                <Image
-                  source={require('@/assets/images/supplier_tomato_seeds.jpg')}
-                  style={styles.recordThumbnail}
-                />
-                <View style={styles.recordInfo}>
-                  <Text
-                    style={[styles.recordTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                    numberOfLines={1}
+              {recentRecords.map((rec) => (
+                <View key={rec.id} style={styles.timelineRow}>
+                  <View
+                    style={[
+                      styles.timelineNode,
+                      { backgroundColor: rec.isCorrection ? '#E66926' : '#2E7D32' },
+                    ]}
+                  />
+                  <TouchableOpacity
+                    style={[
+                      styles.recordCard,
+                      { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
+                    ]}
+                    activeOpacity={0.85}
+                    onPress={() => router.replace('/(admin)/records' as any)}
                   >
-                    Fertilizer Applied
-                  </Text>
-                  <Text
-                    style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}
-                    numberOfLines={1}
-                  >
-                    Priya Kumari • Tomato • 09:20 AM
-                  </Text>
+                    <Image
+                      source={
+                        rec.photoUrl && rec.photoUrl.startsWith('http')
+                          ? { uri: rec.photoUrl }
+                          : require('@/assets/images/auth_sprouts.jpg')
+                      }
+                      style={styles.recordThumbnail}
+                    />
+                    <View style={styles.recordInfo}>
+                      <Text
+                        style={[styles.recordTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}
+                        numberOfLines={1}
+                      >
+                        {rec.activityLabel}
+                      </Text>
+                      <Text
+                        style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}
+                        numberOfLines={1}
+                      >
+                        {rec.farmerName} • {rec.cropName} • {rec.timeLabel}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.traceBadge,
+                        rec.isCorrection ? styles.traceBadgeOrange : styles.traceBadgeGreen,
+                      ]}
+                    >
+                      <MaterialCommunityIcons
+                        name={rec.isCorrection ? 'alert-circle-outline' : 'map-marker-outline'}
+                        size={11}
+                        color={rec.isCorrection ? '#C45A1A' : '#3E6B47'}
+                      />
+                      <Text
+                        style={[
+                          styles.traceBadgeText,
+                          rec.isCorrection ? styles.traceBadgeTextOrange : styles.traceBadgeTextGreen,
+                        ]}
+                      >
+                        {rec.traceId}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
                 </View>
-                <View style={[styles.traceBadge, styles.traceBadgeGreen]}>
-                  <MaterialCommunityIcons name="map-marker-outline" size={11} color="#3E6B47" />
-                  <Text style={[styles.traceBadgeText, styles.traceBadgeTextGreen]}>TR-0051</Text>
-                </View>
-              </View>
+              ))}
             </View>
-
-            {/* Record 3: Growth Observation */}
-            <View style={styles.timelineRow}>
-              <View style={[styles.timelineNode, { backgroundColor: '#2E7D32' }]} />
-              <View
-                style={[
-                  styles.recordCard,
-                  { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                ]}
-              >
-                <Image
-                  source={require('@/assets/images/auth_sprouts.jpg')}
-                  style={styles.recordThumbnail}
-                />
-                <View style={styles.recordInfo}>
-                  <Text
-                    style={[styles.recordTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                    numberOfLines={1}
-                  >
-                    Growth Observation
-                  </Text>
-                  <Text
-                    style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}
-                    numberOfLines={1}
-                  >
-                    Roshan Silva • Cabbage • 08:45 AM
-                  </Text>
-                </View>
-                <View style={[styles.traceBadge, styles.traceBadgeGreen]}>
-                  <MaterialCommunityIcons name="map-marker-outline" size={11} color="#3E6B47" />
-                  <Text style={[styles.traceBadgeText, styles.traceBadgeTextGreen]}>TR-0049</Text>
-                </View>
-              </View>
-            </View>
-          </View>
+          )}
         </View>
 
         {/* 2. Platform Activity Section */}
@@ -676,7 +585,6 @@ export default function AdminOverviewScreen() {
           </Text>
 
           <View style={styles.activityGrid}>
-            {/* Card 1: Records Today */}
             <View
               style={[
                 styles.activityCard,
@@ -687,14 +595,13 @@ export default function AdminOverviewScreen() {
                 <MaterialCommunityIcons name="file-document-outline" size={18} color="#2E7D32" />
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                14
+                {loading ? '—' : stats.recordsToday}
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
                 Records Today
               </Text>
             </View>
 
-            {/* Card 2: Active Journeys */}
             <View
               style={[
                 styles.activityCard,
@@ -705,14 +612,13 @@ export default function AdminOverviewScreen() {
                 <MaterialCommunityIcons name="sprout-outline" size={18} color="#3A6E46" />
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                23
+                {loading ? '—' : stats.activeJourneys}
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
                 Active Journeys
               </Text>
             </View>
 
-            {/* Card 3: Contracts Active */}
             <View
               style={[
                 styles.activityCard,
@@ -723,14 +629,13 @@ export default function AdminOverviewScreen() {
                 <MaterialCommunityIcons name="shield-check-outline" size={18} color="#9C7752" />
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                8
+                {loading ? '—' : stats.activeContracts}
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
                 Contracts Active
               </Text>
             </View>
 
-            {/* Card 4: Harvests Listed */}
             <View
               style={[
                 styles.activityCard,
@@ -741,7 +646,7 @@ export default function AdminOverviewScreen() {
                 <MaterialCommunityIcons name="basket-outline" size={18} color="#D96F43" />
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                5
+                {loading ? '—' : stats.harvestsListed}
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
                 Harvests Listed
@@ -751,7 +656,6 @@ export default function AdminOverviewScreen() {
         </View>
       </ScrollView>
 
-      {/* 5-Tab Floating Shell (Decorative with Overview active) */}
       <AdminTabBar activeTab="overview" />
     </View>
   );
@@ -869,11 +773,11 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: radius.full,
   },
-  neutralDot: {
+  liveHeroDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#A6C0A1',
+    backgroundColor: '#7CD958',
   },
   heroPillRightText: {
     color: '#FFFFFF',
@@ -1025,15 +929,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  controlDisabled: {
-    opacity: 0.55,
-  },
-  subnoteText: {
-    fontSize: 11,
-    fontStyle: 'italic',
-    marginTop: 6,
-    marginLeft: 2,
-  },
   pendingHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1077,22 +972,42 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 17,
   },
-  previewNoticeBadge: {
+  pendingAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  pendingAvatarText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  liveNoticeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: 'rgba(230, 138, 40, 0.12)',
+    backgroundColor: '#E7EFE7',
+    borderWidth: 1,
+    borderColor: '#CFDEC0',
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: radius.full,
     marginBottom: spacing.md,
     alignSelf: 'flex-start',
   },
-  previewNoticeText: {
+  liveDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#2E7D32',
+  },
+  liveNoticeText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#D97706',
+    color: '#3E6646',
   },
   timelineContainer: {
     position: 'relative',
