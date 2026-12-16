@@ -45,6 +45,17 @@ export interface BuybackProjectApplication {
   cropName?: string;
   unit?: string;
   buybackPrice?: number;
+  expectedVolumeKg?: number;
+  includedInputs?: string[];
+  projectNotes?: string;
+  projectStatus?: BuybackProgramStatus;
+  supplierName?: string;
+  supplierCompany?: string;
+  supplierDistrict?: string;
+  supplierProvince?: string;
+  supplierPhone?: string;
+  supplierAvatar?: string;
+  status: 'pending' | 'agreement_sent' | 'cancelled';
   requestedQuantity: number;
   notes?: string;
   createdAt: string;
@@ -127,12 +138,66 @@ class ContractsService {
 
     const { data, error } = await supabase
       .from('buyback_project_applications')
-      .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, created_at')
+      .select(`
+        id,
+        program_id,
+        supplier_id,
+        farmer_id,
+        requested_quantity,
+        status,
+        notes,
+        created_at,
+        program:buyback_programs!buyback_project_applications_program_id_fkey(
+          program_code,
+          crop_name,
+          unit,
+          buyback_price,
+          expected_volume_kg,
+          included_inputs,
+          notes,
+          status,
+          supplier:profiles!supplier_id(
+            full_name,
+            phone,
+            district,
+            province,
+            avatar_url,
+            supplier_profiles(company_name, supplier_name, district, province)
+          )
+        )
+      `)
       .eq('farmer_id', farmerId)
       .order('created_at', { ascending: false });
     if (error) throw error;
 
-    return (data ?? []).map((row) => this.mapDbRowToProjectApplication(row));
+    return (data ?? []).map((row) => {
+      const program = Array.isArray(row.program) ? row.program[0] : row.program;
+      const supplier = Array.isArray(program?.supplier) ? program.supplier[0] : program?.supplier;
+      const details = supplier?.supplier_profiles;
+      const company = Array.isArray(details) ? details[0] : details;
+      const companyName = company?.company_name?.trim();
+      return {
+        ...this.mapDbRowToProjectApplication(row),
+        programCode: program?.program_code || undefined,
+        cropName: program?.crop_name || undefined,
+        unit: program?.unit || undefined,
+        buybackPrice: program?.buyback_price == null ? undefined : Number(program.buyback_price),
+        expectedVolumeKg: Number(program?.expected_volume_kg) || 0,
+        includedInputs: Array.isArray(program?.included_inputs) ? program.included_inputs : [],
+        projectNotes: program?.notes || undefined,
+        projectStatus: program?.status || undefined,
+        supplierName:
+          company?.supplier_name?.trim() ||
+          supplier?.full_name?.trim() ||
+          companyName ||
+          'Supplier',
+        supplierCompany: companyName || undefined,
+        supplierDistrict: company?.district?.trim() || supplier?.district?.trim() || undefined,
+        supplierProvince: company?.province?.trim() || supplier?.province?.trim() || undefined,
+        supplierPhone: supplier?.phone?.trim() || undefined,
+        supplierAvatar: supplier?.avatar_url || undefined,
+      };
+    });
   }
 
   async applyToBuybackProject(params: {
@@ -145,6 +210,7 @@ class ContractsService {
       if (!this.isValidUuid(params.programId) || !this.isValidUuid(params.farmerId)) {
         return { success: false, error: 'A valid project and farmer account are required.' };
       }
+
       if (!Number.isFinite(params.requestedQuantity) || params.requestedQuantity <= 0) {
         return { success: false, error: 'Requested quantity must be greater than zero.' };
       }
@@ -160,7 +226,7 @@ class ContractsService {
           requested_quantity: params.requestedQuantity,
           notes: params.notes?.trim() || null,
         })
-        .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, created_at')
+        .select('id, program_id, supplier_id, farmer_id, requested_quantity, status, notes, created_at')
         .single();
 
       if (error || !data) {
@@ -195,6 +261,7 @@ class ContractsService {
         supplier_id,
         farmer_id,
         requested_quantity,
+        status,
         notes,
         created_at,
         farmer:profiles!buyback_project_applications_farmer_id_fkey(
@@ -212,6 +279,7 @@ class ContractsService {
         )
       `)
       .eq('supplier_id', supplierId)
+      .neq('status', 'cancelled')
       .order('created_at', { ascending: false });
     if (error) throw error;
 
@@ -448,6 +516,7 @@ class ContractsService {
       programId: row.program_id,
       supplierId: row.supplier_id,
       farmerId: row.farmer_id,
+      status: row.status || 'pending',
       requestedQuantity: Number(row.requested_quantity) || 0,
       notes: row.notes || undefined,
       createdAt: row.created_at,

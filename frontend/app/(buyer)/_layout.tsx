@@ -98,6 +98,12 @@ export default function BuyerTabsLayout() {
           href: null,
         }}
       />
+      <Tabs.Screen
+        name="agreements/index"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }

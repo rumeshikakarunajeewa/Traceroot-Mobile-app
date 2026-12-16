@@ -184,14 +184,6 @@ export default function FarmerProfileScreen() {
     updateSettings({ notifications: val });
   };
 
-  const handleLanguageSelect = () => {
-    Alert.alert('Select Language', 'Choose your preferred language', [
-      { text: 'English', onPress: () => updateSettings({ language: 'English' }) },
-      { text: 'සිංහල (Sinhala)', onPress: () => updateSettings({ language: 'Sinhala' }) },
-      { text: 'தமிழ் (Tamil)', onPress: () => updateSettings({ language: 'Tamil' }) },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
-  };
 
   const handleLogout = () => {
     const performLogout = async () => {
@@ -561,26 +553,6 @@ export default function FarmerProfileScreen() {
                   />
                 </View>
 
-                <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-
-                {/* Language */}
-                <View style={styles.settingsItemRow}>
-                  <View style={[styles.settingsIconCircle, darkMode && styles.settingsIconCircleDark]}>
-                    <Ionicons name="chatbox-ellipses-outline" size={18} color={darkMode ? '#4ADE80' : '#26542D'} />
-                  </View>
-                  <View style={styles.settingsTextCol}>
-                    <Text style={[styles.settingsItemTitle, darkMode && styles.settingsItemTitleDark]}>Language</Text>
-                    <Text style={[styles.settingsItemSub, darkMode && styles.settingsItemSubDark]}>{settings.language}</Text>
-                  </View>
-                  <TouchableOpacity
-                    style={[styles.languageDropdownPill, darkMode && styles.languageDropdownPillDark]}
-                    onPress={handleLanguageSelect}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.languagePillText, darkMode && styles.languagePillTextDark]}>{settings.language}</Text>
-                    <Feather name="chevron-down" size={14} color={darkMode ? '#A0B6A3' : '#455F4A'} style={{ marginLeft: 4 }} />
-                  </TouchableOpacity>
-                </View>
               </View>
             </View>
 
