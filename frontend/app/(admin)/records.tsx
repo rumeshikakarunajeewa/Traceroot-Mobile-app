@@ -1,14 +1,9 @@
-<<<<<<< HEAD
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-=======
-import React, { useCallback, useMemo, useRef, useState } from 'react';
->>>>>>> origin/main
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-<<<<<<< HEAD
   ImageBackground,
   Image,
   TouchableOpacity,
@@ -79,64 +74,6 @@ function formatTimeOrDate(dateStr?: string, group?: 'TODAY' | 'YESTERDAY' | 'EAR
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   }
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-=======
-  Image,
-  ActivityIndicator,
-  TouchableOpacity,
-  RefreshControl,
-} from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useDarkMode } from '@/store/uiStore';
-import { colors, darkColors, spacing, radius } from '@/lib/theme';
-import { AdminTabBar } from '@/components/admin/AdminTabBar';
-import { adminService } from '@/services/admin.service';
-import type { TraceabilityAuditItem } from '@/services/admin.service';
-
-type RecordFilterOption = 'All' | 'Original' | 'Correction';
-
-const RECORD_FILTERS: RecordFilterOption[] = ['All', 'Original', 'Correction'];
-const RECORDS_LIMIT = 100;
-
-interface RecordDayGroup {
-  key: string;
-  label: string;
-  records: TraceabilityAuditItem[];
-}
-
-function localDayKey(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return 'unknown';
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-    date.getDate()
-  ).padStart(2, '0')}`;
-}
-
-function formatActivity(value: string): string {
-  return value
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function formatDayLabel(key: string): string {
-  if (key === 'unknown') return 'DATE UNAVAILABLE';
-  const todayKey = localDayKey(new Date().toISOString());
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (key === todayKey) return 'TODAY';
-  if (key === localDayKey(yesterday.toISOString())) return 'YESTERDAY';
-
-  const [year, month, day] = key.split('-').map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString([], {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).toUpperCase();
->>>>>>> origin/main
 }
 
 export default function AdminRecordsScreen() {
@@ -144,7 +81,6 @@ export default function AdminRecordsScreen() {
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
 
-<<<<<<< HEAD
   const [records, setRecords] = useState<LedgerRecordItem[]>([]);
   const [totalSeasonCount, setTotalSeasonCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
@@ -424,92 +360,6 @@ export default function AdminRecordsScreen() {
       </View>
     );
   };
-=======
-  const [selectedFilter, setSelectedFilter] = useState<RecordFilterOption>('All');
-  const [records, setRecords] = useState<TraceabilityAuditItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const requestId = useRef(0);
-
-  const loadRecords = useCallback(async (refresh = false) => {
-    const currentRequestId = ++requestId.current;
-    if (refresh) setIsRefreshing(true);
-    else setIsLoading(true);
-
-    try {
-      const result = await adminService.getTraceabilityAuditRecords(undefined, RECORDS_LIMIT);
-      if (requestId.current === currentRequestId) {
-        setRecords(result);
-        setError(null);
-      }
-    } catch (loadError) {
-      if (requestId.current === currentRequestId) {
-        setError(loadError instanceof Error ? loadError.message : 'Could not load crop activities.');
-      }
-    } finally {
-      if (requestId.current === currentRequestId) {
-        setIsLoading(false);
-        setIsRefreshing(false);
-      }
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-
-      void loadRecords();
-
-      const unsubscribe = adminService.subscribeToTraceabilityRecordChanges(() => {
-        if (refreshTimer) clearTimeout(refreshTimer);
-        refreshTimer = setTimeout(() => {
-          if (active) void loadRecords();
-        }, 500);
-      });
-
-      return () => {
-        active = false;
-        if (refreshTimer) clearTimeout(refreshTimer);
-        requestId.current += 1;
-        unsubscribe();
-      };
-    }, [loadRecords])
-  );
-
-  const handleClearFilters = () => {
-    setSelectedFilter('All');
-  };
-
-  const filteredRecords = useMemo(() => {
-    return records.filter((record) => {
-      if (selectedFilter === 'Original' && record.isCorrection) return false;
-      if (selectedFilter === 'Correction' && !record.isCorrection) return false;
-      return true;
-    });
-  }, [records, selectedFilter]);
-
-  const dayGroups = useMemo(() => {
-    const groups = new Map<string, RecordDayGroup>();
-    filteredRecords.forEach((record) => {
-      const key = localDayKey(record.recordedAt);
-      const group = groups.get(key);
-      if (group) {
-        group.records.push(record);
-      } else {
-        groups.set(key, { key, label: formatDayLabel(key), records: [record] });
-      }
-    });
-    return Array.from(groups.values());
-  }, [filteredRecords]);
-
-  const todayCount = records.filter(
-    (record) => localDayKey(record.recordedAt) === localDayKey(new Date().toISOString())
-  ).length;
-  const correctionCount = records.filter((record) => record.isCorrection).length;
-  const hasFilters = selectedFilter !== 'All';
->>>>>>> origin/main
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0E1710' : '#F8F5F0' }]}>
@@ -523,23 +373,11 @@ export default function AdminRecordsScreen() {
             paddingBottom: insets.bottom + 120,
           },
         ]}
-<<<<<<< HEAD
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-=======
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => void loadRecords(true)}
-            tintColor={theme.primary}
-          />
-        }
->>>>>>> origin/main
       >
         {/* Header Row */}
         <View style={styles.headerRow}>
@@ -559,18 +397,10 @@ export default function AdminRecordsScreen() {
             </Text>
           </View>
 
-<<<<<<< HEAD
           <TouchableOpacity
             style={[styles.leafCircleButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
             activeOpacity={0.7}
             onPress={() => router.replace('/(admin)/reports' as any)}
-=======
-          {/* Decorative Action Button */}
-          <TouchableOpacity
-            style={[styles.leafCircleButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
-            activeOpacity={0.7}
-            disabled={true}
->>>>>>> origin/main
             accessibilityLabel="Cultivation reports"
           >
             <MaterialCommunityIcons
@@ -581,7 +411,6 @@ export default function AdminRecordsScreen() {
           </TouchableOpacity>
         </View>
 
-<<<<<<< HEAD
         {/* Live Connection Notice Banner */}
         <View style={styles.liveNoticeBadge}>
           <View style={styles.liveDot} />
@@ -650,50 +479,6 @@ export default function AdminRecordsScreen() {
 
         {/* Immutability Banner */}
         <View style={[styles.immutabilityBanner, { backgroundColor: isDark ? '#1C3122' : '#1E3523' }]}>
-=======
-        {/* Live crop-activity summary */}
-        <View style={styles.heroCardContainer}>
-          <LinearGradient
-            colors={['#214B2C', '#102816']}
-            style={styles.heroGradient}
-          >
-            <View style={styles.heroTopRow}>
-              <View>
-                <Text style={styles.recordsMetricLabel}>Recent crop activities</Text>
-                <View style={styles.recordsMetricRow}>
-                  <Text style={styles.recordsCountNumber}>
-                    {isLoading && records.length === 0 ? '—' : records.length.toLocaleString()}
-                  </Text>
-                  <Text style={styles.recordsCountSubtext}>latest records</Text>
-                </View>
-              </View>
-
-              {isRefreshing && <ActivityIndicator color="#FFFFFF" />}
-            </View>
-
-            <View style={styles.recordsShelf}>
-              <View style={styles.recordStatCol}>
-                <MaterialCommunityIcons name="calendar-today" size={15} color="#A6C0A1" />
-                <Text style={styles.recordStatNumber}>{todayCount.toLocaleString()}</Text>
-                <Text style={styles.recordStatLabel}>Today</Text>
-              </View>
-              <View style={styles.recordStatCol}>
-                <MaterialCommunityIcons name="file-document-edit-outline" size={15} color="#A6C0A1" />
-                <Text style={styles.recordStatNumber}>{correctionCount.toLocaleString()}</Text>
-                <Text style={styles.recordStatLabel}>Corrections</Text>
-              </View>
-              <View style={styles.recordStatCol}>
-                <MaterialCommunityIcons name="sprout-outline" size={15} color="#A6C0A1" />
-                <Text style={styles.recordStatNumber}>{filteredRecords.length.toLocaleString()}</Text>
-                <Text style={styles.recordStatLabel}>Shown</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </View>
-
-        {/* Immutability Banner (Records cannot be edited or deleted) */}
-        {/* <View style={[styles.immutabilityBanner, { backgroundColor: isDark ? '#1C3122' : '#1E3523' }]}>
->>>>>>> origin/main
           <View style={styles.immutabilityIconCircle}>
             <MaterialCommunityIcons name="shield-lock-outline" size={18} color="#FFFFFF" />
           </View>
@@ -701,7 +486,6 @@ export default function AdminRecordsScreen() {
             Records can&apos;t be edited or deleted. Mistakes are fixed with{' '}
             <Text style={styles.immutabilityHighlight}>linked correction records</Text>.
           </Text>
-<<<<<<< HEAD
         </View>
 
         {/* Activity Ledger Section */}
@@ -751,23 +535,11 @@ export default function AdminRecordsScreen() {
             )}
           </View>
 
-=======
-        </View> */}
-
-        {/* Activity Ledger Section */}
-        <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }, { marginBottom: spacing.sm },{marginTop: spacing.md}]}>
-            Activity ledger
-          </Text>
-
-          {/* Filter Chips Bar */}
->>>>>>> origin/main
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRowContainer}
           >
-<<<<<<< HEAD
             {recordFilters.map((filter) => {
               const isSelected = selectedFilter === filter.label;
               return (
@@ -775,15 +547,6 @@ export default function AdminRecordsScreen() {
                   key={filter.label}
                   activeOpacity={0.8}
                   onPress={() => setSelectedFilter(filter.label)}
-=======
-            {RECORD_FILTERS.map((filter) => {
-              const isSelected = selectedFilter === filter;
-              return (
-                <TouchableOpacity
-                  key={filter}
-                  activeOpacity={0.8}
-                  onPress={() => setSelectedFilter(filter)}
->>>>>>> origin/main
                   style={[
                     styles.filterChip,
                     isSelected
@@ -792,11 +555,7 @@ export default function AdminRecordsScreen() {
                   ]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
-<<<<<<< HEAD
                   accessibilityLabel={`Filter by ${filter.label}`}
-=======
-                  accessibilityLabel={`Filter by ${filter}`}
->>>>>>> origin/main
                 >
                   <View style={styles.filterChipContent}>
                     <Text
@@ -807,7 +566,6 @@ export default function AdminRecordsScreen() {
                           : [styles.filterChipTextUnselected, { color: isDark ? '#A2BBA6' : '#5C6E60' }],
                       ]}
                     >
-<<<<<<< HEAD
                       {filter.label}
                     </Text>
                     {filter.count !== undefined && (
@@ -815,17 +573,12 @@ export default function AdminRecordsScreen() {
                         <Text style={styles.filterCountBadgeText}>{filter.count}</Text>
                       </View>
                     )}
-=======
-                      {filter}
-                    </Text>
->>>>>>> origin/main
                   </View>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
 
-<<<<<<< HEAD
           {loading ? (
             <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
               <ActivityIndicator size="small" color={theme.primary} />
@@ -876,188 +629,10 @@ export default function AdminRecordsScreen() {
                 <Text style={styles.resetButtonText}>Clear Filters</Text>
               </TouchableOpacity>
             </View>
-=======
-          {error && records.length > 0 && (
-            <Text style={styles.errorNotice}>Could not refresh crop activities: {error}</Text>
-          )}
-
-          {isLoading && records.length === 0 ? (
-            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
-              <ActivityIndicator size="large" color={theme.primary} />
-              <Text style={[styles.emptyStateTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                Loading crop activities
-              </Text>
-            </View>
-          ) : error && records.length === 0 ? (
-            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
-              <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={38}
-                color="#D97706"
-              />
-              <Text style={[styles.emptyStateTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                Couldn&apos;t load records
-              </Text>
-              <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                {error}
-              </Text>
-              <TouchableOpacity
-                style={styles.resetButton}
-                onPress={() => void loadRecords(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Retry loading crop activities"
-              >
-                <Text style={styles.resetButtonText}>Try Again</Text>
-              </TouchableOpacity>
-            </View>
-          ) : filteredRecords.length > 0 ? (
-            <View style={styles.timelineWrapper}>
-              {dayGroups.map((group) => (
-                <View key={group.key} style={styles.dateGroupBlock}>
-                  <View style={styles.dateGroupHeaderRow}>
-                    <MaterialCommunityIcons
-                      name={group.key === localDayKey(new Date().toISOString()) ? 'white-balance-sunny' : 'calendar-month-outline'}
-                      size={13}
-                      color={group.key === localDayKey(new Date().toISOString()) ? '#E68A28' : '#8B9B8E'}
-                    />
-                    <Text style={[styles.dateGroupHeaderText, { color: isDark ? '#A2BBA6' : '#8B9B8E' }]}>
-                      {group.label}
-                    </Text>
-                    <View
-                      style={[
-                        styles.dateGroupRule,
-                        { backgroundColor: isDark ? '#283D2C' : '#E2E7E0' },
-                      ]}
-                    />
-                  </View>
-
-                  <View style={styles.timelineList}>
-                    <View
-                      style={[
-                        styles.timelineConnectingLine,
-                        { backgroundColor: isDark ? '#283D2C' : '#DDE3DA' },
-                      ]}
-                    />
-                    {group.records.map((item) => (
-                      <View key={item.id} style={styles.recordTimelineRow}>
-                        <View
-                          style={[
-                            styles.timelineNode,
-                            { backgroundColor: item.isCorrection ? '#E66926' : '#2E7D32' },
-                          ]}
-                        />
-                        <View
-                          style={[
-                            styles.recordCard,
-                            { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                          ]}
-                        >
-                          <View style={styles.thumbnailWrapper}>
-                            {item.photoUrl ? (
-                              <Image
-                                source={{ uri: item.photoUrl }}
-                                style={styles.recordThumbnail}
-                                accessibilityLabel={`${item.cropName} activity photo`}
-                              />
-                            ) : (
-                              <View
-                                style={[
-                                  styles.recordThumbnailPlaceholder,
-                                  { backgroundColor: isDark ? '#253A2A' : '#EEF5EF' },
-                                ]}
-                              >
-                                <MaterialCommunityIcons
-                                  name="sprout-outline"
-                                  size={23}
-                                  color={isDark ? '#A2BBA6' : '#5C7B61'}
-                                />
-                              </View>
-                            )}
-                          </View>
-
-                          <View style={styles.recordInfoCol}>
-                            <View style={styles.recordMetaTopRow}>
-                              <Text style={[styles.traceIdText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                                {item.traceId}
-                              </Text>
-                              <View
-                                style={[
-                                  styles.typeBadge,
-                                  item.isCorrection
-                                    ? styles.typeBadgeCorrection
-                                    : styles.typeBadgeOriginal,
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.typeBadgeText,
-                                    item.isCorrection
-                                      ? styles.typeBadgeTextCorrection
-                                      : styles.typeBadgeTextOriginal,
-                                  ]}
-                                >
-                                  {item.isCorrection ? 'Correction' : formatActivity(item.stage)}
-                                </Text>
-                              </View>
-                            </View>
-                            <Text
-                              style={[styles.recordTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                              numberOfLines={1}
-                            >
-                              {formatActivity(item.activityType || item.stage)}
-                            </Text>
-                            <Text
-                              style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}
-                              numberOfLines={2}
-                            >
-                              {item.cropName} • {item.farmerName} •{' '}
-                              {new Date(item.recordedAt).toLocaleTimeString([], {
-                                hour: 'numeric',
-                                minute: '2-digit',
-                              })}
-                            </Text>
-                          </View>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
-              <MaterialCommunityIcons
-                name={hasFilters ? 'file-search-outline' : 'sprout-outline'}
-                size={38}
-                color={isDark ? '#A2BBA6' : '#88A38E'}
-              />
-              <Text style={[styles.emptyStateTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                {hasFilters ? 'No matching records' : 'No crop activities yet'}
-              </Text>
-              <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                {hasFilters
-                  ? `No cultivation entries matched the ${selectedFilter.toLowerCase()} filter.`
-                  : 'Farmer activities will appear here when they are recorded.'}
-              </Text>
-              {hasFilters && (
-                <TouchableOpacity
-                  style={styles.resetButton}
-                  onPress={handleClearFilters}
-                  accessibilityLabel="Clear record filter"
-                >
-                  <Text style={styles.resetButtonText}>Clear Filters</Text>
-                </TouchableOpacity>
-              )}
-            </View>
->>>>>>> origin/main
           )}
         </View>
       </ScrollView>
 
-<<<<<<< HEAD
-=======
-      {/* 5-Tab Floating Shell with Records Active */}
->>>>>>> origin/main
       <AdminTabBar activeTab="records" />
     </View>
   );
@@ -1106,7 +681,6 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-<<<<<<< HEAD
   liveNoticeBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1131,8 +705,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#3E6646',
   },
-=======
->>>>>>> origin/main
   heroCardContainer: {
     borderRadius: 22,
     overflow: 'hidden',
@@ -1143,7 +715,6 @@ const styles = StyleSheet.create({
     elevation: 5,
     marginBottom: spacing.sm,
   },
-<<<<<<< HEAD
   heroCardBackground: {
     width: '100%',
     minHeight: 185,
@@ -1151,8 +722,6 @@ const styles = StyleSheet.create({
   heroCardImage: {
     borderRadius: 22,
   },
-=======
->>>>>>> origin/main
   heroGradient: {
     padding: spacing.md,
     borderRadius: 22,
@@ -1188,7 +757,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontStyle: 'italic',
   },
-<<<<<<< HEAD
   chainStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1209,8 +777,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
-=======
->>>>>>> origin/main
   recordsShelf: {
     flexDirection: 'row',
     backgroundColor: 'rgba(16, 38, 22, 0.65)',
@@ -1273,7 +839,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.3,
   },
-<<<<<<< HEAD
   searchBarWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1297,8 +862,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     paddingVertical: 0,
   },
-=======
->>>>>>> origin/main
   filterRowContainer: {
     flexDirection: 'row',
     gap: 8,
@@ -1337,7 +900,6 @@ const styles = StyleSheet.create({
   filterChipTextUnselected: {
     fontWeight: '600',
   },
-<<<<<<< HEAD
   filterCountBadge: {
     width: 16,
     height: 16,
@@ -1351,8 +913,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
   },
-=======
->>>>>>> origin/main
   timelineWrapper: {
     position: 'relative',
   },
@@ -1421,7 +981,6 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 12,
   },
-<<<<<<< HEAD
   thumbnailCameraPill: {
     position: 'absolute',
     bottom: -2,
@@ -1430,12 +989,6 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     backgroundColor: 'rgba(0, 0, 0, 0.55)',
-=======
-  recordThumbnailPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
->>>>>>> origin/main
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1486,7 +1039,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '400',
   },
-<<<<<<< HEAD
   recordRightCol: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1501,8 +1053,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-=======
->>>>>>> origin/main
   emptyStateCard: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -1515,14 +1065,6 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 2,
   },
-<<<<<<< HEAD
-=======
-  errorNotice: {
-    color: '#D97706',
-    fontSize: 12,
-    marginBottom: spacing.sm,
-  },
->>>>>>> origin/main
   emptyStateTitle: {
     fontSize: 16,
     fontWeight: '800',
@@ -1546,8 +1088,4 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#2C5E3D',
   },
-<<<<<<< HEAD
 });
-=======
-});
->>>>>>> origin/main

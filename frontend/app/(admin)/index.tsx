@@ -5,22 +5,14 @@ import {
   StyleSheet,
   ScrollView,
   ImageBackground,
-<<<<<<< HEAD
   Image,
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
-=======
-  RefreshControl,
-  TouchableOpacity,
-  Alert,
-  Platform,
->>>>>>> origin/main
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
-<<<<<<< HEAD
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
@@ -177,69 +169,6 @@ export default function AdminOverviewScreen() {
   const onRefresh = () => {
     setRefreshing(true);
     loadOverview();
-=======
-import { router } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useDarkMode } from '@/store/uiStore';
-import { colors, darkColors, spacing, radius } from '@/lib/theme';
-import { AdminTabBar } from '@/components/admin/AdminTabBar';
-import { useAdminOverview } from '@/hooks/useAdminOverview';
-import { useAuth } from '@/store/authStore';
-import { usePendingCancellations } from '@/hooks/usePendingCancellations';
-
-/** Shows "—" until the first snapshot arrives, then a grouped number. */
-function formatCount(value: number | undefined): string {
-  return value === undefined ? '—' : value.toLocaleString();
-}
-
-export default function AdminOverviewScreen() {
-  const [isDark] = useDarkMode();
-  const insets = useSafeAreaInsets();
-  const theme = isDark ? darkColors : colors;
-  const { data, isRefreshing, isLive, error, refresh } = useAdminOverview();
-  const { signOut } = useAuth();
-  const stats = data?.stats;
-  const pendingCancellations = usePendingCancellations();
-  const attentionCount =
-    (stats?.pendingVerifications ?? 0) + (stats?.openDisputes ?? 0) + (pendingCancellations ?? 0);
-  const needsAttention = attentionCount > 0;
-  const activityDays = data?.activityAnalysis?.dailyRecords ?? [];
-  const peakActivity = activityDays.reduce(
-    (peak, day) => (day.records > peak.records ? day : peak),
-    { date: '', records: 0, corrections: 0 }
-  );
-  const maxDailyRecords = Math.max(...activityDays.map((day) => day.records), 1);
-  const weeklyCorrections = activityDays.reduce((total, day) => total + day.corrections, 0);
-
-  const performLogout = async () => {
-    try {
-      const { error: signOutError } = await signOut();
-      if (signOutError) throw new Error(signOutError);
-      router.replace('/(auth)/login' as any);
-    } catch (logoutError) {
-      const message =
-        logoutError instanceof Error ? logoutError.message : 'Could not log out. Please try again.';
-      Alert.alert('Logout failed', message);
-    }
-  };
-
-  const handleLogout = () => {
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm('Are you sure you want to log out?')) {
-        void performLogout();
-      }
-      return;
-    }
-
-    Alert.alert('Log out?', 'Are you sure you want to log out of the admin account?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log out',
-        style: 'destructive',
-        onPress: () => void performLogout(),
-      },
-    ]);
->>>>>>> origin/main
   };
 
   return (
@@ -254,17 +183,10 @@ export default function AdminOverviewScreen() {
             paddingBottom: insets.bottom + 110,
           },
         ]}
-<<<<<<< HEAD
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         showsVerticalScrollIndicator={false}
-=======
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor={theme.primary} />
-        }
->>>>>>> origin/main
       >
         {/* Top Header */}
         <View style={styles.headerRow}>
@@ -284,7 +206,6 @@ export default function AdminOverviewScreen() {
                 TraceRoot Admin
               </Text>
             </View>
-<<<<<<< HEAD
           </View>
 
           <TouchableOpacity
@@ -303,41 +224,6 @@ export default function AdminOverviewScreen() {
         </View>
 
         {/* Hero Card with Paddy Field Background & Live Stats */}
-=======
-          </View>
-
-          <View style={styles.headerActions}>
-            {/* Bell: dot only when something needs admin attention */}
-            <View
-              style={[styles.bellButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
-              accessibilityLabel={
-                needsAttention
-                  ? `${attentionCount} items need attention`
-                  : 'No items need attention'
-              }
-            >
-              <Feather
-                name="bell"
-                size={18}
-                color={isDark ? '#F0F5F1' : '#16301A'}
-              />
-              {needsAttention && <View style={styles.bellDot} />}
-            </View>
-
-            <TouchableOpacity
-              style={[styles.logoutButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
-              activeOpacity={0.7}
-              onPress={handleLogout}
-              accessibilityRole="button"
-              accessibilityLabel="Log out of admin account"
-            >
-              <Feather name="log-out" size={18} color={isDark ? '#F0F5F1' : '#16301A'} />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Hero Card with Paddy Field Background & Option B ("—") Stats */}
->>>>>>> origin/main
         <View style={styles.heroCardContainer}>
           <ImageBackground
             source={require('@/assets/images/farm_card_bg.jpg')}
@@ -348,33 +234,18 @@ export default function AdminOverviewScreen() {
               colors={['rgba(16, 40, 22, 0.55)', 'rgba(10, 25, 14, 0.88)']}
               style={styles.heroGradient}
             >
-<<<<<<< HEAD
-=======
-              {/* Badge & Status pill */}
->>>>>>> origin/main
               <View style={styles.heroTopRow}>
                 <View style={styles.heroPillLeft}>
                   <MaterialCommunityIcons name="leaf" size={14} color="#7CD958" />
                   <Text style={styles.heroPillLeftText}>Platform monitoring</Text>
                 </View>
 
-<<<<<<< HEAD
                 <View style={styles.heroPillRight}>
                   <View style={styles.liveHeroDot} />
                   <Text style={styles.heroPillRightText}>Live</Text>
                 </View>
               </View>
 
-=======
-                {/* Realtime connection status */}
-                <View style={styles.heroPillRight}>
-                  <View style={[styles.neutralDot, isLive && styles.liveDot]} />
-                  <Text style={styles.heroPillRightText}>{isLive ? 'Live' : 'Connecting…'}</Text>
-                </View>
-              </View>
-
-              {/* Tagline */}
->>>>>>> origin/main
               <View style={styles.heroTaglineBlock}>
                 <Text style={styles.heroTaglineMain}>
                   Every record, rooted in{' '}
@@ -382,7 +253,6 @@ export default function AdminOverviewScreen() {
                 </Text>
               </View>
 
-<<<<<<< HEAD
               {/* Live Stats Bar */}
               <View style={styles.heroStatsBar}>
                 <View style={styles.statColumn}>
@@ -406,35 +276,6 @@ export default function AdminOverviewScreen() {
                 <View style={styles.statColumn}>
                   <MaterialCommunityIcons name="file-document-outline" size={16} color="#A6C0A1" />
                   <Text style={styles.statNumber}>{loading ? '—' : stats.records}</Text>
-=======
-              {/* Stats Bar */}
-              <View style={styles.heroStatsBar}>
-                {/* Farmers */}
-                <View style={styles.statColumn}>
-                  <MaterialCommunityIcons name="account" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>{formatCount(stats?.farmers)}</Text>
-                  <Text style={styles.statLabel}>Farmers</Text>
-                </View>
-
-                {/* Buyers */}
-                <View style={styles.statColumn}>
-                  <MaterialCommunityIcons name="basket" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>{formatCount(stats?.buyers)}</Text>
-                  <Text style={styles.statLabel}>Buyers</Text>
-                </View>
-
-                {/* Suppliers */}
-                <View style={styles.statColumn}>
-                  <MaterialCommunityIcons name="storefront-outline" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>{formatCount(stats?.suppliers)}</Text>
-                  <Text style={styles.statLabel}>Suppliers</Text>
-                </View>
-
-                {/* Records */}
-                <View style={styles.statColumn}>
-                  <MaterialCommunityIcons name="file-document-outline" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>{formatCount(stats?.records)}</Text>
->>>>>>> origin/main
                   <Text style={styles.statLabel}>Records</Text>
                 </View>
               </View>
@@ -442,7 +283,6 @@ export default function AdminOverviewScreen() {
           </ImageBackground>
         </View>
 
-<<<<<<< HEAD
         <Text style={[styles.disclaimerText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
           Connected to Supabase. Pull down anytime to refresh live statistics.
         </Text>
@@ -738,52 +578,6 @@ export default function AdminOverviewScreen() {
           )}
         </View>
 
-=======
-        {/* Buy-back cancellation requests waiting for admin approval */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => router.push('/(admin)/cancellations' as any)}
-          style={[
-            styles.cancelCard,
-            { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-            (pendingCancellations ?? 0) > 0 && styles.cancelCardAlert,
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={`Cancellation requests, ${pendingCancellations ?? 0} waiting for approval`}
-        >
-          <View
-            style={[
-              styles.cancelIcon,
-              { backgroundColor: (pendingCancellations ?? 0) > 0 ? '#FEF3C7' : isDark ? '#233827' : '#E8F5E9' },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="file-cancel-outline"
-              size={20}
-              color={(pendingCancellations ?? 0) > 0 ? '#B45309' : '#2E7D32'}
-            />
-          </View>
-          <View style={styles.cancelInfo}>
-            <Text style={[styles.cancelTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-              Cancellation requests
-            </Text>
-            <Text style={[styles.cancelSub, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-              {pendingCancellations === undefined
-                ? 'Checking…'
-                : pendingCancellations > 0
-                  ? `${pendingCancellations} waiting for your approval`
-                  : 'Nothing waiting · started buy-backs need your approval to cancel'}
-            </Text>
-          </View>
-          {(pendingCancellations ?? 0) > 0 && (
-            <View style={styles.cancelCount}>
-              <Text style={styles.cancelCountText}>{pendingCancellations}</Text>
-            </View>
-          )}
-          <Feather name="chevron-right" size={18} color={isDark ? '#A2BBA6' : '#6B7E6C'} />
-        </TouchableOpacity>
-
->>>>>>> origin/main
         {/* 2. Platform Activity Section */}
         <View style={styles.sectionContainer}>
           <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
@@ -791,10 +585,6 @@ export default function AdminOverviewScreen() {
           </Text>
 
           <View style={styles.activityGrid}>
-<<<<<<< HEAD
-=======
-            {/* Card 1: Records Today */}
->>>>>>> origin/main
             <View
               style={[
                 styles.activityCard,
@@ -805,21 +595,13 @@ export default function AdminOverviewScreen() {
                 <MaterialCommunityIcons name="file-document-outline" size={18} color="#2E7D32" />
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-<<<<<<< HEAD
                 {loading ? '—' : stats.recordsToday}
-=======
-                {formatCount(stats?.recordsToday)}
->>>>>>> origin/main
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
                 Records Today
               </Text>
             </View>
 
-<<<<<<< HEAD
-=======
-            {/* Card 2: Active Journeys */}
->>>>>>> origin/main
             <View
               style={[
                 styles.activityCard,
@@ -830,25 +612,13 @@ export default function AdminOverviewScreen() {
                 <MaterialCommunityIcons name="sprout-outline" size={18} color="#3A6E46" />
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-<<<<<<< HEAD
                 {loading ? '—' : stats.activeJourneys}
-=======
-                {formatCount(stats?.activeJourneys)}
->>>>>>> origin/main
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
                 Active Journeys
               </Text>
             </View>
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-            {/* Card 3: Contracts Active */}
->>>>>>> origin/main
-=======
-            {/* Card 3: Active Projects */}
->>>>>>> origin/main
             <View
               style={[
                 styles.activityCard,
@@ -859,25 +629,13 @@ export default function AdminOverviewScreen() {
                 <MaterialCommunityIcons name="shield-check-outline" size={18} color="#9C7752" />
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-<<<<<<< HEAD
-<<<<<<< HEAD
                 {loading ? '—' : stats.activeContracts}
-=======
-                {formatCount(stats?.activeContracts)}
->>>>>>> origin/main
-=======
-                {formatCount(stats?.activeProjects)}
->>>>>>> origin/main
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                Active Projects
+                Contracts Active
               </Text>
             </View>
 
-<<<<<<< HEAD
-=======
-            {/* Card 4: Harvests Listed */}
->>>>>>> origin/main
             <View
               style={[
                 styles.activityCard,
@@ -888,187 +646,22 @@ export default function AdminOverviewScreen() {
                 <MaterialCommunityIcons name="basket-outline" size={18} color="#D96F43" />
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-<<<<<<< HEAD
                 {loading ? '—' : stats.harvestsListed}
-=======
-                {formatCount(stats?.listedHarvests)}
->>>>>>> origin/main
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
                 Harvests Listed
               </Text>
             </View>
           </View>
-<<<<<<< HEAD
         </View>
       </ScrollView>
 
-=======
-
-          <View
-            style={[
-              styles.activityAnalysisCard,
-              { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-            ]}
-          >
-            <View style={styles.analysisHeader}>
-              <View>
-                <Text style={[styles.analysisTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                  Crop activity · Last 7 days
-                </Text>
-                <Text style={[styles.analysisSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                  {formatCount(data?.activityAnalysis?.totalRecords)} records ·{' '}
-                  {data?.activityAnalysis
-                    ? `${weeklyCorrections.toLocaleString()} corrections`
-                    : 'correction analysis unavailable'}
-                </Text>
-              </View>
-              <View style={[styles.analysisLiveBadge, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
-                <View style={[styles.analysisLiveDot, isLive && styles.analysisLiveDotConnected]} />
-                <Text style={[styles.analysisLiveText, { color: isDark ? '#A2BBA6' : '#3A6E46' }]}>
-                  {isLive ? 'LIVE' : 'SYNCING'}
-                </Text>
-              </View>
-            </View>
-
-            {activityDays.length > 0 ? (
-              <>
-                <View style={styles.chartContainer}>
-                  {activityDays.map((day) => {
-                    const barHeight = day.records === 0
-                      ? 2
-                      : Math.max(6, (day.records / maxDailyRecords) * 76);
-                    const correctionHeight = day.records === 0
-                      ? 0
-                      : (day.corrections / day.records) * barHeight;
-                    const dayDate = new Date(`${day.date}T12:00:00`);
-
-                    return (
-                      <View key={day.date} style={styles.chartDay}>
-                        <Text style={[styles.chartCount, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                          {day.records}
-                        </Text>
-                        <View style={[styles.chartTrack, { backgroundColor: isDark ? '#253A2A' : '#EEF2ED' }]}>
-                          <View style={[styles.chartBar, { height: barHeight }]}>
-                            {day.corrections > 0 && (
-                              <View style={[styles.chartCorrectionBar, { height: correctionHeight }]} />
-                            )}
-                          </View>
-                        </View>
-                        <Text style={[styles.chartDayLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                          {Number.isNaN(dayDate.getTime())
-                            ? '—'
-                            : dayDate.toLocaleDateString([], { weekday: 'short' })}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-
-                <View style={styles.chartLegend}>
-                  <View style={styles.chartLegendItem}>
-                    <View style={styles.chartLegendDot} />
-                    <Text style={[styles.chartLegendText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                      Records
-                    </Text>
-                  </View>
-                  <View style={styles.chartLegendItem}>
-                    <View style={[styles.chartLegendDot, styles.chartLegendCorrectionDot]} />
-                    <Text style={[styles.chartLegendText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                      Corrections
-                    </Text>
-                  </View>
-                </View>
-              </>
-            ) : (
-              <Text style={[styles.analysisSubtitle, styles.analysisEmpty, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                {data?.activityAnalysisError
-                  ? 'Daily analysis is unavailable. The live platform counters remain active.'
-                  : 'Activity analysis is loading.'}
-              </Text>
-            )}
-
-            <View style={[styles.analysisFooter, { borderTopColor: isDark ? '#2A3B2D' : '#E8EEE7' }]}>
-              <Text style={[styles.analysisFooterText, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                Busiest day
-              </Text>
-              <Text style={[styles.analysisFooterValue, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                {peakActivity.records > 0
-                  ? `${new Date(`${peakActivity.date}T12:00:00`).toLocaleDateString([], {
-                      weekday: 'short',
-                      month: 'short',
-                      day: 'numeric',
-                    })} · ${peakActivity.records} records`
-                  : 'No records this week'}
-              </Text>
-            </View>
-          </View>
-        </View>
-        {error && (
-          <Text style={styles.overviewError}>
-            Could not refresh platform counters: {error}
-          </Text>
-        )}
-      </ScrollView>
-
-      {/* 5-Tab Floating Shell (Decorative with Overview active) */}
->>>>>>> origin/main
       <AdminTabBar activeTab="overview" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  cancelCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    borderRadius: 18,
-    marginBottom: spacing.lg,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 2,
-  },
-  cancelCardAlert: {
-    borderColor: '#F59E0B',
-  },
-  cancelIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelInfo: {
-    flex: 1,
-  },
-  cancelTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  cancelSub: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  cancelCount: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    paddingHorizontal: 6,
-    backgroundColor: '#E66926',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cancelCountText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
-  },
   container: {
     flex: 1,
   },
@@ -1086,14 +679,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-<<<<<<< HEAD
-=======
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
->>>>>>> origin/main
   shieldBadge: {
     width: 44,
     height: 44,
@@ -1127,21 +712,6 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
   },
-<<<<<<< HEAD
-=======
-  logoutButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 2,
-  },
->>>>>>> origin/main
   bellDot: {
     position: 'absolute',
     top: 9,
@@ -1159,11 +729,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 10,
     elevation: 5,
-<<<<<<< HEAD
     marginBottom: spacing.xs,
-=======
-    marginBottom: spacing.lg,
->>>>>>> origin/main
   },
   heroCardBackground: {
     width: '100%',
@@ -1207,19 +773,11 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: radius.full,
   },
-<<<<<<< HEAD
   liveHeroDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
     backgroundColor: '#7CD958',
-=======
-  neutralDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#A6C0A1',
->>>>>>> origin/main
   },
   heroPillRightText: {
     color: '#FFFFFF',
@@ -1260,7 +818,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     marginTop: 2,
-<<<<<<< HEAD
   },
   statLabel: {
     color: '#A6C0A1',
@@ -1318,15 +875,6 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     marginTop: 1,
   },
-=======
-  },
-  statLabel: {
-    color: '#A6C0A1',
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
-  },
->>>>>>> origin/main
   sectionContainer: {
     marginBottom: spacing.lg,
   },
@@ -1335,7 +883,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: spacing.sm,
   },
-<<<<<<< HEAD
   managementGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1581,178 +1128,3 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
 });
-=======
-  liveDot: {
-    backgroundColor: '#7CD958',
-  },
-
-  // Platform Activity Grid
-  activityGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  activityCard: {
-    width: '48%',
-    padding: 16,
-    borderRadius: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 2,
-    marginBottom: 4,
-  },
-  activityIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
-  activityNumber: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    marginBottom: 2,
-  },
-  activityLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  activityAnalysisCard: {
-    marginTop: spacing.sm,
-    padding: spacing.md,
-    borderRadius: 18,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 2,
-  },
-  analysisHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  analysisTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  analysisSubtitle: {
-    fontSize: 11,
-    marginTop: 4,
-  },
-  analysisLiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: radius.full,
-  },
-  analysisLiveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#A6C0A1',
-  },
-  analysisLiveDotConnected: {
-    backgroundColor: '#2E7D32',
-  },
-  analysisLiveText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-  chartContainer: {
-    height: 120,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 6,
-    marginTop: spacing.md,
-  },
-  chartDay: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  chartCount: {
-    fontSize: 10,
-    fontWeight: '600',
-    marginBottom: 5,
-  },
-  chartTrack: {
-    width: '70%',
-    height: 80,
-    borderRadius: 6,
-    justifyContent: 'flex-end',
-    overflow: 'hidden',
-  },
-  chartBar: {
-    width: '100%',
-    backgroundColor: '#3A8D4B',
-    borderRadius: 6,
-    justifyContent: 'flex-start',
-    overflow: 'hidden',
-  },
-  chartCorrectionBar: {
-    width: '100%',
-    backgroundColor: '#E68A28',
-  },
-  chartDayLabel: {
-    fontSize: 9,
-    fontWeight: '600',
-    marginTop: 5,
-  },
-  chartLegend: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginTop: spacing.sm,
-  },
-  chartLegendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  chartLegendDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#3A8D4B',
-  },
-  chartLegendCorrectionDot: {
-    backgroundColor: '#E68A28',
-  },
-  chartLegendText: {
-    fontSize: 10,
-  },
-  analysisEmpty: {
-    marginTop: spacing.md,
-  },
-  overviewError: {
-    color: '#D97706',
-    fontSize: 12,
-    marginBottom: spacing.md,
-  },
-  analysisFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    marginTop: spacing.sm,
-    paddingTop: spacing.sm,
-  },
-  analysisFooterText: {
-    fontSize: 11,
-  },
-  analysisFooterValue: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-});
->>>>>>> origin/main

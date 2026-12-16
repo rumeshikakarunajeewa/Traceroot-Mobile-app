@@ -6,44 +6,23 @@ import { router } from 'expo-router';
 import { useDarkMode } from '@/store/uiStore';
 
 export interface AdminTabBarProps {
-<<<<<<< HEAD
   activeTab?: 'overview' | 'users' | 'records' | 'reports' | 'profile';
-=======
-  activeTab?: 'overview' | 'users' | 'records' | 'reports';
->>>>>>> origin/main
 }
 
 /**
  * Bottom tab bar for the Admin panel.
-<<<<<<< HEAD
- * Represents the 5-tab shell matching the design reference:
- * [Overview] [Users] [Records] [Reports] [Profile]
- *
- * Enables five-way navigation between:
-=======
- * Provides navigation between Overview, Users, Records and Reports.
- *
  * Enables navigation between:
->>>>>>> origin/main
  * - Overview (/(admin))
  * - Users (/(admin)/users)
  * - Records (/(admin)/records)
  * - Reports (/(admin)/reports)
-<<<<<<< HEAD
- * - Profile (/(admin)/profile)
-=======
->>>>>>> origin/main
  */
 export const AdminTabBar: React.FC<AdminTabBarProps> = ({ activeTab = 'overview' }) => {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
   const bottomMargin = Math.max(insets.bottom, Platform.OS === 'ios' ? 12 : 16);
 
-<<<<<<< HEAD
-  const navigateTo = (tab: 'overview' | 'users' | 'records' | 'reports' | 'profile') => {
-=======
   const navigateTo = (tab: 'overview' | 'users' | 'records' | 'reports') => {
->>>>>>> origin/main
     if (tab === activeTab) return;
     if (tab === 'overview') {
       router.replace('/(admin)' as any);
@@ -53,11 +32,6 @@ export const AdminTabBar: React.FC<AdminTabBarProps> = ({ activeTab = 'overview'
       router.replace('/(admin)/records' as any);
     } else if (tab === 'reports') {
       router.replace('/(admin)/reports' as any);
-<<<<<<< HEAD
-    } else if (tab === 'profile') {
-      router.replace('/(admin)/profile' as any);
-=======
->>>>>>> origin/main
     }
   };
 
@@ -144,28 +118,6 @@ export const AdminTabBar: React.FC<AdminTabBarProps> = ({ activeTab = 'overview'
           <View style={activeTab === 'reports' ? styles.activeIndicator : styles.inactiveIndicator} />
         </TouchableOpacity>
 
-<<<<<<< HEAD
-        {/* Tab 5: Profile */}
-        <TouchableOpacity
-          style={styles.tabItem}
-          activeOpacity={0.8}
-          onPress={() => navigateTo('profile')}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === 'profile' }}
-          accessibilityLabel="Profile tab"
-        >
-          <MaterialCommunityIcons
-            name="account-cowboy-hat-outline"
-            size={22}
-            color={activeTab === 'profile' ? '#FFFFFF' : '#88A38E'}
-          />
-          <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]}>
-            Profile
-          </Text>
-          <View style={activeTab === 'profile' ? styles.activeIndicator : styles.inactiveIndicator} />
-        </TouchableOpacity>
-=======
->>>>>>> origin/main
       </View>
     </View>
   );
