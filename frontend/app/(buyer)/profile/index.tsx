@@ -628,22 +628,6 @@ export default function BuyerProfileScreen() {
             />
           </View>
 
-          {/* Language */}
-          <View style={[styles.settingRow, { borderBottomWidth: 0 }]}>
-            <View style={styles.settingLeft}>
-              <View style={[styles.detailIconCircle, darkMode && styles.detailIconCircleDark]}>
-                <MaterialCommunityIcons name="chat-processing-outline" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
-              </View>
-              <View>
-                <Text style={[styles.settingTitle, darkMode && styles.settingTitleDark]}>Language</Text>
-                <Text style={[styles.settingSubtitle, darkMode && styles.settingSubtitleDark]}>English</Text>
-              </View>
-            </View>
-            <TouchableOpacity style={[styles.languagePill, darkMode && styles.languagePillDark]} activeOpacity={0.8}>
-              <Text style={[styles.languagePillText, darkMode && styles.languagePillTextDark]}>English</Text>
-              <MaterialCommunityIcons name="chevron-down" size={16} color={darkMode ? '#A6C5A8' : '#556D5B'} />
-            </TouchableOpacity>
-          </View>
         </View>
 
         {/* ========================================================

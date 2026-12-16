@@ -20,6 +20,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AgreementsList } from '../../../src/components/contract/AgreementsList';
+import { useAgreements } from '../../../src/hooks/useAgreements';
 import { useAuth } from '../../../src/hooks/useAuth';
 import {
   FarmerListing,
@@ -37,6 +39,7 @@ import { FieldItem } from '../../../src/types/farmer.types';
 import { getCropImageUrl } from '../../../src/utils/cropImages';
 
 type ListingFilter = 'all' | 'live' | 'paused';
+type Section = 'listings' | 'agreements';
 
 type FormField = 'harvestId' | 'title' | 'pricePerUnit' | 'availableQty' | 'description';
 type FormErrors = Partial<Record<FormField, string>>;
@@ -80,8 +83,11 @@ export default function FarmerMarketplaceScreen() {
   const [isDark] = useDarkMode();
   const { farmerId } = useAuth();
   const { fields } = useCropsStore();
-  const params = useLocalSearchParams<{ harvestId?: string }>();
+  const params = useLocalSearchParams<{ harvestId?: string; section?: string }>();
 
+  const [section, setSection] = useState<Section>(
+    params.section === 'agreements' ? 'agreements' : 'listings'
+  );
   const [listings, setListings] = useState<FarmerListing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -141,6 +147,30 @@ export default function FarmerMarketplaceScreen() {
       void loadListings();
     }, [loadListings])
   );
+
+  // Buyer agreement requests on this farmer's listings
+  const agreementsState = useAgreements({
+    role: 'farmer',
+    userId: farmerId,
+    isDark,
+    onStockChanged: () => void loadListings(),
+  });
+  const pendingAgreements = useMemo(
+    () => agreementsState.agreements.filter((a) => a.status === 'pending').length,
+    [agreementsState.agreements]
+  );
+
+  // Opened again with ?section=agreements (e.g. from a notification) while already mounted
+  const [lastSectionParam, setLastSectionParam] = useState(params.section);
+  if (params.section !== lastSectionParam) {
+    setLastSectionParam(params.section);
+    if (params.section === 'agreements') setSection('agreements');
+  }
+
+  const handleRefresh = () => {
+    void loadListings(true);
+    void agreementsState.reload();
+  };
 
   // Live updates: buyer orders reduce stock, edits from another device, etc.
   useEffect(() => {
@@ -476,12 +506,73 @@ export default function FarmerMarketplaceScreen() {
         </View>
       </View>
 
+      {/* Listings | Agreements */}
+      <View style={[styles.segment, isDark && styles.segmentDark]}>
+        {(
+          [
+            ['listings', 'Listings', 'storefront-outline'],
+            ['agreements', 'Agreements', 'handshake-outline'],
+          ] as [Section, string, 'storefront-outline' | 'handshake-outline'][]
+        ).map(([key, label, icon]) => {
+          const selected = section === key;
+          return (
+            <TouchableOpacity
+              key={key}
+              onPress={() => setSection(key)}
+              style={[styles.segmentItem, selected && styles.segmentItemActive, selected && isDark && styles.segmentItemActiveDark]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+            >
+              <MaterialCommunityIcons
+                name={icon}
+                size={16}
+                color={selected ? (isDark ? '#4ADE80' : '#1E462C') : isDark ? '#98B39B' : '#6B7E6F'}
+              />
+              <Text
+                style={[
+                  styles.segmentText,
+                  isDark && styles.mutedDark,
+                  selected && styles.segmentTextActive,
+                  selected && isDark && styles.accentDark,
+                ]}
+              >
+                {label}
+              </Text>
+              {key === 'agreements' && pendingAgreements > 0 ? (
+                <View style={styles.segmentBadge}>
+                  <Text style={styles.segmentBadgeText}>{pendingAgreements}</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => void loadListings(true)} />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
       >
+        {section === 'agreements' ? (
+          <>
+            <View style={[styles.notice, styles.agreementIntro, isDark && styles.noticeDark]}>
+              <Text style={[styles.noticeText, isDark && styles.mutedDark]}>
+                Buyers request a fixed quantity, price and delivery date from your live listings. Accept to reserve the
+                stock, deliver, and the buyer confirms to complete.
+              </Text>
+            </View>
+            <AgreementsList
+              role="farmer"
+              agreements={agreementsState.agreements}
+              isLoading={agreementsState.isLoading}
+              error={agreementsState.error}
+              busyId={agreementsState.busyId}
+              isDark={isDark}
+              onRetry={() => void agreementsState.reload()}
+              onAction={agreementsState.handleAction}
+            />
+          </>
+        ) : (
+        <>
         {/* Summary */}
         <View style={[styles.summary, isDark && styles.cardDark]}>
           <View style={styles.summaryItem}>
@@ -590,7 +681,11 @@ export default function FarmerMarketplaceScreen() {
         ) : (
           visibleListings.map(renderListing)
         )}
+        </>
+        )}
       </ScrollView>
+
+      {agreementsState.modal}
 
       {/* Publish / Edit form */}
       <Modal visible={formVisible} animationType="slide" transparent onRequestClose={() => setFormVisible(false)}>
@@ -853,6 +948,40 @@ const styles = StyleSheet.create({
   headerSubtitle: { fontSize: 12.5, color: '#6B7E6F', marginTop: 1 },
 
   scrollContent: { paddingHorizontal: 18, paddingBottom: 110 },
+
+  segment: {
+    flexDirection: 'row',
+    marginHorizontal: 18,
+    marginBottom: 10,
+    padding: 4,
+    borderRadius: 16,
+    backgroundColor: '#ECE7DC',
+  },
+  segmentDark: { backgroundColor: '#17261B' },
+  segmentItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 12,
+  },
+  segmentItemActive: { backgroundColor: '#FFFFFF' },
+  segmentItemActiveDark: { backgroundColor: '#203324' },
+  segmentText: { fontSize: 13.5, fontWeight: '700', color: '#6B7E6F' },
+  segmentTextActive: { color: '#1E462C' },
+  segmentBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentBadgeText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' },
+  agreementIntro: { marginTop: 4, marginBottom: 14 },
 
   summary: {
     flexDirection: 'row',

@@ -141,8 +141,12 @@ export default function AdminCancellationsScreen() {
       Alert.alert(
         decision.kind === 'approve' ? 'Cancellation approved' : 'Cancellation rejected',
         decision.kind === 'approve'
-          ? `Project ${r.targetCode} is closed.`
-          : `${r.targetCode} stays active. The ${r.requesterRole} can see your reason.`
+          ? r.targetType === 'application'
+            ? `The farmer's selection for project ${r.targetCode} has been cancelled.`
+            : `Project ${r.targetCode} is closed.`
+          : r.targetType === 'application'
+            ? `The farmer's selection for project ${r.targetCode} remains active. The farmer can see your reason.`
+            : `${r.targetCode} stays active. The ${r.requesterRole} can see your reason.`
       );
       void load();
     } finally {
@@ -239,7 +243,8 @@ export default function AdminCancellationsScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.cardTitle, { color: main }]}>
-                      Project {r.targetCode} · {r.cropName}
+                      {r.targetType === 'application' ? 'Farmer application · ' : 'Project '}
+                      {r.targetCode} · {r.cropName}
                     </Text>
                     <Text style={[styles.cardSub, { color: muted }]}>
                       {r.requestCode} · {when(r.createdAt)}

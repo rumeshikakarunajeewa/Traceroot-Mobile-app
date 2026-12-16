@@ -80,6 +80,12 @@ export function CancellationControl({
         `Your cancellation request ${res.request?.requestCode ?? ''} for ${targetLabel} is waiting for admin approval. The ${targetType} stays active until an admin approves it.`
       );
       onChanged?.();
+    } catch (error) {
+      console.warn('[CancellationControl] Failed to send cancellation request:', error);
+      Alert.alert(
+        'Request not sent',
+        error instanceof Error ? error.message : 'Could not reach the server. Check your connection and try again.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -185,7 +191,9 @@ export function CancellationControl({
         <Text style={styles.requestBtnText}>Request cancellation</Text>
       </TouchableOpacity>
       <Text style={[styles.hint, { color: muted }]}>
-        This {targetType} has started, so cancelling needs admin approval.
+        {targetType === 'application'
+          ? 'An admin must approve your cancellation request before this application is cancelled.'
+          : `This ${targetType} has started, so cancelling needs admin approval.`}
         {approvalNote ? ` ${approvalNote}` : ''}
       </Text>
 

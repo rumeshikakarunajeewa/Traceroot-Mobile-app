@@ -146,6 +146,8 @@ export default function BuyerNotificationsScreen() {
       } else {
         router.push('/(buyer)/messages');
       }
+    } else if (notification.type === 'contract') {
+      router.push('/(buyer)/agreements' as any);
     } else if (notification.type === 'verification') {
       router.push('/(buyer)/profile');
     }
