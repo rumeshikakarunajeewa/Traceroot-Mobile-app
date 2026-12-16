@@ -24,12 +24,9 @@ import { useCropsStore } from '../../../src/store/cropStore';
 import { authService } from '../../../src/services/auth.service';
 import { setAuthState } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
-<<<<<<< HEAD
 import { FarmerEditProfileModal, FarmerProfileEditData } from '../../../src/components/farmer/FarmerEditProfileModal';
-import { supabase } from '../../../src/lib/supabase';
-=======
 import { getCurrentGpsLocation } from '../../../src/services/location.service';
->>>>>>> 3d18f50fc760ce44cb22919ac95da2442f150c20
+import { supabase } from '../../../src/lib/supabase';
 import {
   ratingsService,
   formatRatingScore,
@@ -261,11 +258,7 @@ export default function FarmerProfileScreen() {
         {/* Edit Profile Pill Button matching screenshot */}
         <TouchableOpacity
           style={styles.editBtn}
-<<<<<<< HEAD
           onPress={() => setEditModalVisible(true)}
-=======
-          onPress={() => router.push('/(farmer)/profile/edit')}
->>>>>>> 3d18f50fc760ce44cb22919ac95da2442f150c20
           activeOpacity={0.85}
         >
           <Feather name="edit-3" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
@@ -482,33 +475,9 @@ export default function FarmerProfileScreen() {
                 {profile.coordinates?.trim() ? (
                   <Text style={styles.locationCoordsText}>{profile.coordinates.trim()}</Text>
                 ) : null}
-<<<<<<< HEAD
                 <Text style={{ color: '#A7CCA9', fontSize: 12, fontWeight: '600', marginTop: 8 }}>
                   Open in Maps ›
                 </Text>
-=======
-                <TouchableOpacity
-                  style={[styles.gpsLocationButton, darkMode && styles.gpsLocationButtonDark]}
-                  onPress={handleUpdateGpsLocation}
-                  disabled={isLocating}
-                  activeOpacity={0.8}
-                >
-                  {isLocating ? (
-                    <ActivityIndicator size="small" color={darkMode ? '#4ADE80' : '#24542B'} />
-                  ) : (
-                    <>
-                      <MaterialCommunityIcons
-                        name="crosshairs-gps"
-                        size={14}
-                        color={darkMode ? '#4ADE80' : '#24542B'}
-                      />
-                      <Text style={[styles.gpsLocationButtonText, darkMode && styles.gpsLocationButtonTextDark]}>
-                        Use Current GPS
-                      </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
->>>>>>> 3d18f50fc760ce44cb22919ac95da2442f150c20
               </View>
               <View
                 style={{
