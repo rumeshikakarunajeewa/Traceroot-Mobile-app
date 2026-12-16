@@ -122,8 +122,8 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
       setRequestedQuantity('');
       setApplicationNotes('');
       Alert.alert(
-        'Application sent',
-        'The supplier can now review your request and send a formal agreement for you to accept or reject.'
+        'Project selected',
+        'The supplier can now see your project selection and requested quantity.'
       );
     } catch (error) {
       console.warn('[FarmerBuybacks] Failed to apply to project:', error);
@@ -211,7 +211,7 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
                   <Text style={detail}>
                     {application.status === 'agreement_sent'
                       ? 'Agreement sent · Review it in Agreements'
-                      : `Application sent · ${application.requestedQuantity} ${item.unit} requested`}
+                      : `Project selected · ${application.requestedQuantity} ${item.unit} requested`}
                   </Text>
                 </View>
               ) : (
