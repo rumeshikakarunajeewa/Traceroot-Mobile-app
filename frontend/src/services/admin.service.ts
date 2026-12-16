@@ -15,7 +15,7 @@ export interface AdminOverviewSnapshot {
     records: number;
     recordsToday: number;
     activeJourneys: number;
-    activeContracts: number;
+    activeProjects: number;
     listedHarvests: number;
     pendingVerifications: number;
     openDisputes: number;
@@ -74,7 +74,7 @@ export interface AdminRoleProcesses {
     sold: number;
     recordsToday: number;
     incomingOrders: number;
-    buybackOffers: number;
+    projectApplications: number;
     recent: AdminActivityItem[];
   };
   buyers: {
@@ -102,9 +102,6 @@ export interface AdminRoleProcesses {
     programsDraft: number;
     programsClosed: number;
     enrolledFarmers: number;
-    agreementsPending: number;
-    agreementsActive: number;
-    agreementsFulfilled: number;
     recent: AdminActivityItem[];
   };
 }
@@ -116,7 +113,7 @@ const OVERVIEW_TABLES = [
   'profiles',
   'cultivation_records',
   'harvests',
-  'buyback_agreements',
+  'buyback_project_applications',
   'verification_requests',
   'disputes',
   'orders',
@@ -329,21 +326,16 @@ export interface AdminAuditLogItem {
   createdAt: string;
 }
 
-export interface AdminContractItem {
+export interface AdminProjectItem {
   id: string;
-  agreementCode: string;
+  programCode: string;
   cropName: string;
-  targetQuantity: number;
+  expectedVolumeKg: number;
   unit: string;
-  agreedPrice: number;
-  totalCommitment: number;
+  buybackPrice: number;
   status: string;
-  deadline?: string;
   createdAt: string;
   supplierName: string;
-  supplierFarmName?: string;
-  farmerName: string;
-  farmerFarmName?: string;
 }
 
 class AdminService {
@@ -396,7 +388,7 @@ class AdminService {
         records: n(s.records),
         recordsToday: n(s.records_today),
         activeJourneys: n(s.active_journeys),
-        activeContracts: n(s.active_contracts),
+        activeProjects: n(s.active_projects),
         listedHarvests: n(s.listed_harvests),
         pendingVerifications: n(s.pending_verifications),
         openDisputes: n(s.open_disputes),
@@ -467,7 +459,7 @@ class AdminService {
       ['records', count('cultivation_records')],
       ['records_today', count('cultivation_records', (q) => q.gte('recorded_at', since))],
       ['active_journeys', count('harvests', (q) => q.eq('status', 'active'))],
-      ['active_contracts', count('buyback_agreements', (q) => q.eq('status', 'active'))],
+      ['active_projects', count('buyback_programs', (q) => q.eq('status', 'active'))],
       ['listed_harvests', count('harvests', (q) => q.eq('is_listed', true))],
       ['pending_verifications', count('verification_requests', (q) => q.eq('status', 'pending'))],
       ['open_disputes', count('disputes', (q) => q.in('status', ['open', 'under_investigation']))],
@@ -1189,64 +1181,53 @@ class AdminService {
   }
 
   /**
-   * Fetch buyback and sales agreements for administrative oversight.
+   * Fetch supplier projects for administrative reports.
    */
-  async getContracts(search?: string): Promise<AdminContractItem[]> {
+  async getBuybackProjects(search?: string): Promise<AdminProjectItem[]> {
     try {
       const { data, error } = await supabase
-        .from('buyback_agreements')
+        .from('buyback_programs')
         .select(`
           id,
-          agreement_code,
+          program_code,
           crop_name,
-          target_quantity,
-          unit,
-          agreed_price,
-          total_commitment,
+          expected_volume_kg, unit, buyback_price,
           status,
-          deadline,
           created_at,
-          supplier:profiles!buyback_agreements_supplier_id_fkey(full_name, farm_name),
-          farmer:profiles!buyback_agreements_farmer_id_fkey(full_name, farm_name)
+          supplier:profiles!supplier_id(full_name)
         `)
         .order('created_at', { ascending: false });
 
       if (error || !data) {
-        console.warn('[AdminService] getContracts error:', error);
+        console.warn('[AdminService] getBuybackProjects error:', error);
         return [];
       }
 
-      let items: AdminContractItem[] = data.map((d: any) => ({
+      let items: AdminProjectItem[] = data.map((d: any) => ({
         id: d.id,
-        agreementCode: d.agreement_code || 'AGR-' + d.id.substring(0, 6).toUpperCase(),
+        programCode: d.program_code,
         cropName: d.crop_name || 'Agri Produce',
-        targetQuantity: Number(d.target_quantity) || 0,
+        expectedVolumeKg: Number(d.expected_volume_kg) || 0,
         unit: d.unit || 'kg',
-        agreedPrice: Number(d.agreed_price) || 0,
-        totalCommitment: Number(d.total_commitment || ((Number(d.target_quantity) || 0) * (Number(d.agreed_price) || 0))) || 0,
+        buybackPrice: Number(d.buyback_price) || 0,
         status: d.status || 'pending',
-        deadline: d.deadline,
         createdAt: d.created_at,
         supplierName: d.supplier?.full_name || 'Supplier',
-        supplierFarmName: d.supplier?.farm_name,
-        farmerName: d.farmer?.full_name || 'Farmer',
-        farmerFarmName: d.farmer?.farm_name,
       }));
 
       if (search && search.trim()) {
         const q = search.trim().toLowerCase();
         items = items.filter(
           (c) =>
-            c.agreementCode.toLowerCase().includes(q) ||
+            c.programCode.toLowerCase().includes(q) ||
             c.cropName.toLowerCase().includes(q) ||
-            c.supplierName.toLowerCase().includes(q) ||
-            c.farmerName.toLowerCase().includes(q)
+            c.supplierName.toLowerCase().includes(q)
         );
       }
 
       return items;
     } catch (err) {
-      console.warn('[AdminService] getContracts caught error:', err);
+      console.warn('[AdminService] getBuybackProjects caught error:', err);
       return [];
     }
   }

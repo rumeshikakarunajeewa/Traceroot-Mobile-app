@@ -16,14 +16,12 @@ import { formatRatingScore } from '../../services/ratings.service';
 interface BuyerProfileHeroProps {
   profile: BuyerProfile;
   onPressStatsOrders?: () => void;
-  onPressStatsContracts?: () => void;
   onPressStatsSourced?: () => void;
 }
 
 export const BuyerProfileHero: React.FC<BuyerProfileHeroProps> = ({
   profile,
   onPressStatsOrders,
-  onPressStatsContracts,
   onPressStatsSourced,
 }) => {
   return (
@@ -112,23 +110,6 @@ export const BuyerProfileHero: React.FC<BuyerProfileHeroProps> = ({
               />
               <Text style={styles.statValue}>{profile.ordersCount ?? 0}</Text>
               <Text style={styles.statLabel}>Orders</Text>
-            </TouchableOpacity>
-
-            <View style={styles.statDivider} />
-
-            {/* Contracts Metric */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={onPressStatsContracts}
-              style={styles.statColumn}
-            >
-              <MaterialCommunityIcons
-                name="file-document-outline"
-                size={18}
-                color="rgba(255, 255, 255, 0.85)"
-              />
-              <Text style={styles.statValue}>{profile.contractsCount ?? 0}</Text>
-              <Text style={styles.statLabel}>Contracts</Text>
             </TouchableOpacity>
 
             <View style={styles.statDivider} />

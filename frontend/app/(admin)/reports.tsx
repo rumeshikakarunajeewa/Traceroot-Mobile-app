@@ -523,7 +523,7 @@ export default function AdminReportsScreen() {
             </TouchableOpacity>
             <Text style={[styles.reportButtonHint, { color: textMuted }]}>
               {Platform.OS === 'web' ? 'Report' : 'PDF'} with platform overview, {periodLabel || 'period'} activity,
-              crop mix, regional compliance, role pipelines, contracts and governance.
+              crop mix, regional compliance, role pipelines, buyback projects and governance.
             </Text>
 
             {generatedReport && (

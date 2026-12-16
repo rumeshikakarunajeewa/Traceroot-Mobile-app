@@ -22,9 +22,7 @@ import { BuyerHeroBanner } from '../../src/components/buyer/BuyerHeroBanner';
 import { BuyerQuickActions } from '../../src/components/buyer/BuyerQuickActions';
 import { BuyerTraceabilityCard } from '../../src/components/buyer/BuyerTraceabilityCard';
 import { BuyerListingCard } from '../../src/components/buyer/BuyerListingCard';
-import { BuyerContractCard } from '../../src/components/buyer/BuyerContractCard';
 import { ordersService } from '../../src/services/orders.service';
-import { contractsService } from '../../src/services/contracts.service';
 import { notificationsService } from '../../src/services/notifications.service';
 
 import {
@@ -35,7 +33,6 @@ import {
   BuyerProfile,
   BuyerOrder,
   ProduceListing,
-  ActiveContractItem,
   QuickActionItem,
 } from '../../src/types/buyer.types';
 
@@ -45,7 +42,6 @@ export default function BuyerHomeScreen() {
   const [profile, setProfile] = useState<BuyerProfile | null>(null);
   const [listings, setListings] = useState<ProduceListing[]>([]);
   const [orders, setOrders] = useState<BuyerOrder[]>([]);
-  const [activeContracts, setActiveContracts] = useState<ActiveContractItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -68,11 +64,7 @@ export default function BuyerHomeScreen() {
       }
 
       if (currentUser?.id) {
-        const [contracts, buyerOrders] = await Promise.all([
-          contractsService.getBuyerContracts(currentUser.id),
-          ordersService.fetchBuyerOrders(currentUser.id),
-        ]);
-        setActiveContracts(contracts);
+        const buyerOrders = await ordersService.fetchBuyerOrders(currentUser.id);
         if (Array.isArray(buyerOrders)) {
           setOrders(buyerOrders);
         }
@@ -150,7 +142,6 @@ export default function BuyerHomeScreen() {
       isVerified: false,
       roleTitle: 'Wholesale Buyer',
       ordersCount: 0,
-      contractsCount: 0,
       kgSourced: '0 kg',
     }),
     fullName: displayName,
@@ -164,7 +155,6 @@ export default function BuyerHomeScreen() {
 
   const dynamicStats = {
     activeOrders: activeOrdersCount || (profile?.ordersCount ?? 0),
-    contractsCount: activeContracts.length || (profile?.contractsCount ?? 0),
     verifiedFarmsCount: listings.length > 0 ? new Set(listings.map((l) => l.farmerId)).size : 0,
   };
 
@@ -215,16 +205,8 @@ export default function BuyerHomeScreen() {
     });
   };
 
-  const handleContractPress = (contract: ActiveContractItem) => {
-    router.push('/(buyer)/contracts');
-  };
-
   const handleBrowseAllListings = () => {
     router.push('/(buyer)/explore');
-  };
-
-  const handleViewAllContracts = () => {
-    router.push('/(buyer)/contracts');
   };
 
   return (
@@ -264,7 +246,7 @@ export default function BuyerHomeScreen() {
           onSearchSubmit={handleSearchSubmit}
         />
 
-        {/* Quick Actions Grid (Market, Contracts, Scan QR, Orders) */}
+        {/* Quick Actions Grid (Market, Scan QR, Orders) */}
         <BuyerQuickActions actions={actions} onActionPress={handleQuickAction} />
 
         {/* Scan QR Traceability Banner */}
@@ -303,49 +285,6 @@ export default function BuyerHomeScreen() {
           <View style={styles.emptySearchContainer}>
             <Text style={[styles.emptySearchText, isDark && styles.emptySearchTextDark]}>
               No produce matching &quot;{searchQuery}&quot;
-            </Text>
-          </View>
-        )}
-
-        {/* Active Contract Section */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
-            Active Contract
-          </Text>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleViewAllContracts}
-            style={[styles.pillButton, isDark && styles.pillButtonDark]}
-          >
-            <Text style={[styles.pillButtonText, isDark && styles.pillButtonTextDark]}>
-              View All
-            </Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={16}
-              color={isDark ? '#4ADE80' : '#16301A'}
-            />
-          </TouchableOpacity>
-        </View>
-
-        {activeContracts.length > 0 ? (
-          <BuyerContractCard
-            contract={activeContracts[0]}
-            onPress={handleContractPress}
-          />
-        ) : (
-          <View style={[styles.emptyContractCard, isDark && styles.emptyContractCardDark]}>
-            <MaterialCommunityIcons
-              name="file-document-outline"
-              size={32}
-              color={isDark ? '#4ADE80' : '#2E6930'}
-              style={{ marginBottom: 6 }}
-            />
-            <Text style={[styles.emptyContractTitle, isDark && styles.emptyContractTitleDark]}>
-              No Active Contracts
-            </Text>
-            <Text style={[styles.emptyContractSubtitle, isDark && styles.emptyContractSubtitleDark]}>
-              Contract farming agreements formed with growers will appear here.
             </Text>
           </View>
         )}
@@ -421,37 +360,6 @@ const styles = StyleSheet.create({
     color: '#6E826F',
   },
   emptySearchTextDark: {
-    color: '#98B39B',
-  },
-  emptyContractCard: {
-    marginHorizontal: 20,
-    padding: 24,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E1D7',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyContractCardDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#263B2B',
-  },
-  emptyContractTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#16301A',
-  },
-  emptyContractTitleDark: {
-    color: '#F0F5F1',
-  },
-  emptyContractSubtitle: {
-    fontSize: 12,
-    color: '#6E826F',
-    textAlign: 'center',
-    marginTop: 4,
-  },
-  emptyContractSubtitleDark: {
     color: '#98B39B',
   },
   bottomSpacer: {

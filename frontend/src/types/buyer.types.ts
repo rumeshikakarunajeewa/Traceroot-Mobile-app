@@ -18,7 +18,6 @@ export interface BuyerProfile {
   longitude?: number;
   bio?: string;
   ordersCount?: number;
-  contractsCount?: number;
   kgSourced?: string;
   trustScore?: number;
   trustScoreLabel?: string;
@@ -37,7 +36,6 @@ export interface BuyerProfile {
 
 export interface BuyerStats {
   activeOrders: number;
-  contractsCount: number;
   verifiedFarmsCount: number;
 }
 
@@ -76,23 +74,6 @@ export interface ProduceListing {
   /** Selling unit; pricePerKg / quantityKg are per this unit */
   unit?: string;
   publishedAt?: string;
-}
-
-export interface ActiveContractItem {
-  id: string;
-  code: string; // e.g. "CF-001"
-  cropName: string;
-  farmingType?: FarmingType;
-  quantityKg: number;
-  farmerName: string;
-  farmerStatusText?: string; // e.g. "Matching farmers..."
-  dueDate: string; // e.g. "Due Dec 2026"
-  deliveryMonth?: string; // e.g. "Dec 2026"
-  progressPercentage: number; // e.g. 60
-  status: 'In Progress' | 'Completed' | 'Pending';
-  coverImageUrl: string;
-  notes?: string;
-  agreedPrice?: number;
 }
 
 export type OrderStatus =

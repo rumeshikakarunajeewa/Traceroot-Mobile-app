@@ -339,17 +339,17 @@ class MessagesService {
       }
 
       if (myRole === 'supplier') {
-        const { data: agreementRows } = await supabase
-          .from('buyback_agreements')
+        const { data: applicationRows } = await supabase
+          .from('buyback_project_applications')
           .select(
-            'farmer_id, crop_name, farmer:profiles!buyback_agreements_farmer_id_fkey(id, full_name, avatar_url, role)'
+            'farmer_id, program:buyback_programs(crop_name), farmer:profiles!buyback_project_applications_farmer_id_fkey(id, full_name, avatar_url, role)'
           )
           .eq('supplier_id', userId)
           .order('created_at', { ascending: false })
           .limit(30);
 
-        if (Array.isArray(agreementRows)) {
-          for (const row of agreementRows as any[]) {
+        if (Array.isArray(applicationRows)) {
+          for (const row of applicationRows as any[]) {
             const p = row.farmer;
             if (p?.id && p.id !== userId && !contactsMap.has(p.id)) {
               const pRole = String(p.role || 'farmer').toLowerCase();
@@ -358,9 +358,9 @@ class MessagesService {
                 fullName: p.full_name || 'TraceRoot Farmer',
                 avatarUrl: p.avatar_url || undefined,
                 role: pRole,
-                contextLabel: row.crop_name
-                  ? `Farmer · Buy-Back (${row.crop_name})`
-                  : 'Farmer · Buy-Back Partner',
+                contextLabel: row.program?.crop_name
+                  ? `Farmer · Buyback project (${row.program.crop_name})`
+                  : 'Farmer · Project applicant',
               });
             }
           }

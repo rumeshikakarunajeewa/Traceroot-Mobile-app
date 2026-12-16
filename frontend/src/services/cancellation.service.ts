@@ -1,20 +1,16 @@
 // src/services/cancellation.service.ts
-// Admin-approved cancellation of started buy-back agreements and programs
-// (migration 042). Once a farmer has accepted an agreement, or a published
-// program has at least one accepted agreement, neither party can cancel it
-// directly: they submit a request and an admin approves or rejects it.
+// Admin approval for project cancellations.
 
 import { supabase } from '../lib/supabase';
 import { uniqueChannelName } from '../lib/realtimeChannelName';
 
-export type CancellationTargetType = 'agreement' | 'program';
+export type CancellationTargetType = 'program';
 export type CancellationStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
 export interface CancellationRequest {
   id: string;
   requestCode: string;
   targetType: CancellationTargetType;
-  agreementId?: string;
   programId?: string;
   requestedBy: string;
   requesterRole: 'farmer' | 'supplier';
@@ -30,7 +26,6 @@ export interface AdminCancellationRequest {
   id: string;
   requestCode: string;
   targetType: CancellationTargetType;
-  agreementId?: string;
   programId?: string;
   status: CancellationStatus;
   reason: string;
@@ -44,18 +39,10 @@ export interface AdminCancellationRequest {
   targetStatus: string;
   cropName: string;
   supplierName: string;
-  farmerName?: string;
-  quantity?: number;
   unit?: string;
   price?: number;
-  value?: number;
-  deadline?: string;
-  programActiveAgreements: number;
-  programOpenAgreements: number;
-  programValue: number;
 }
 
-const toNum = (v: unknown) => Number(v) || 0;
 const optNum = (v: unknown) => (v === null || v === undefined ? undefined : Number(v));
 
 /** Turn "function not found" into an actionable message. */
@@ -72,7 +59,6 @@ function mapRequest(row: any): CancellationRequest {
     id: row.id,
     requestCode: row.request_code,
     targetType: row.target_type,
-    agreementId: row.agreement_id || undefined,
     programId: row.program_id || undefined,
     requestedBy: row.requested_by,
     requesterRole: row.requester_role,
@@ -85,7 +71,6 @@ function mapRequest(row: any): CancellationRequest {
 }
 
 class CancellationService {
-  /** Ask the admin to cancel a started agreement or program. */
   async requestCancellation(
     targetType: CancellationTargetType,
     targetId: string,
@@ -108,7 +93,7 @@ class CancellationService {
   }
 
   /**
-   * Latest cancellation request per agreement / program, for the given ids.
+   * Latest cancellation request per project.
    * Returns an empty map if the table is not available yet.
    */
   async getLatestRequests(
@@ -117,11 +102,11 @@ class CancellationService {
   ): Promise<Record<string, CancellationRequest>> {
     const ids = targetIds.filter((id) => id && !id.startsWith('local-'));
     if (ids.length === 0) return {};
-    const column = targetType === 'agreement' ? 'agreement_id' : 'program_id';
+    const column = 'program_id';
     const { data, error } = await supabase
       .from('cancellation_requests')
       .select('*')
-      .in(column, ids)
+      .eq('target_type', targetType).in(column, ids)
       .order('created_at', { ascending: false });
     if (error) {
       console.warn('[cancellationService] getLatestRequests failed:', error.message);
@@ -135,17 +120,14 @@ class CancellationService {
     return latest;
   }
 
-  /** Whether a program has started (published + at least one accepted agreement). */
   async hasProgramStarted(programId: string): Promise<boolean> {
     if (!programId || programId.startsWith('local-')) return false;
     const { data, error } = await supabase.rpc('buyback_program_has_started', { p_program_id: programId });
     if (!error) return Boolean(data);
-    // Before migration 042: work it out from the agreements the supplier can read.
     const { count } = await supabase
-      .from('buyback_agreements')
+      .from('buyback_project_applications')
       .select('id', { count: 'exact', head: true })
-      .eq('program_id', programId)
-      .eq('status', 'active');
+      .eq('program_id', programId);
     return (count ?? 0) > 0;
   }
 
@@ -165,11 +147,10 @@ class CancellationService {
   async adminListRequests(status?: CancellationStatus): Promise<AdminCancellationRequest[]> {
     const { data, error } = await supabase.rpc('admin_cancellation_requests', { p_status: status ?? null });
     if (error) throw new Error(friendlyError(error, 'Could not load cancellation requests.'));
-    return (Array.isArray(data) ? data : []).map((r: any) => ({
+    return (Array.isArray(data) ? data : []).filter((r: any) => r.target_type === 'program').map((r: any) => ({
       id: r.id,
       requestCode: r.request_code,
       targetType: r.target_type,
-      agreementId: r.agreement_id || undefined,
       programId: r.program_id || undefined,
       status: r.status,
       reason: r.reason,
@@ -183,15 +164,8 @@ class CancellationService {
       targetStatus: r.target_status || '',
       cropName: r.crop_name || 'Crop',
       supplierName: r.supplier_name || 'Supplier',
-      farmerName: r.farmer_name || undefined,
-      quantity: optNum(r.quantity),
       unit: r.unit || undefined,
       price: optNum(r.price),
-      value: optNum(r.value),
-      deadline: r.deadline || undefined,
-      programActiveAgreements: toNum(r.program_active_agreements),
-      programOpenAgreements: toNum(r.program_open_agreements),
-      programValue: toNum(r.program_value),
     }));
   }
 
@@ -199,14 +173,14 @@ class CancellationService {
     requestId: string,
     decision: 'approve' | 'reject',
     notes?: string
-  ): Promise<{ success: boolean; agreementsCancelled?: number; error?: string }> {
-    const { data, error } = await supabase.rpc('admin_review_cancellation', {
+  ): Promise<{ success: boolean; error?: string }> {
+    const { error } = await supabase.rpc('admin_review_cancellation', {
       p_request_id: requestId,
       p_decision: decision,
       p_notes: notes?.trim() || null,
     });
     if (error) return { success: false, error: friendlyError(error, 'Could not record the decision.') };
-    return { success: true, agreementsCancelled: toNum((data as any)?.agreements_cancelled) };
+    return { success: true };
   }
 
   /** Number of requests waiting for review (0 if unavailable). */
@@ -214,7 +188,7 @@ class CancellationService {
     const { count, error } = await supabase
       .from('cancellation_requests')
       .select('id', { count: 'exact', head: true })
-      .eq('status', 'pending');
+      .eq('target_type', 'program').eq('status', 'pending');
     return error ? 0 : count ?? 0;
   }
 }

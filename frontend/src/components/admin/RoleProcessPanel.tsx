@@ -73,7 +73,7 @@ function buildView(role: RoleKey, p: AdminRoleProcesses): RoleView {
       tiles: [
         { label: 'Records today', value: fmt(f.recordsToday), icon: 'file-document-outline' },
         { label: 'Orders to fulfil', value: fmt(f.incomingOrders), icon: 'clipboard-list-outline' },
-        { label: 'Buy-back offers pending', value: fmt(f.buybackOffers), icon: 'handshake-outline' },
+        { label: 'Project applications', value: fmt(f.projectApplications), icon: 'handshake-outline' },
       ],
       recent: f.recent,
       activityIcon: 'sprout-outline',
@@ -122,19 +122,14 @@ function buildView(role: RoleKey, p: AdminRoleProcesses): RoleView {
         icon: 'package-variant-closed',
       },
       {
-        label: `Active buy-back programs · ${fmt(s.enrolledFarmers)} farmers`,
+        label: `Active buyback projects · ${fmt(s.enrolledFarmers)} farmers`,
         value: fmt(s.programsActive),
         icon: 'sprout-outline',
-      },
-      {
-        label: 'Agreements pending / active / fulfilled',
-        value: `${fmt(s.agreementsPending)} / ${fmt(s.agreementsActive)} / ${fmt(s.agreementsFulfilled)}`,
-        icon: 'handshake-outline',
       },
     ],
     recent: s.recent,
     activityIcon: 'storefront-outline',
-    emptyActivity: 'No supplier orders or buy-back agreements yet.',
+    emptyActivity: 'No supplier orders or buyback projects yet.',
   };
 }
 
