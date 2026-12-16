@@ -612,6 +612,23 @@ export default function CropFarmingJourneyScreen() {
             <Ionicons name="git-network-outline" size={17} color="#2D5C35" style={{ marginRight: 8 }} />
             <Text style={styles.traceabilityBtnText}>View Full Traceability Timeline</Text>
           </TouchableOpacity>
+
+          {/* Publish this crop to the buyer marketplace */}
+          {field ? (
+            <TouchableOpacity
+              style={[styles.traceabilityBtn, { marginTop: 10 }]}
+              activeOpacity={0.8}
+              onPress={() =>
+                router.push({
+                  pathname: '/(farmer)/marketplace' as any,
+                  params: { harvestId: field.id },
+                })
+              }
+            >
+              <Ionicons name="storefront-outline" size={17} color="#2D5C35" style={{ marginRight: 8 }} />
+              <Text style={styles.traceabilityBtnText}>Sell on Marketplace</Text>
+            </TouchableOpacity>
+          ) : null}
         </Animated.View>
       </Animated.ScrollView>
 

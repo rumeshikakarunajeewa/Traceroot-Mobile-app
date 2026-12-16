@@ -24,6 +24,7 @@ import { SupplierActiveBuybacks } from '../../../src/components/supplier/Supplie
 import {
   BuybackAgreement,
   BuybackProgram,
+  BuybackProjectApplication,
   contractsService,
   FarmerOption,
 } from '../../../src/services/contracts.service';
@@ -108,6 +109,7 @@ export default function SupplierBuybackScreen() {
   const [segment, setSegment] = useState<MainSegment>('programs');
   const [programs, setPrograms] = useState<BuybackProgram[]>([]);
   const [agreements, setAgreements] = useState<BuybackAgreement[]>([]);
+  const [projectApplications, setProjectApplications] = useState<BuybackProjectApplication[]>([]);
   const [farmers, setFarmers] = useState<FarmerOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -118,6 +120,7 @@ export default function SupplierBuybackScreen() {
 
   // Create Agreement Modal State
   const [agreementModalVisible, setAgreementModalVisible] = useState(false);
+  const [selectedApplicationId, setSelectedApplicationId] = useState('');
   const [cropName, setCropName] = useState('');
   const [targetQuantity, setTargetQuantity] = useState('');
   const [agreedPrice, setAgreedPrice] = useState('');
@@ -160,6 +163,7 @@ export default function SupplierBuybackScreen() {
       if (!userId) {
         setPrograms([]);
         setAgreements([]);
+        setProjectApplications([]);
         setIsLoading(false);
         setRefreshing(false);
         return;
@@ -170,14 +174,16 @@ export default function SupplierBuybackScreen() {
         else setIsLoading(true);
         setLoadError(null);
 
-        const [programRows, agreementRows, farmerRows] = await Promise.all([
+        const [programRows, agreementRows, farmerRows, applicationRows] = await Promise.all([
           contractsService.getSupplierPrograms(userId),
           contractsService.getSupplierBuybacks(userId),
           contractsService.getAvailableFarmers(),
+          contractsService.getSupplierBuybackProjectApplications(userId),
         ]);
 
         setPrograms(programRows);
         setAgreements(agreementRows);
+        setProjectApplications(applicationRows);
         setFarmers(farmerRows);
       } catch (err) {
         console.warn('[SupplierBuyback] Error loading buyback data:', err);
@@ -205,10 +211,14 @@ export default function SupplierBuybackScreen() {
     const unsubAgreements = contractsService.subscribeToBuybacks(userId, () => {
       void loadData(true);
     });
+    const unsubApplications = contractsService.subscribeToProjectApplications(userId, () => {
+      void loadData(true);
+    });
 
     return () => {
       unsubPrograms();
       unsubAgreements();
+      unsubApplications();
     };
   }, [userId, loadData]);
 
@@ -325,19 +335,75 @@ export default function SupplierBuybackScreen() {
 
   // ── Agreement Modal Helpers ──────────────────────────────────────
 
-  const openCreateAgreementModal = (program?: BuybackProgram) => {
+  const openCreateAgreementModal = (
+    program?: BuybackProgram,
+    application?: BuybackProjectApplication
+  ) => {
+    setSelectedApplicationId(application?.id || '');
     setSelectedProgramId(program?.id || '');
     setProgramDropdownOpen(false);
     setCropName(program?.cropName || '');
-    setTargetQuantity('');
+    setTargetQuantity(application ? String(application.requestedQuantity) : '');
     setAgreedPrice(program ? String(program.buybackPrice) : '');
-    setSelectedFarmerId('');
+    setSelectedFarmerId(application?.farmerId || '');
     setFarmerDropdownOpen(false);
     setFarmerSearchQuery('');
     setDeadline('');
-    setNotes('');
+    setNotes(application?.notes || '');
     setFormErrors({});
     setAgreementModalVisible(true);
+  };
+
+  const reviewProjectApplication = async (application: BuybackProjectApplication) => {
+    const existingAgreement = agreements.find(
+      (agreement) =>
+        agreement.programId === application.programId &&
+        agreement.farmerId === application.farmerId &&
+        new Date(agreement.createdAt).getTime() >= new Date(application.createdAt).getTime()
+    );
+    if (existingAgreement) {
+      const result = await contractsService.markBuybackProjectApplicationAgreement(
+        application.id,
+        existingAgreement.id
+      );
+      if (!result.success) {
+        Alert.alert('Application Update Failed', result.error || 'Could not link the agreement.');
+        return;
+      }
+
+      setProjectApplications((current) =>
+        current.map((item) =>
+          item.id === application.id
+            ? {
+                ...item,
+                status: 'agreement_sent',
+                agreementId: existingAgreement.id,
+              }
+            : item
+        )
+      );
+      Alert.alert(
+        'Agreement Linked',
+        `Agreement ${existingAgreement.agreementCode} is now linked to the farmer application.`
+      );
+      return;
+    }
+
+    const program = programs.find((item) => item.id === application.programId);
+    if (!program) {
+      Alert.alert('Project Unavailable', 'The linked buy-back project could not be loaded.');
+      return;
+    }
+    if (program.status !== 'active') {
+      Alert.alert('Project Inactive', 'Only active projects can receive agreements.');
+      return;
+    }
+    if (program.reservedFarmers >= program.maxFarmers) {
+      Alert.alert('Project Full', 'This project has no farmer slots remaining.');
+      return;
+    }
+
+    openCreateAgreementModal(program, application);
   };
 
   const clearFieldError = (field: AgreementFormField) => {
@@ -432,10 +498,37 @@ export default function SupplierBuybackScreen() {
 
       if (res.success && res.agreement) {
         setAgreements((prev) => [res.agreement!, ...prev]);
+        let applicationUpdateError: string | undefined;
+        if (selectedApplicationId) {
+          const applicationResult = await contractsService.markBuybackProjectApplicationAgreement(
+            selectedApplicationId,
+            res.agreement.id
+          );
+          if (applicationResult.success) {
+            setProjectApplications((prev) =>
+              prev.map((application) =>
+                application.id === selectedApplicationId
+                  ? {
+                      ...application,
+                      status: 'agreement_sent',
+                      agreementId: res.agreement!.id,
+                    }
+                  : application
+              )
+            );
+          } else {
+            applicationUpdateError = applicationResult.error;
+          }
+        }
         setAgreementModalVisible(false);
+        setSelectedApplicationId('');
         Alert.alert(
-          'Agreement Created',
-          `Forward buyback agreement ${res.agreement.agreementCode} has been registered.`
+          applicationUpdateError
+            ? 'Agreement Created — Application Update Failed'
+            : 'Agreement Created',
+          applicationUpdateError
+            ? `Agreement ${res.agreement.agreementCode} was created, but the farmer application could not be updated: ${applicationUpdateError}`
+            : `Forward buyback agreement ${res.agreement.agreementCode} has been registered.`
         );
       } else {
         Alert.alert('Creation Failed', res.error || 'Could not save buyback agreement.');
@@ -884,8 +977,10 @@ export default function SupplierBuybackScreen() {
           <SupplierActiveBuybacks
             programs={programs}
             agreements={agreements}
+            applications={projectApplications}
             isDark={isDark}
             onOpenAgreement={openAgreementDetail}
+            onCreateAgreementFromApplication={reviewProjectApplication}
             onViewPrograms={() => setSegment('programs')}
           />
           ) : (

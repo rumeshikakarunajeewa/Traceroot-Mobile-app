@@ -66,6 +66,16 @@ export const mockQuickFeatures: QuickFeatureCard[] = [
     bgTint: '#E0F2EF',
     route: '/(farmer)/buybacks?tab=projects',
   },
+  {
+    id: 'marketplace',
+    title: 'Sell on marketplace',
+    subtext: 'Publish to buyers',
+    iconName: 'storefront-outline',
+    themeColor: '#7A4B12',
+    badgeDotColor: '#C08A3E',
+    bgTint: '#FBF0DF',
+    route: '/(farmer)/marketplace',
+  },
 ];
 
 // Stages template generator: exactly 5 stages in order

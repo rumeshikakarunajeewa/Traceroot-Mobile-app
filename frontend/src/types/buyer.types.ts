@@ -67,6 +67,15 @@ export interface ProduceListing {
   category?: 'Vegetables' | 'Fruits' | 'Spices' | 'Grains' | 'Tubers';
   farmerId?: string;
   isOrganic?: boolean;
+  /** harvest_listings.id — pass as listingId when ordering so stock is reserved */
+  listingId?: string;
+  /** harvests.id of the listed crop, for traceability */
+  harvestId?: string;
+  title?: string;
+  description?: string;
+  /** Selling unit; pricePerKg / quantityKg are per this unit */
+  unit?: string;
+  publishedAt?: string;
 }
 
 export interface ActiveContractItem {

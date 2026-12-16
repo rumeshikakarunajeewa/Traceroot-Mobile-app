@@ -11,7 +11,11 @@ import {
   View,
 } from 'react-native';
 
-import { BuybackAgreement, BuybackProgram } from '../../services/contracts.service';
+import {
+  BuybackAgreement,
+  BuybackProgram,
+  BuybackProjectApplication,
+} from '../../services/contracts.service';
 import { getBuybackProgramImageSource } from '../../utils/buybackCoverImages';
 
 const SERIF_FONT = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
@@ -22,8 +26,10 @@ const COLLAPSED_FARMER_ROWS = 3;
 interface SupplierActiveBuybacksProps {
   programs: BuybackProgram[];
   agreements: BuybackAgreement[];
+  applications: BuybackProjectApplication[];
   isDark?: boolean;
   onOpenAgreement: (agreementId: string) => void;
+  onCreateAgreementFromApplication: (application: BuybackProjectApplication) => void;
   /** Shown in the empty state so the supplier can jump to their projects */
   onViewPrograms?: () => void;
 }
@@ -31,6 +37,7 @@ interface SupplierActiveBuybacksProps {
 interface ActiveProjectGroup {
   key: string;
   program?: BuybackProgram;
+  applications: BuybackProjectApplication[];
   agreements: BuybackAgreement[];
   totalQuantity: number;
   unit: string;
@@ -62,68 +69,109 @@ function initials(name: string): string {
 
 /**
  * Buy-back projects that farmers have accepted, with the accepted (active) agreements
- * grouped under each project. Agreements not linked to a project are listed separately.
+ * and applications grouped under each project. Agreements not linked to a project are listed separately.
  */
 export const SupplierActiveBuybacks: React.FC<SupplierActiveBuybacksProps> = ({
   programs,
   agreements,
+  applications,
   isDark = false,
   onOpenAgreement,
+  onCreateAgreementFromApplication,
   onViewPrograms,
 }) => {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const { projectGroups, directGroup, summary } = useMemo(() => {
-    const accepted = agreements.filter((a) => a.status === 'active');
+    const accepted = agreements.filter(
+      (a) => a.status === 'active' || a.status === 'fulfilled'
+    );
+    const applicationAgreementIds = new Set(
+      applications.flatMap((application) => {
+        const agreementId = application.agreementId || agreements.find(
+          (agreement) =>
+            agreement.programId === application.programId &&
+            agreement.farmerId === application.farmerId &&
+            new Date(agreement.createdAt).getTime() >=
+              new Date(application.createdAt).getTime()
+        )?.id;
+        return agreementId ? [agreementId] : [];
+      })
+    );
+    const pendingApplicationAgreements = agreements.filter(
+      (agreement) => agreement.status === 'pending' && applicationAgreementIds.has(agreement.id)
+    );
+    const includedAgreements = [...accepted, ...pendingApplicationAgreements];
     const programById = new Map(programs.map((p) => [p.id, p]));
 
     const byKey = new Map<string, ActiveProjectGroup>();
     const direct: BuybackAgreement[] = [];
 
-    for (const agreement of accepted) {
+    const getGroup = (programId: string): ActiveProjectGroup => {
+      let group = byKey.get(programId);
+      if (!group) {
+        const program = programById.get(programId);
+        group = {
+          key: programId,
+          program,
+          applications: [],
+          agreements: [],
+          totalQuantity: 0,
+          unit: program?.unit || 'kg',
+          totalCommitment: 0,
+        };
+        byKey.set(programId, group);
+      }
+      return group;
+    };
+
+    for (const application of applications) {
+      getGroup(application.programId).applications.push(application);
+    }
+
+    for (const agreement of includedAgreements) {
       const program = agreement.programId ? programById.get(agreement.programId) : undefined;
-      if (!program) {
+      if (!agreement.programId) {
         direct.push(agreement);
         continue;
       }
-      let group = byKey.get(program.id);
-      if (!group) {
-        group = {
-          key: program.id,
-          program,
-          agreements: [],
-          totalQuantity: 0,
-          unit: program.unit,
-          totalCommitment: 0,
-        };
-        byKey.set(program.id, group);
-      }
+      const group = getGroup(agreement.programId);
+      if (program) group.program = program;
       group.agreements.push(agreement);
-      group.totalQuantity += agreement.targetQuantity || 0;
-      group.totalCommitment += agreement.totalCommitment || 0;
+      if (agreement.status !== 'pending') {
+        group.totalQuantity += agreement.targetQuantity || 0;
+        group.totalCommitment += agreement.totalCommitment || 0;
+      }
     }
 
-    // Active projects first, then the one with most enrolled farmers
+    // Active projects first, then the projects with the most farmer activity.
     const groups = Array.from(byKey.values()).sort((a, b) => {
       const aActive = a.program?.status === 'active' ? 0 : 1;
       const bActive = b.program?.status === 'active' ? 0 : 1;
       if (aActive !== bActive) return aActive - bActive;
-      return b.agreements.length - a.agreements.length;
+      return (
+        b.agreements.length + b.applications.length -
+        (a.agreements.length + a.applications.length)
+      );
     });
 
     const directTotal = direct.reduce((sum, a) => sum + (a.totalCommitment || 0), 0);
+    const involvedFarmers = new Set([
+      ...accepted.map((agreement) => agreement.farmerId),
+      ...applications.map((application) => application.farmerId),
+    ]);
 
     return {
       projectGroups: groups,
       directGroup: direct,
       summary: {
         projects: groups.length,
-        farmers: new Set(accepted.map((a) => a.farmerId)).size,
-        agreements: accepted.length,
+        farmers: involvedFarmers.size,
+        agreements: includedAgreements.length,
         commitment: groups.reduce((sum, g) => sum + g.totalCommitment, 0) + directTotal,
       },
     };
-  }, [programs, agreements]);
+  }, [programs, agreements, applications]);
 
   const toggleExpanded = (key: string) =>
     setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -158,6 +206,11 @@ export const SupplierActiveBuybacks: React.FC<SupplierActiveBuybacksProps> = ({
               showCrop ? agreement.cropName : null,
               agreement.farmerDistrict,
               agreement.agreementCode,
+              agreement.status === 'pending'
+                ? 'Awaiting farmer response'
+                : agreement.status === 'fulfilled'
+                  ? 'Fulfilled'
+                  : 'Accepted',
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -215,7 +268,129 @@ export const SupplierActiveBuybacks: React.FC<SupplierActiveBuybacksProps> = ({
     );
   };
 
-  if (summary.agreements === 0) {
+  const renderApplicationRow = (
+    application: BuybackProjectApplication,
+    isLast: boolean
+  ) => {
+    const linkedAgreement = application.agreementId
+      ? agreements.find((agreement) => agreement.id === application.agreementId)
+      : undefined;
+    const unlinkedAgreement = linkedAgreement
+      ? undefined
+      : agreements.find(
+          (agreement) =>
+            agreement.programId === application.programId &&
+            agreement.farmerId === application.farmerId &&
+            new Date(agreement.createdAt).getTime() >=
+              new Date(application.createdAt).getTime()
+        );
+
+    return (
+      <View
+        key={application.id}
+        style={[
+          styles.farmerRow,
+          !isLast && styles.farmerRowDivider,
+          isDark && styles.farmerRowDividerDark,
+        ]}
+      >
+        {application.farmerAvatar ? (
+          <Image source={{ uri: application.farmerAvatar }} style={styles.avatar} />
+        ) : (
+          <View style={[styles.avatar, styles.avatarFallback, isDark && styles.avatarFallbackDark]}>
+            <Text style={[styles.avatarText, isDark && styles.avatarTextDark]}>
+              {initials(application.farmerName || 'Farmer')}
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.farmerInfo}>
+          <Text style={[styles.farmerName, isDark && styles.textPrimaryDark]} numberOfLines={1}>
+            {application.farmerName || 'Farmer'}
+          </Text>
+          <Text style={[styles.farmerMeta, isDark && styles.textMutedDark]} numberOfLines={2}>
+            {[
+              application.farmerFarmName,
+              application.farmerDistrict,
+              `Requested ${formatQuantity(application.requestedQuantity, application.unit || 'kg')}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+          {application.notes ? (
+            <Text style={[styles.applicationNote, isDark && styles.textMutedDark]} numberOfLines={2}>
+              {application.notes}
+            </Text>
+          ) : null}
+          <Text style={[styles.applicationStatus, isDark && styles.highlightDark]}>
+            {application.status === 'agreement_sent'
+              ? 'Agreement sent'
+              : unlinkedAgreement
+                ? 'Agreement created · needs linking'
+                : 'Application awaiting review'}
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => {
+            if (linkedAgreement) onOpenAgreement(linkedAgreement.id);
+            else onCreateAgreementFromApplication(application);
+          }}
+          style={styles.applicationAction}
+          accessibilityRole="button"
+          accessibilityLabel={
+            linkedAgreement || unlinkedAgreement
+              ? `Open agreement for ${application.farmerName || 'farmer'}`
+              : `Review application from ${application.farmerName || 'farmer'}`
+          }
+        >
+          <Text style={[styles.applicationActionText, isDark && styles.highlightDark]}>
+            {linkedAgreement
+              ? 'View offer'
+              : unlinkedAgreement
+                ? 'Link offer'
+                : 'Review'}
+          </Text>
+          <MaterialCommunityIcons
+            name={linkedAgreement ? 'file-document-outline' : 'chevron-right'}
+            size={16}
+            color={isDark ? '#4ADE80' : '#1E462C'}
+          />
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
+  const renderApplicationList = (key: string, rows: BuybackProjectApplication[]) => {
+    const isExpanded = !!expanded[key];
+    const visible = isExpanded ? rows : rows.slice(0, COLLAPSED_FARMER_ROWS);
+    return (
+      <>
+        {visible.map((application, index) =>
+          renderApplicationRow(application, index === visible.length - 1)
+        )}
+        {rows.length > COLLAPSED_FARMER_ROWS ? (
+          <TouchableOpacity
+            onPress={() => toggleExpanded(key)}
+            style={styles.showMoreBtn}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.showMoreText, isDark && styles.highlightDark]}>
+              {isExpanded ? 'Show less' : `Show all ${rows.length} applications`}
+            </Text>
+            <MaterialCommunityIcons
+              name={isExpanded ? 'chevron-up' : 'chevron-down'}
+              size={16}
+              color={isDark ? '#4ADE80' : '#1E462C'}
+            />
+          </TouchableOpacity>
+        ) : null}
+      </>
+    );
+  };
+
+  if (summary.agreements === 0 && applications.length === 0) {
     return (
       <View style={[styles.emptyCard, isDark && styles.cardDark]}>
         <MaterialCommunityIcons
@@ -224,11 +399,10 @@ export const SupplierActiveBuybacks: React.FC<SupplierActiveBuybacksProps> = ({
           color={isDark ? '#4ADE80' : '#8A9E8D'}
         />
         <Text style={[styles.emptyTitle, isDark && styles.textPrimaryDark]}>
-          No accepted agreements yet
+          No active projects or applications yet
         </Text>
         <Text style={[styles.emptySubtitle, isDark && styles.textMutedDark]}>
-          When farmers accept your buy-back agreements, their projects and contracted harvests
-          will appear here.
+          Farmer applications and agreements they accept will appear here.
         </Text>
         {onViewPrograms ? (
           <TouchableOpacity onPress={onViewPrograms} style={styles.emptyBtn} activeOpacity={0.85}>
@@ -270,11 +444,14 @@ export const SupplierActiveBuybacks: React.FC<SupplierActiveBuybacksProps> = ({
         </View>
       </View>
 
-      {/* Projects with accepted farmers */}
+      {/* Projects with applications and farmer agreements */}
       {projectGroups.map((group) => {
         const program = group.program!;
         const maxFarmers = Math.max(program.maxFarmers || 0, group.agreements.length);
         const enrolledPct = maxFarmers > 0 ? Math.min(1, group.agreements.length / maxFarmers) : 0;
+        const acceptedFarmerCount = group.agreements.filter(
+          (agreement) => agreement.status !== 'pending'
+        ).length;
         const expectedPct =
           program.expectedVolumeKg > 0 && program.unit === 'kg'
             ? Math.min(1, group.totalQuantity / program.expectedVolumeKg)
@@ -312,9 +489,11 @@ export const SupplierActiveBuybacks: React.FC<SupplierActiveBuybacksProps> = ({
             <View style={styles.projectBody}>
               <View style={[styles.metricsGrid, isDark && styles.metricsGridDark]}>
                 <View style={styles.metricItem}>
-                  <Text style={[styles.metricLabel, isDark && styles.textMutedDark]}>Farmers</Text>
+                  <Text style={[styles.metricLabel, isDark && styles.textMutedDark]}>
+                    Accepted farmers
+                  </Text>
                   <Text style={[styles.metricVal, isDark && styles.textPrimaryDark]}>
-                    {group.agreements.length}
+                    {acceptedFarmerCount}
                     <Text style={[styles.metricSub, isDark && styles.textMutedDark]}> / {maxFarmers}</Text>
                   </Text>
                 </View>
@@ -365,10 +544,22 @@ export const SupplierActiveBuybacks: React.FC<SupplierActiveBuybacksProps> = ({
                 ) : null}
               </View>
 
-              <Text style={[styles.listHeading, isDark && styles.textMutedDark]}>
-                Accepted agreements
-              </Text>
-              {renderFarmerList(group.key, group.agreements)}
+              {group.applications.length > 0 ? (
+                <>
+                  <Text style={[styles.listHeading, isDark && styles.textMutedDark]}>
+                    Farmer applications
+                  </Text>
+                  {renderApplicationList(`${group.key}-applications`, group.applications)}
+                </>
+              ) : null}
+              {group.agreements.length > 0 ? (
+                <>
+                  <Text style={[styles.listHeading, isDark && styles.textMutedDark]}>
+                    Project agreements
+                  </Text>
+                  {renderFarmerList(`${group.key}-agreements`, group.agreements)}
+                </>
+              ) : null}
             </View>
           </View>
         );
@@ -518,6 +709,10 @@ const styles = StyleSheet.create({
   farmerInfo: { flex: 1, minWidth: 0 },
   farmerName: { fontSize: 14, fontWeight: '700', color: '#1C3723' },
   farmerMeta: { fontSize: 11.5, color: '#6B7E6F', marginTop: 1 },
+  applicationNote: { fontSize: 11, color: '#6B7E6F', marginTop: 3 },
+  applicationStatus: { fontSize: 10.5, color: '#1E462C', fontWeight: '700', marginTop: 3 },
+  applicationAction: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingLeft: 4 },
+  applicationActionText: { fontSize: 11.5, color: '#1E462C', fontWeight: '700' },
   deadlineRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
   deadlineText: { fontSize: 11, color: '#8A6A3B', fontWeight: '600' },
   farmerFigures: { alignItems: 'flex-end' },
