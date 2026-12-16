@@ -202,6 +202,24 @@ export default function BuyerOrdersScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Supply agreements with farmers */}
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={() => router.push('/(buyer)/agreements' as any)}
+          style={[styles.agreementsLink, isDark && styles.agreementsLinkDark]}
+          accessibilityRole="button"
+          accessibilityLabel="Open my agreements with farmers"
+        >
+          <MaterialCommunityIcons name="handshake-outline" size={22} color={isDark ? '#4ADE80' : '#255D35'} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.agreementsLinkTitle, isDark && styles.agreementsLinkTitleDark]}>My agreements</Text>
+            <Text style={[styles.agreementsLinkText, isDark && styles.agreementsLinkTextDark]}>
+              Track quantity, price and delivery agreed with farmers
+            </Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={22} color={isDark ? '#98B39B' : '#5D7A65'} />
+        </TouchableOpacity>
+
         {/* ========================================================
             2. DARK FOREST GREEN STATS SUMMARY CARD
            ======================================================== */}
@@ -448,6 +466,22 @@ const styles = StyleSheet.create({
   },
 
   /* 1. Header */
+  agreementsLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#F7FBF7',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#DDE9DE',
+    padding: 14,
+    marginBottom: 16,
+  },
+  agreementsLinkDark: { backgroundColor: '#17261B', borderColor: '#253B2A' },
+  agreementsLinkTitle: { fontSize: 14, fontWeight: '800', color: '#1C3723' },
+  agreementsLinkTitleDark: { color: '#F0F5F1' },
+  agreementsLinkText: { fontSize: 11.5, color: '#6B7E6F', marginTop: 2 },
+  agreementsLinkTextDark: { color: '#98B39B' },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',

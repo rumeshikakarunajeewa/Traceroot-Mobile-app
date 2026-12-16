@@ -22,6 +22,15 @@ import { ordersService } from '../../../src/services/orders.service';
 import { useAuth } from '../../../src/store/authStore';
 import { authService } from '../../../src/services/auth.service';
 import { useDarkMode } from '../../../src/store/uiStore';
+import {
+  AgreementListingInfo,
+  AgreementRequestSheet,
+} from '../../../src/components/contract/AgreementRequestSheet';
+import {
+  Agreement,
+  formatAgreementDate,
+  formatAmount,
+} from '../../../src/services/agreements.service';
 
 type FilterType = 'all' | FarmingType;
 
@@ -35,6 +44,7 @@ export default function BuyerExploreScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
+  const [agreementListing, setAgreementListing] = useState<AgreementListingInfo | null>(null);
 
   // Load real produce listings from Supabase
   const loadListings = useCallback(async () => {
@@ -159,6 +169,35 @@ export default function BuyerExploreScreen() {
             }
           },
         },
+      ]
+    );
+  };
+
+  const handleRequestAgreement = (listing: ProduceListing) => {
+    if (!listing.listingId) return;
+    if (!user?.id) {
+      Alert.alert('Sign in required', 'Please log in as a buyer to request an agreement.');
+      return;
+    }
+    setAgreementListing({
+      listingId: listing.listingId,
+      cropName: listing.title || listing.cropName,
+      farmerName: listing.farmerName,
+      pricePerUnit: listing.pricePerKg,
+      unit: listing.unit || 'kg',
+      availableQty: listing.quantityKg,
+      imageUrl: listing.imageUrl,
+    });
+  };
+
+  const handleAgreementSent = (agreement: Agreement) => {
+    setAgreementListing(null);
+    Alert.alert(
+      'Request sent',
+      `${agreement.farmer.name} has been asked to supply ${formatAmount(agreement.quantity)} ${agreement.unit} of ${agreement.cropName} by ${formatAgreementDate(agreement.deliveryDate)}.`,
+      [
+        { text: 'Keep browsing', style: 'cancel' },
+        { text: 'View agreements', onPress: () => router.push('/(buyer)/agreements' as any) },
       ]
     );
   };
@@ -349,6 +388,7 @@ export default function BuyerExploreScreen() {
               listing={listing}
               onPress={handleCardPress}
               onBookmarkToggle={handleBookmarkToggle}
+              onRequestAgreement={handleRequestAgreement}
               initialBookmarked={bookmarkedIds.includes(listing.id)}
             />
           ))
@@ -377,6 +417,16 @@ export default function BuyerExploreScreen() {
           </View>
         )}
       </ScrollView>
+
+      <AgreementRequestSheet
+        key={agreementListing?.listingId ?? 'none'}
+        visible={!!agreementListing}
+        listing={agreementListing}
+        buyerId={user?.id}
+        isDark={isDark}
+        onClose={() => setAgreementListing(null)}
+        onSent={handleAgreementSent}
+      />
     </SafeAreaView>
   );
 }
