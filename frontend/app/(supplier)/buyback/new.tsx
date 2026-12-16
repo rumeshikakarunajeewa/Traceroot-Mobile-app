@@ -249,9 +249,9 @@ export default function CreateBuybackProgramScreen() {
       errors.farmerSlots = 'Enter a whole number between 1 and 9,999 farmer slots.';
     } else if (
       editingProgram &&
-      parseInt(trimmedSlots, 10) < (editingProgram.enrolledFarmers || 0)
+      parseInt(trimmedSlots, 10) < (editingProgram.reservedFarmers || 0)
     ) {
-      errors.farmerSlots = `Cannot be less than ${editingProgram.enrolledFarmers} enrolled farmer(s).`;
+      errors.farmerSlots = `Cannot be less than ${editingProgram.reservedFarmers} reserved farmer slot(s).`;
     }
 
     setFormErrors(errors);
@@ -286,7 +286,6 @@ export default function CreateBuybackProgramScreen() {
           cropName: crop,
           buybackPrice: price,
           maxFarmers: slots,
-          enrolledFarmers: Math.min(slots, editingProgram.enrolledFarmers || 0),
           expectedVolumeKg: editingProgram.expectedVolumeKg || slots * 50,
           includedInputs: inputsList,
           coverImageKey: coverKey,
@@ -309,7 +308,6 @@ export default function CreateBuybackProgramScreen() {
           unit: 'kg',
           expectedVolumeKg: slots * 50,
           maxFarmers: slots,
-          enrolledFarmers: 0,
           includedInputs: inputsList,
           coverImageKey: coverKey,
           status: 'active',

@@ -7,12 +7,11 @@ import {
   Image,
   ActivityIndicator,
   TouchableOpacity,
-  TextInput,
   RefreshControl,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDarkMode } from '@/store/uiStore';
@@ -68,7 +67,6 @@ export default function AdminRecordsScreen() {
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
 
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<RecordFilterOption>('All');
   const [records, setRecords] = useState<TraceabilityAuditItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -123,26 +121,16 @@ export default function AdminRecordsScreen() {
   );
 
   const handleClearFilters = () => {
-    setSearchQuery('');
     setSelectedFilter('All');
   };
 
   const filteredRecords = useMemo(() => {
-    const trimmed = searchQuery.trim().toLowerCase();
-
     return records.filter((record) => {
       if (selectedFilter === 'Original' && record.isCorrection) return false;
       if (selectedFilter === 'Correction' && !record.isCorrection) return false;
-      if (!trimmed) return true;
-      return [
-        record.traceId,
-        record.farmerName,
-        record.cropName,
-        record.activityType,
-        record.stage,
-      ].some((value) => value.toLowerCase().includes(trimmed));
+      return true;
     });
-  }, [records, searchQuery, selectedFilter]);
+  }, [records, selectedFilter]);
 
   const dayGroups = useMemo(() => {
     const groups = new Map<string, RecordDayGroup>();
@@ -162,7 +150,7 @@ export default function AdminRecordsScreen() {
     (record) => localDayKey(record.recordedAt) === localDayKey(new Date().toISOString())
   ).length;
   const correctionCount = records.filter((record) => record.isCorrection).length;
-  const hasFilters = searchQuery.trim().length > 0 || selectedFilter !== 'All';
+  const hasFilters = selectedFilter !== 'All';
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0E1710' : '#F8F5F0' }]}>
@@ -260,7 +248,7 @@ export default function AdminRecordsScreen() {
         </View>
 
         {/* Immutability Banner (Records cannot be edited or deleted) */}
-        <View style={[styles.immutabilityBanner, { backgroundColor: isDark ? '#1C3122' : '#1E3523' }]}>
+        {/* <View style={[styles.immutabilityBanner, { backgroundColor: isDark ? '#1C3122' : '#1E3523' }]}>
           <View style={styles.immutabilityIconCircle}>
             <MaterialCommunityIcons name="shield-lock-outline" size={18} color="#FFFFFF" />
           </View>
@@ -268,55 +256,13 @@ export default function AdminRecordsScreen() {
             Records can&apos;t be edited or deleted. Mistakes are fixed with{' '}
             <Text style={styles.immutabilityHighlight}>linked correction records</Text>.
           </Text>
-        </View>
+        </View> */}
 
         {/* Activity Ledger Section */}
         <View style={styles.sectionContainer}>
-          <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
+          <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }, { marginBottom: spacing.sm },{marginTop: spacing.md}]}>
             Activity ledger
           </Text>
-
-          {/* Search Input Bar */}
-          <View
-            style={[
-              styles.searchBarWrapper,
-              { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-            ]}
-          >
-            <Feather
-              name="search"
-              size={18}
-              color={isDark ? '#A2BBA6' : '#88A38E'}
-              style={styles.searchIcon}
-            />
-            <TextInput
-              style={[
-                styles.searchInput,
-                { color: isDark ? '#F0F5F1' : '#16301A' },
-              ]}
-              placeholder="Search ID, farmer, crop..."
-              placeholderTextColor={isDark ? '#738C77' : '#94A396'}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoCapitalize="none"
-              autoCorrect={false}
-              returnKeyType="search"
-              clearButtonMode="while-editing"
-            />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity
-                onPress={() => setSearchQuery('')}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                accessibilityLabel="Clear search input"
-              >
-                <Feather
-                  name="x"
-                  size={16}
-                  color={isDark ? '#A2BBA6' : '#88A38E'}
-                />
-              </TouchableOpacity>
-            )}
-          </View>
 
           {/* Filter Chips Bar */}
           <ScrollView
@@ -517,16 +463,14 @@ export default function AdminRecordsScreen() {
               </Text>
               <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
                 {hasFilters
-                  ? `No cultivation entries matched${searchQuery.trim() ? ` "${searchQuery.trim()}"` : ''}${
-                      selectedFilter !== 'All' ? ` in ${selectedFilter.toLowerCase()} records` : ''
-                    }.`
+                  ? `No cultivation entries matched the ${selectedFilter.toLowerCase()} filter.`
                   : 'Farmer activities will appear here when they are recorded.'}
               </Text>
               {hasFilters && (
                 <TouchableOpacity
                   style={styles.resetButton}
                   onPress={handleClearFilters}
-                  accessibilityLabel="Clear search and filters"
+                  accessibilityLabel="Clear record filter"
                 >
                   <Text style={styles.resetButtonText}>Clear Filters</Text>
                 </TouchableOpacity>
@@ -691,29 +635,6 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '800',
     letterSpacing: -0.3,
-  },
-  searchBarWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: 48,
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    marginTop: 6,
-    marginBottom: spacing.sm,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-    elevation: 2,
-  },
-  searchIcon: {
-    marginRight: 10,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '500',
-    paddingVertical: 0,
   },
   filterRowContainer: {
     flexDirection: 'row',

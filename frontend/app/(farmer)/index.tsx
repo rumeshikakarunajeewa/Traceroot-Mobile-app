@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,14 +12,15 @@ import {
   Animated,
   Easing,
   Alert,
+  AppState,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { FarmerWeatherCard } from '../../src/components/farmer/FarmerWeatherCard';
-import { getFarmerLocationAndWeather } from '../../src/services/weather.service';
+import { FarmerWeatherCard, WeatherStatus } from '../../src/components/farmer/FarmerWeatherCard';
+import { getWeatherForFarmerProfile, getFarmerProfileLocationLabel } from '../../src/services/weather.service';
 import { WeatherMetrics } from '../../src/types/farmer.types';
 import { FieldCard } from '../../src/components/farmer/FieldCard';
 import { ActiveJourneyCard } from '../../src/components/farmer/ActiveJourneyCard';
@@ -28,7 +29,6 @@ import { UpcomingCard } from '../../src/components/farmer/UpcomingCard';
 import { PhotoOptionsModal } from '../../src/components/farmer/PhotoOptionsModal';
 import { AddNewCropModal } from '../../src/components/farmer/AddNewCropModal';
 import {
-  mockWeatherMetrics,
   mockFarmerStats,
   mockQuickFeatures,
 } from '../../src/constants/farmerMockData';
@@ -161,24 +161,95 @@ export default function FarmerHomeScreen() {
       }));
   }, [fields]);
 
-  // Live Weather State (falls back to mockWeatherMetrics if offline or permission denied)
-  const [weather, setWeather] = useState<WeatherMetrics>(mockWeatherMetrics);
-
+  // Live weather for the farm location saved on the farmer's profile
+  const [weather, setWeather] = useState<WeatherMetrics | null>(null);
+  const [weatherStatus, setWeatherStatus] = useState<WeatherStatus>('loading');
+  const weatherScreenActive = useRef(false);
+  const weatherRefreshing = useRef(false);
+  const weatherProfileRef = useRef(farmerProfile);
+  // Declared before the re-fetch effect below so the ref is current when it runs
   useEffect(() => {
-    let active = true;
-    getFarmerLocationAndWeather()
-      .then(({ weather: liveWeather }) => {
-        if (active && liveWeather) {
-          setWeather(liveWeather);
-        }
-      })
-      .catch((err) => {
-        console.warn('Weather fetch failed, using fallback:', err);
+    weatherProfileRef.current = farmerProfile;
+  }, [farmerProfile]);
+
+  const weatherRequestId = useRef(0);
+
+  // force = true starts a new request even if one is in flight (e.g. the saved location changed);
+  // only the latest request's result is applied.
+  const refreshWeather = useCallback(async (force = false) => {
+    if (weatherRefreshing.current && !force) return;
+    weatherRefreshing.current = true;
+    const requestId = ++weatherRequestId.current;
+    const isLatest = () => requestId === weatherRequestId.current;
+    try {
+      const p = weatherProfileRef.current;
+      const result = await getWeatherForFarmerProfile({
+        farmerType: p.farmerType,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        coordinates: p.coordinates,
+        location: p.location,
+        district: p.district,
+        province: p.province,
+        country: p.country,
       });
-    return () => {
-      active = false;
-    };
+      if (!weatherScreenActive.current || !isLatest()) return;
+      if (result.status === 'ok') {
+        setWeather(result.weather);
+        setWeatherStatus('ok');
+      } else {
+        setWeather(null);
+        setWeatherStatus('no-location');
+      }
+    } catch (err) {
+      console.warn('Weather fetch failed:', err);
+      // Keep showing the last successful reading if there is one
+      if (weatherScreenActive.current && isLatest()) {
+        setWeatherStatus((prev) => (prev === 'ok' ? 'ok' : 'error'));
+      }
+    } finally {
+      if (isLatest()) weatherRefreshing.current = false;
+    }
   }, []);
+
+  // Re-fetch when the farmer changes their saved farm location
+  const weatherLocationKey = [
+    farmerProfile.latitude,
+    farmerProfile.longitude,
+    farmerProfile.coordinates,
+    farmerProfile.district,
+    farmerProfile.location,
+    farmerProfile.province,
+    farmerProfile.country,
+    farmerProfile.farmerType,
+  ].join('|');
+  useEffect(() => {
+    if (weatherScreenActive.current) {
+      void refreshWeather(true);
+    }
+  }, [weatherLocationKey, refreshWeather]);
+
+  useFocusEffect(
+    useCallback(() => {
+      weatherScreenActive.current = true;
+      void refreshWeather();
+
+      const refreshInterval = setInterval(() => {
+        void refreshWeather();
+      }, 5 * 60 * 1000);
+      const appStateSubscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') {
+          void refreshWeather();
+        }
+      });
+
+      return () => {
+        weatherScreenActive.current = false;
+        clearInterval(refreshInterval);
+        appStateSubscription.remove();
+      };
+    }, [refreshWeather])
+  );
 
   // Staggered Entrance Animations
   const [headerFade] = useState(() => new Animated.Value(0));
@@ -321,6 +392,7 @@ export default function FarmerHomeScreen() {
         syncFarmerRecords(),
         refreshFarmerProfile(),
         loadFarmerBuybacks(),
+        refreshWeather(),
       ]);
     } catch (err) {
       console.warn('[Dashboard] Refresh error:', err);
@@ -539,7 +611,14 @@ export default function FarmerHomeScreen() {
             },
           ]}
         >
-          <FarmerWeatherCard weather={weather} isFocused={isFocused} />
+          <FarmerWeatherCard
+            weather={weather}
+            status={weatherStatus}
+            farmerType={farmerProfile.farmerType}
+            locationLabel={getFarmerProfileLocationLabel(farmerProfile)}
+            isFocused={isFocused}
+            onSetLocation={() => router.push('/(farmer)/profile' as any)}
+          />
         </Animated.View>
 
         {/* 3. Three Summary Metrics Cards (Active crops, Records, Ready to harvest) */}
