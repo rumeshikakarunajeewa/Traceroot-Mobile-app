@@ -1,9 +1,10 @@
 import { Feather } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -20,17 +21,15 @@ import {
   agreementsService,
   formatAgreementDate,
   formatAmount,
-  PAYMENT_TERMS,
-  PAYMENT_TERMS_LABELS,
-  PaymentTerms,
   toIsoDate,
 } from '../../services/agreements.service';
+
+import { DeadlineCalendarPicker } from '../supplier/DeadlineCalendarPicker';
 
 export interface AgreementListingInfo {
   listingId: string;
   cropName: string;
   farmerName: string;
-  pricePerUnit: number;
   unit: string;
   availableQty: number;
   imageUrl?: string;
@@ -45,12 +44,7 @@ interface Props {
   onSent: (agreement: Agreement) => void;
 }
 
-const STEP_TITLES = ['Quantity & price', 'Validity & delivery', 'Review & send'];
-const DATE_PRESETS = [
-  { label: 'In 1 week', days: 7 },
-  { label: 'In 2 weeks', days: 14 },
-  { label: 'In 1 month', days: 30 },
-];
+const STEP_TITLES = ['Quantity', 'Validity & delivery', 'Review & send'];
 const DECIMAL_REGEX = /^\d+(\.\d{1,2})?$/;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -79,27 +73,32 @@ function isValidDate(value: string): boolean {
 }
 
 /**
- * Buyer's three-step agreement request: quantity & price → delivery → review.
+ * Buyer's three-step agreement request: quantity → delivery → review.
  * Give it `key={listing.listingId}` so the form starts fresh for each listing.
  */
 export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClose, onSent }: Props) {
   const [step, setStep] = useState(0);
   const [quantity, setQuantity] = useState('');
-  const [price, setPrice] = useState(() => (listing ? String(listing.pricePerUnit) : ''));
   const [startDate, setStartDate] = useState(todayIso);
   const [endDate, setEndDate] = useState(() => addDays(90));
   const [deliveryDate, setDeliveryDate] = useState(() => addDays(30));
   const [location, setLocation] = useState('');
-  const [paymentTerms, setPaymentTerms] = useState<PaymentTerms>('cash_on_delivery');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSending, setIsSending] = useState(false);
 
   const qty = Number(quantity) || 0;
-  const unitPrice = Number(price) || 0;
-  const total = useMemo(() => Math.round(qty * unitPrice * 100) / 100, [qty, unitPrice]);
 
   if (!listing) return null;
+
+  const changeDeliveryDate = (date: string) => {
+    setDeliveryDate(date);
+    if (isValidDate(date) && date >= startDate && date >= todayIso() &&
+        (!isValidDate(endDate) || date > endDate)) {
+      setEndDate(date);
+    }
+    setErrors((current) => ({ ...current, deliveryDate: '' }));
+  };
 
   const validateStep = (s: number): Record<string, string> => {
     const e: Record<string, string> = {};
@@ -107,9 +106,6 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
       if (!DECIMAL_REGEX.test(quantity) || qty <= 0) e.quantity = 'Enter how much you need.';
       else if (qty > listing.availableQty) {
         e.quantity = `Only ${formatAmount(listing.availableQty)} ${listing.unit} is available.`;
-      }
-      if (!DECIMAL_REGEX.test(price) || unitPrice <= 0 || unitPrice > 1000000) {
-        e.price = 'Enter a price between 0.01 and 1,000,000 LKR.';
       }
     }
     if (s === 1) {
@@ -129,7 +125,7 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
       ) {
         e.deliveryDate = 'The delivery date must fall within the agreement period.';
       }
-      if (location.trim().length < 3) e.location = 'Where should the farmer deliver?';
+      if (location.trim().length < 3) e.location = 'Enter your delivery address.';
     }
     return e;
   };
@@ -159,12 +155,10 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
       const result = await agreementsService.requestAgreement(buyerId, {
         listingId: listing.listingId,
         quantity: qty,
-        pricePerUnit: unitPrice,
         startDate,
         endDate,
         deliveryDate,
         deliveryLocation: location.trim(),
-        paymentTerms,
         note: note.trim() || undefined,
       });
       if (!result.success) {
@@ -185,7 +179,6 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
 
   const muted = isDark && styles.mutedDark;
   const text = isDark && styles.textDark;
-  const priceDiff = unitPrice - listing.pricePerUnit;
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -218,7 +211,7 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
                 {listing.cropName}
               </Text>
               <Text style={[styles.listingMeta, muted]} numberOfLines={1}>
-                {listing.farmerName} · LKR {formatAmount(listing.pricePerUnit)}/{listing.unit}
+                {listing.farmerName}
               </Text>
               <Text style={[styles.listingMeta, muted]}>
                 {formatAmount(listing.availableQty)} {listing.unit} available
@@ -239,115 +232,72 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
                   style={[styles.input, isDark && styles.inputDark, errors.quantity && styles.inputError]}
                 />
                 {errors.quantity ? <Text style={styles.error}>{errors.quantity}</Text> : null}
-
-                <Text style={[styles.label, muted]}>Your price (LKR per {listing.unit})</Text>
-                <TextInput
-                  value={price}
-                  onChangeText={(t) => setPrice(sanitizeDecimal(t))}
-                  keyboardType="decimal-pad"
-                  placeholderTextColor="#8A9E8D"
-                  style={[styles.input, isDark && styles.inputDark, errors.price && styles.inputError]}
-                />
-                {errors.price ? (
-                  <Text style={styles.error}>{errors.price}</Text>
-                ) : priceDiff !== 0 && unitPrice > 0 ? (
-                  <Text style={[styles.hint, muted]}>
-                    {priceDiff < 0 ? 'Below' : 'Above'} the listed price by LKR {formatAmount(Math.abs(priceDiff))}. The
-                    farmer can accept or decline.
-                  </Text>
-                ) : (
-                  <Text style={[styles.hint, muted]}>Pre-filled with the farmer&apos;s listed price.</Text>
-                )}
-
-                <View style={[styles.totalBox, isDark && styles.boxDark]}>
-                  <Text style={[styles.totalLabel, muted]}>Agreement total</Text>
-                  <Text style={[styles.totalValue, isDark && styles.accentDark]}>LKR {formatAmount(total)}</Text>
-                </View>
               </>
             ) : null}
 
             {step === 1 ? (
               <>
-                <Text style={[styles.label, muted]}>Agreement starts</Text>
-                <TextInput
-                  value={startDate}
-                  onChangeText={(t) => setStartDate(t.replace(/[^0-9-]/g, '').slice(0, 10))}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#8A9E8D"
-                  keyboardType="numbers-and-punctuation"
-                  style={[styles.input, isDark && styles.inputDark, errors.startDate && styles.inputError]}
-                />
-                {errors.startDate ? <Text style={styles.error}>{errors.startDate}</Text> : null}
+                {[
+                  { label: 'Agreement starts', value: startDate, change: setStartDate, error: errors.startDate },
+                  { label: 'Agreement ends', value: endDate, change: setEndDate, error: errors.endDate, minimum: startDate },
+                  { label: 'Delivery date', value: deliveryDate, change: changeDeliveryDate, error: errors.deliveryDate, minimum: startDate },
+                ].map(({ label, value, change, error, minimum }) => (
+                  <View key={label}>
+                    <Text style={[styles.label, muted]}>{label}</Text>
+                    <DeadlineCalendarPicker
+                      value={value}
+                      onChange={change}
+                      minimumDate={minimum}
+                      isDark={isDark}
+                      renderTrigger={(toggle, open) => (
+                        <View style={styles.dateRow}>
+                          <TextInput
+                            accessibilityLabel={label}
+                            value={value}
+                            onFocus={() => { if (open) toggle(); }}
+                            onChangeText={(t) => change(t.replace(/[^0-9-]/g, '').slice(0, 10))}
+                            placeholder="YYYY-MM-DD"
+                            placeholderTextColor="#8A9E8D"
+                            keyboardType="numbers-and-punctuation"
+                            style={[styles.input, styles.dateInput, isDark && styles.inputDark, error && styles.inputError]}
+                          />
+                          <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel={label + ' calendar'}
+                            accessibilityState={{ expanded: open }}
+                            style={styles.calendarButton}
+                            onPress={() => {
+                              Keyboard.dismiss();
+                              toggle();
+                            }}
+                          >
+                            <Feather name="calendar" size={21} color={isDark ? '#8AB891' : '#3E5E43'} />
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    />
+                    {error ? <Text style={styles.error}>{error}</Text> : null}
+                  </View>
+                ))}
 
-                <Text style={[styles.label, muted]}>Agreement ends</Text>
-                <TextInput
-                  value={endDate}
-                  onChangeText={(t) => setEndDate(t.replace(/[^0-9-]/g, '').slice(0, 10))}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#8A9E8D"
-                  keyboardType="numbers-and-punctuation"
-                  style={[styles.input, isDark && styles.inputDark, errors.endDate && styles.inputError]}
-                />
-                {errors.endDate ? <Text style={styles.error}>{errors.endDate}</Text> : null}
+                <Text style={[styles.hint, muted]}>
+                  Choosing a later delivery date extends the agreement to that date.
+                </Text>
 
-                <Text style={[styles.label, muted]}>Delivery date</Text>
-                <View style={styles.chipRow}>
-                  {DATE_PRESETS.map((p) => {
-                    const value = addDays(p.days);
-                    const selected = deliveryDate === value;
-                    return (
-                      <TouchableOpacity
-                        key={p.days}
-                        onPress={() => setDeliveryDate(value)}
-                        style={[styles.chip, isDark && styles.chipDark, selected && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipText, muted, selected && styles.chipTextActive]}>{p.label}</Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-                <TextInput
-                  value={deliveryDate}
-                  onChangeText={(t) => setDeliveryDate(t.replace(/[^0-9-]/g, '').slice(0, 10))}
-                  placeholder="YYYY-MM-DD"
-                  placeholderTextColor="#8A9E8D"
-                  keyboardType="numbers-and-punctuation"
-                  style={[styles.input, { marginTop: 8 }, isDark && styles.inputDark, errors.deliveryDate && styles.inputError]}
-                />
-                {errors.deliveryDate ? (
-                  <Text style={styles.error}>{errors.deliveryDate}</Text>
-                ) : isValidDate(deliveryDate) ? (
-                  <Text style={[styles.hint, muted]}>{formatAgreementDate(deliveryDate)}</Text>
-                ) : null}
-
-                <Text style={[styles.label, muted]}>Delivery location</Text>
+                <Text style={[styles.label, muted]}>Delivery Address</Text>
                 <TextInput
                   value={location}
                   onChangeText={setLocation}
-                  placeholder="Shop, warehouse or address"
+                  accessibilityLabel="Delivery Address"
+                  placeholder="House or building number, street, city, postal code"
+                  autoComplete="street-address"
+                  autoCapitalize="words"
+                  multiline
                   placeholderTextColor="#8A9E8D"
                   maxLength={200}
-                  style={[styles.input, isDark && styles.inputDark, errors.location && styles.inputError]}
+                  style={[styles.input, styles.textArea, isDark && styles.inputDark, errors.location && styles.inputError]}
                 />
                 {errors.location ? <Text style={styles.error}>{errors.location}</Text> : null}
-
-                <Text style={[styles.label, muted]}>Payment</Text>
-                <View style={styles.chipRow}>
-                  {PAYMENT_TERMS.map((t) => {
-                    const selected = paymentTerms === t;
-                    return (
-                      <TouchableOpacity
-                        key={t}
-                        onPress={() => setPaymentTerms(t)}
-                        style={[styles.chip, isDark && styles.chipDark, selected && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipText, muted, selected && styles.chipTextActive]}>
-                          {PAYMENT_TERMS_LABELS[t]}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
               </>
             ) : null}
 
@@ -355,13 +305,10 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
               <>
                 <View style={[styles.review, isDark && styles.boxDark]}>
                   <ReviewRow label="Quantity" value={`${formatAmount(qty)} ${listing.unit}`} isDark={isDark} />
-                  <ReviewRow label="Price" value={`LKR ${formatAmount(unitPrice)} / ${listing.unit}`} isDark={isDark} />
                   <ReviewRow label="Agreement period" value={`${formatAgreementDate(startDate)} – ${formatAgreementDate(endDate)}`} isDark={isDark} />
                   <ReviewRow label="Delivery" value={formatAgreementDate(deliveryDate)} isDark={isDark} />
-                  <ReviewRow label="Location" value={location.trim()} isDark={isDark} />
-                  <ReviewRow label="Payment" value={PAYMENT_TERMS_LABELS[paymentTerms]} isDark={isDark} />
+                  <ReviewRow label="Delivery Address" value={location.trim()} isDark={isDark} />
                   <View style={[styles.reviewDivider, isDark && styles.reviewDividerDark]} />
-                  <ReviewRow label="Total" value={`LKR ${formatAmount(total)}`} isDark={isDark} strong />
                 </View>
 
                 <Text style={[styles.label, muted]}>Note to the farmer (optional)</Text>
@@ -375,7 +322,7 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
                   style={[styles.input, styles.textArea, isDark && styles.inputDark]}
                 />
                 <Text style={[styles.hint, muted]}>
-                  {listing.farmerName} will be notified and can accept or reject. Nothing is charged now.
+                  {listing.farmerName} will be notified and can accept or reject.
                 </Text>
               </>
             ) : null}
@@ -416,12 +363,12 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
   );
 }
 
-function ReviewRow({ label, value, isDark, strong }: { label: string; value: string; isDark?: boolean; strong?: boolean }) {
+function ReviewRow({ label, value, isDark }: { label: string; value: string; isDark?: boolean }) {
   return (
     <View style={styles.reviewRow}>
       <Text style={[styles.reviewLabel, isDark && styles.mutedDark]}>{label}</Text>
       <Text
-        style={[styles.reviewValue, isDark && styles.textDark, strong && styles.reviewStrong, strong && isDark && styles.accentDark]}
+        style={[styles.reviewValue, isDark && styles.textDark]}
         numberOfLines={2}
       >
         {value}
@@ -467,6 +414,9 @@ const styles = StyleSheet.create({
   listingMeta: { fontSize: 12, color: '#6B7E6F', marginTop: 1 },
 
   label: { fontSize: 12, fontWeight: '700', color: '#5A6E5D', marginTop: 14, marginBottom: 6 },
+  dateRow: { justifyContent: 'center' },
+  dateInput: { paddingRight: 48 },
+  calendarButton: { position: 'absolute', right: 2, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -483,31 +433,7 @@ const styles = StyleSheet.create({
   error: { fontSize: 12, color: '#DC2626', marginTop: 5 },
   hint: { fontSize: 11.5, color: '#6B7E6F', marginTop: 5, lineHeight: 16 },
 
-  totalBox: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#EEF5EC',
-    borderRadius: 12,
-    padding: 12,
-    marginTop: 16,
-  },
-  totalLabel: { fontSize: 13, fontWeight: '600', color: '#3F5443' },
-  totalValue: { fontSize: 18, fontWeight: '800', color: '#1E462C' },
-
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E4DED1',
-  },
   chipDark: { backgroundColor: '#17261B', borderColor: '#2A402F' },
-  chipActive: { backgroundColor: '#1E462C', borderColor: '#1E462C' },
-  chipText: { fontSize: 12.5, fontWeight: '600', color: '#4F6253' },
-  chipTextActive: { color: '#FFFFFF' },
 
   review: {
     backgroundColor: '#FFFFFF',
@@ -521,7 +447,6 @@ const styles = StyleSheet.create({
   reviewRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   reviewLabel: { fontSize: 13, color: '#6B7E6F' },
   reviewValue: { flex: 1, textAlign: 'right', fontSize: 13, fontWeight: '700', color: '#1C3723' },
-  reviewStrong: { fontSize: 16, fontWeight: '800', color: '#1E462C' },
   reviewDivider: { height: 1, backgroundColor: '#F0ECE3' },
   reviewDividerDark: { backgroundColor: '#223527' },
 
@@ -551,7 +476,6 @@ const styles = StyleSheet.create({
 
   textDark: { color: '#F0F5F1' },
   mutedDark: { color: '#98B39B' },
-  accentDark: { color: '#4ADE80' },
   accentSoftDark: { color: '#BFE5C7' },
 });
 

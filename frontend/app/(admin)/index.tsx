@@ -243,7 +243,7 @@ export default function AdminOverviewScreen() {
                 ? 'Checking…'
                 : pendingCancellations > 0
                   ? `${pendingCancellations} waiting for your approval`
-                  : 'Nothing waiting · started buy-backs need your approval to cancel'}
+                  : 'Nothing waiting · project and agreement requests appear here'}
             </Text>
           </View>
           {(pendingCancellations ?? 0) > 0 && (

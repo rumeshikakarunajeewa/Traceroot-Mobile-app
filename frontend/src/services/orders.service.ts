@@ -33,13 +33,14 @@ class OrdersService {
    * Fetch the produce farmers have published to the Buyer Marketplace:
    * live rows of `harvest_listings` with stock, joined with the crop and farmer.
    */
-  async fetchMarketplaceListings(): Promise<ProduceListing[]> {
+  async fetchMarketplaceListings(includeAgreements = false): Promise<ProduceListing[]> {
     try {
       const { data: listingsData, error: listingsError } = await supabase
         .from('harvest_listings')
         .select(`
           id,
           harvest_id,
+          agreement_only,
           farmer_id,
           title,
           description,
@@ -74,7 +75,9 @@ class OrdersService {
         console.warn('[OrdersService] Error fetching marketplace listings:', listingsError.message);
         return [];
       }
-      const rows: any[] = Array.isArray(listingsData) ? listingsData : [];
+      const rows: any[] = Array.isArray(listingsData)
+        ? listingsData.filter((row) => includeAgreements || !row.agreement_only)
+        : [];
 
       // Real traceability record counts per listed crop
       const harvestIds = Array.from(new Set(rows.map((r) => r.harvest_id).filter(Boolean)));
@@ -106,6 +109,7 @@ class OrdersService {
         return {
           id: item.id,
           listingId: item.id,
+          agreementOnly: item.agreement_only,
           harvestId: item.harvest_id,
           title: item.title || cropName,
           description: item.description || undefined,

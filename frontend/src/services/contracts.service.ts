@@ -139,38 +139,7 @@ class ContractsService {
 
     const { data, error } = await supabase
       .from('buyback_project_applications')
-<<<<<<< HEAD
       .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, status, created_at')
-=======
-      .select(`
-        id,
-        program_id,
-        supplier_id,
-        farmer_id,
-        requested_quantity,
-        status,
-        notes,
-        created_at,
-        program:buyback_programs!buyback_project_applications_program_id_fkey(
-          program_code,
-          crop_name,
-          unit,
-          buyback_price,
-          expected_volume_kg,
-          included_inputs,
-          notes,
-          status,
-          supplier:profiles!supplier_id(
-            full_name,
-            phone,
-            district,
-            province,
-            avatar_url,
-            supplier_profiles(company_name, supplier_name, district, province)
-          )
-        )
-      `)
->>>>>>> 40f4bb6452f0dc66dca5541632a830b3c9eb0f60
       .eq('farmer_id', farmerId)
       .order('created_at', { ascending: false });
     if (error) throw error;
@@ -231,11 +200,7 @@ class ContractsService {
           requested_quantity: params.requestedQuantity,
           notes: params.notes?.trim() || null,
         })
-<<<<<<< HEAD
         .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, status, created_at')
-=======
-        .select('id, program_id, supplier_id, farmer_id, requested_quantity, status, notes, created_at')
->>>>>>> 40f4bb6452f0dc66dca5541632a830b3c9eb0f60
         .single();
 
       if (error || !data) {

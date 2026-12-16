@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 
 import { ProduceListing, FarmingType } from '../../../src/types/buyer.types';
 import { BuyerMarketCard } from '../../../src/components/buyer/BuyerMarketCard';
@@ -36,7 +36,7 @@ import {
 } from '../../../src/services/agreements.service';
 
 type FilterType = 'all' | FarmingType;
-type MarketplaceTab = 'crops' | 'agreements';
+type MarketplaceTab = 'crops' | 'agreements' | 'myAgreements';
 
 export default function BuyerExploreScreen() {
   const [isDark] = useDarkMode();
@@ -56,7 +56,7 @@ export default function BuyerExploreScreen() {
   // Load real produce listings from Supabase
   const loadListings = useCallback(async () => {
     try {
-      const data = await ordersService.fetchMarketplaceListings();
+      const data = await ordersService.fetchMarketplaceListings(true);
       if (Array.isArray(data)) {
         setListings(data);
       }
@@ -75,30 +75,15 @@ export default function BuyerExploreScreen() {
     onStockChanged: loadListings,
   });
 
-  useEffect(() => {
-    let isMounted = true;
-    ordersService
-      .fetchMarketplaceListings()
-      .then((data) => {
-        if (isMounted && Array.isArray(data)) {
-          setListings(data);
-        }
-      })
-      .catch((err) => {
-        console.warn('Failed to load marketplace listings from Supabase:', err);
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  useFocusEffect(useCallback(() => {
+    void loadListings();
+    return ordersService.subscribeToMarketplace(loadListings);
+  }, [loadListings]));
 
   // Filter listings based on search input & farming type filter
   const filteredListings = useMemo(() => {
     return listings.filter((item) => {
+      if (!!item.agreementOnly !== (activeTab === 'agreements')) return false;
       // 1. Farming type filter
       if (selectedFilter !== 'all' && item.farmingType !== selectedFilter) {
         return false;
@@ -113,7 +98,7 @@ export default function BuyerExploreScreen() {
         item.location.toLowerCase().includes(q)
       );
     });
-  }, [listings, searchQuery, selectedFilter]);
+  }, [listings, searchQuery, selectedFilter, activeTab]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -179,7 +164,6 @@ export default function BuyerExploreScreen() {
       listingId: listing.listingId,
       cropName: listing.title || listing.cropName,
       farmerName: listing.farmerName,
-      pricePerUnit: listing.pricePerKg,
       unit: listing.unit || 'kg',
       availableQty: listing.quantityKg,
       imageUrl: listing.imageUrl,
@@ -196,7 +180,7 @@ export default function BuyerExploreScreen() {
         {
           text: 'View agreements',
           onPress: () => {
-            setActiveTab('agreements');
+            setActiveTab('myAgreements');
             void agreementsState.reload();
           },
         },
@@ -250,6 +234,7 @@ export default function BuyerExploreScreen() {
           {([
             ['crops', 'Buy Crops', 'basket-outline'],
             ['agreements', 'Long-term Agreements', 'handshake-outline'],
+            ['myAgreements', 'My Agreements', 'file-document-outline'],
           ] as const).map(([key, label, icon]) => {
             const selected = activeTab === key;
             return (
@@ -265,7 +250,7 @@ export default function BuyerExploreScreen() {
                   size={16}
                   color={selected ? '#FFFFFF' : isDark ? '#A8C2AA' : '#526B56'}
                 />
-                <Text style={[styles.marketplaceTabText, selected && styles.marketplaceTabTextActive]}>
+                <Text style={[styles.marketplaceTabText, isDark && styles.marketplaceTabTextDark, selected && styles.marketplaceTabTextActive]}>
                   {label}
                 </Text>
               </TouchableOpacity>
@@ -273,192 +258,7 @@ export default function BuyerExploreScreen() {
           })}
         </View>
 
-        {/* ========================================================
-            2. SEARCH BAR
-           ======================================================== */}
-        <View style={[styles.searchContainer, isDark && styles.searchContainerDark]}>
-          <Ionicons
-            name="search-outline"
-            size={18}
-            color={isDark ? '#8EA790' : '#859787'}
-            style={styles.searchIcon}
-          />
-          <TextInput
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            placeholder="Search crops, farmers..."
-            placeholderTextColor={isDark ? '#8EA790' : '#859787'}
-            style={[styles.searchInput, isDark && styles.searchInputDark]}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-          />
-          {searchQuery.length > 0 && Platform.OS !== 'ios' && (
-            <TouchableOpacity onPress={handleClearSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close-circle" size={18} color={isDark ? '#8EA790' : '#859787'} />
-            </TouchableOpacity>
-          )}
-        </View>
-
-        {/* ========================================================
-            3. FILTER TABS (All Types, Greenhouse, Open-field)
-           ======================================================== */}
-        <View style={styles.filterBar}>
-          {/* All Types */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setSelectedFilter('all')}
-            style={[
-              styles.filterPill,
-              selectedFilter === 'all'
-                ? styles.filterPillActive
-                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
-            ]}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === 'all'
-                  ? styles.filterTextActive
-                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
-              ]}
-            >
-              All Types
-            </Text>
-          </TouchableOpacity>
-
-          {/* Greenhouse */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setSelectedFilter('greenhouse')}
-            style={[
-              styles.filterPill,
-              selectedFilter === 'greenhouse'
-                ? styles.filterPillActive
-                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
-            ]}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === 'greenhouse'
-                  ? styles.filterTextActive
-                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
-              ]}
-            >
-              🏡 Greenhouse
-            </Text>
-          </TouchableOpacity>
-
-          {/* Open-field */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setSelectedFilter('open-field')}
-            style={[
-              styles.filterPill,
-              selectedFilter === 'open-field'
-                ? styles.filterPillActive
-                : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
-            ]}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === 'open-field'
-                  ? styles.filterTextActive
-                  : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
-              ]}
-            >
-              🌽 Open-field
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* ========================================================
-            4. LISTINGS COUNT & TRACE STATUS
-           ======================================================== */}
-        <View style={styles.countRow}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => {
-              setSelectedFilter('all');
-              setSearchQuery('');
-            }}
-          >
-            <Text style={[styles.countText, isDark && styles.countTextDark]}>
-              {filteredListings.length}{' '}
-              {activeTab === 'crops'
-                ? filteredListings.length === 1 ? 'crop available to order' : 'crops available to order'
-                : filteredListings.length === 1 ? 'listing for agreement' : 'listings for agreement'}
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.tracedBadge}>
-            <MaterialCommunityIcons
-              name="shield-check-outline"
-              size={15}
-              color={isDark ? '#4ADE80' : '#5D7060'}
-            />
-            <Text style={[styles.tracedText, isDark && styles.tracedTextDark]}>All traced</Text>
-          </View>
-        </View>
-
-        {activeTab === 'agreements' ? (
-          <View style={styles.marketSectionHeading}>
-            <Text style={[styles.marketSectionTitle, isDark && styles.titleTextDark]}>Request an agreement</Text>
-            <Text style={[styles.marketSectionSubtitle, isDark && styles.subtitleTextDark]}>
-              Choose a farmer&apos;s crop, agree on the terms and set a delivery date within the validity period.
-            </Text>
-          </View>
-        ) : null}
-
-        {/* ========================================================
-            AVAILABLE FARMER LISTINGS
-           ======================================================== */}
-        {isLoading && listings.length === 0 ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={isDark ? '#4ADE80' : '#3E6142'} />
-            <Text style={[styles.loadingText, isDark && styles.loadingTextDark]}>
-              Loading farmer produce...
-            </Text>
-          </View>
-        ) : filteredListings.length > 0 ? (
-          filteredListings.map((listing) => (
-            <BuyerMarketCard
-              key={listing.id}
-              listing={listing}
-              onPress={handleCardPress}
-              onBookmarkToggle={handleBookmarkToggle}
-              onRequestAgreement={activeTab === 'agreements' ? handleRequestAgreement : undefined}
-              onRequestOrder={activeTab === 'crops' ? handleCardPress : undefined}
-              initialBookmarked={bookmarkedIds.includes(listing.id)}
-            />
-          ))
-        ) : (
-          <View style={styles.emptyContainer}>
-            <MaterialCommunityIcons
-              name="sprout-outline"
-              size={48}
-              color={isDark ? '#4ADE80' : '#9BAAA0'}
-            />
-            <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
-              {activeTab === 'crops' ? 'No crops available to order' : 'No listings available for agreements'}
-            </Text>
-            <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
-              Try adjusting your search query or farming type filter.
-            </Text>
-            <TouchableOpacity
-              style={[styles.resetButton, isDark && styles.resetButtonDark]}
-              onPress={() => {
-                setSearchQuery('');
-                setSelectedFilter('all');
-              }}
-            >
-              <Text style={styles.resetButtonText}>Reset Filters</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {activeTab === 'agreements' ? (
+        {activeTab === 'myAgreements' ? (
           <View style={styles.agreementsSection}>
             <Text style={[styles.marketSectionTitle, isDark && styles.titleTextDark]}>My agreements</Text>
             <Text style={[styles.marketSectionSubtitle, isDark && styles.subtitleTextDark]}>
@@ -475,7 +275,194 @@ export default function BuyerExploreScreen() {
               onAction={agreementsState.handleAction}
             />
           </View>
-        ) : null}
+        ) : (
+          <>
+            {/* ========================================================
+                2. SEARCH BAR
+               ======================================================== */}
+            <View style={[styles.searchContainer, isDark && styles.searchContainerDark]}>
+              <Ionicons
+                name="search-outline"
+                size={18}
+                color={isDark ? '#8EA790' : '#859787'}
+                style={styles.searchIcon}
+              />
+              <TextInput
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Search crops, farmers..."
+                placeholderTextColor={isDark ? '#8EA790' : '#859787'}
+                style={[styles.searchInput, isDark && styles.searchInputDark]}
+                returnKeyType="search"
+                clearButtonMode="while-editing"
+              />
+              {searchQuery.length > 0 && Platform.OS !== 'ios' && (
+                <TouchableOpacity onPress={handleClearSearch} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Ionicons name="close-circle" size={18} color={isDark ? '#8EA790' : '#859787'} />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* ========================================================
+                3. FILTER TABS (All Types, Greenhouse, Open-field)
+               ======================================================== */}
+            <View style={styles.filterBar}>
+              {/* All Types */}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setSelectedFilter('all')}
+                style={[
+                  styles.filterPill,
+                  selectedFilter === 'all'
+                    ? styles.filterPillActive
+                    : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    selectedFilter === 'all'
+                      ? styles.filterTextActive
+                      : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
+                  ]}
+                >
+                  All Types
+                </Text>
+              </TouchableOpacity>
+
+              {/* Greenhouse */}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setSelectedFilter('greenhouse')}
+                style={[
+                  styles.filterPill,
+                  selectedFilter === 'greenhouse'
+                    ? styles.filterPillActive
+                    : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    selectedFilter === 'greenhouse'
+                      ? styles.filterTextActive
+                      : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
+                  ]}
+                >
+                  🏡 Greenhouse
+                </Text>
+              </TouchableOpacity>
+
+              {/* Open-field */}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setSelectedFilter('open-field')}
+                style={[
+                  styles.filterPill,
+                  selectedFilter === 'open-field'
+                    ? styles.filterPillActive
+                    : [styles.filterPillInactive, isDark && styles.filterPillInactiveDark],
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    selectedFilter === 'open-field'
+                      ? styles.filterTextActive
+                      : [styles.filterTextInactive, isDark && styles.filterTextInactiveDark],
+                  ]}
+                >
+                  🌽 Open-field
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* ========================================================
+                4. LISTINGS COUNT & TRACE STATUS
+               ======================================================== */}
+            <View style={styles.countRow}>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                  setSelectedFilter('all');
+                  setSearchQuery('');
+                }}
+              >
+                <Text style={[styles.countText, isDark && styles.countTextDark]}>
+                  {filteredListings.length}{' '}
+                  {activeTab === 'crops'
+                    ? filteredListings.length === 1 ? 'crop available to order' : 'crops available to order'
+                    : filteredListings.length === 1 ? 'listing for agreement' : 'listings for agreement'}
+                </Text>
+              </TouchableOpacity>
+
+              <View style={styles.tracedBadge}>
+                <MaterialCommunityIcons
+                  name="shield-check-outline"
+                  size={15}
+                  color={isDark ? '#4ADE80' : '#5D7060'}
+                />
+                <Text style={[styles.tracedText, isDark && styles.tracedTextDark]}>All traced</Text>
+              </View>
+            </View>
+
+            {activeTab === 'agreements' ? (
+              <View style={styles.marketSectionHeading}>
+                <Text style={[styles.marketSectionTitle, isDark && styles.titleTextDark]}>Request an agreement</Text>
+                <Text style={[styles.marketSectionSubtitle, isDark && styles.subtitleTextDark]}>
+                  Choose a farmer&apos;s crop, agree on the terms and set a delivery date within the validity period.
+                </Text>
+              </View>
+            ) : null}
+
+            {/* ========================================================
+                AVAILABLE FARMER LISTINGS
+               ======================================================== */}
+            {isLoading && listings.length === 0 ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={isDark ? '#4ADE80' : '#3E6142'} />
+                <Text style={[styles.loadingText, isDark && styles.loadingTextDark]}>
+                  Loading farmer produce...
+                </Text>
+              </View>
+            ) : filteredListings.length > 0 ? (
+              filteredListings.map((listing) => (
+                <BuyerMarketCard
+                  key={listing.id}
+                  listing={listing}
+                  onPress={handleCardPress}
+                  onBookmarkToggle={handleBookmarkToggle}
+                  onRequestAgreement={activeTab === 'agreements' ? handleRequestAgreement : undefined}
+                  onRequestOrder={activeTab === 'crops' ? handleCardPress : undefined}
+                  initialBookmarked={bookmarkedIds.includes(listing.id)}
+                />
+              ))
+            ) : (
+              <View style={styles.emptyContainer}>
+                <MaterialCommunityIcons
+                  name="sprout-outline"
+                  size={48}
+                  color={isDark ? '#4ADE80' : '#9BAAA0'}
+                />
+                <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
+                  {activeTab === 'crops' ? 'No crops available to order' : 'No listings available for agreements'}
+                </Text>
+                <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
+                  Try adjusting your search query or farming type filter.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.resetButton, isDark && styles.resetButtonDark]}
+                  onPress={() => {
+                    setSearchQuery('');
+                    setSelectedFilter('all');
+                  }}
+                >
+                  <Text style={styles.resetButtonText}>Reset Filters</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </>
+        )}
       </ScrollView>
 
       <AgreementRequestSheet
@@ -550,7 +537,7 @@ const styles = StyleSheet.create({
   marketplaceTabsDark: { backgroundColor: '#18271C' },
   marketplaceTab: {
     flex: 1,
-    flexDirection: 'row',
+    paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
@@ -560,6 +547,7 @@ const styles = StyleSheet.create({
   },
   marketplaceTabActive: { backgroundColor: '#3E6142' },
   marketplaceTabText: { fontSize: 11.5, fontWeight: '700', color: '#526B56', textAlign: 'center' },
+  marketplaceTabTextDark: { color: '#A8C2AA' },
   marketplaceTabTextActive: { color: '#FFFFFF' },
   marketSectionHeading: { marginBottom: 14 },
   marketSectionTitle: { fontSize: 19, fontWeight: '800', color: '#162F1B' },

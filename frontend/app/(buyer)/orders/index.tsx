@@ -214,7 +214,7 @@ export default function BuyerOrdersScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[styles.agreementsLinkTitle, isDark && styles.agreementsLinkTitleDark]}>My agreements</Text>
             <Text style={[styles.agreementsLinkText, isDark && styles.agreementsLinkTextDark]}>
-              Track quantity, price and delivery agreed with farmers
+              Track quantity and delivery agreed with farmers
             </Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={isDark ? '#98B39B' : '#5D7A65'} />
