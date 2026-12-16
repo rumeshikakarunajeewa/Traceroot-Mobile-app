@@ -55,6 +55,14 @@ const SUPPLIER_TABS: TabConfig[] = [
     size: 22,
   },
   {
+    name: 'buyback',
+    routePath: '/(supplier)/buyback',
+    labelKey: 'tabBuyback',
+    iconName: 'hand-coin-outline',
+    focusedIconName: 'hand-coin',
+    size: 22,
+  },
+  {
     name: 'messages',
     routePath: '/(supplier)/messages',
     labelKey: 'tabMessages',
@@ -150,9 +158,6 @@ export const SupplierBottomTabBar: React.FC<SupplierBottomTabBarProps> = ({
           const isFocused =
             tab.name === 'index'
               ? currentRouteName === 'index' ||
-                currentRouteName === 'buyback/index' ||
-                currentRouteName === 'buyback/new' ||
-                currentRouteName === 'buyback/[id]' ||
                 currentRouteName === 'farmers/index'
               : currentRouteName === tab.name ||
                 currentRouteName === `${tab.name}/index` ||
@@ -289,14 +294,14 @@ const styles = StyleSheet.create({
   },
   barContainer: {
     flexDirection: 'row',
-    width: '92%',
+    width: '96%',
     maxWidth: 420,
     height: 72,
     backgroundColor: '#1C3723', // Deep hunter/forest green matching Figma
     borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.24,
@@ -346,7 +351,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   tabLabel: {
-    fontSize: 11.5,
+    fontSize: 10.5,
     letterSpacing: 0.1,
   },
   indicatorDash: {

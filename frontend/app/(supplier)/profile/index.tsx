@@ -118,7 +118,9 @@ export default function SupplierProfileScreen() {
     ? getStaticMapUrl(effectiveLat, effectiveLng, 13, 260, 220)
     : null;
   const locationLabel =
-    [profile.district, profile.province].filter((s) => s && s.trim() && s !== ' ').join(', ') ||
+    [profile.district, profile.province, profile.country]
+      .filter((s) => s && s.trim() && s !== ' ')
+      .join(', ') ||
     profile.district?.trim() ||
     'No location added';
   const displayCoords =
@@ -188,6 +190,57 @@ export default function SupplierProfileScreen() {
         'Location Detection Failed',
         result.error || 'Could not access GPS location. Please check device permissions.'
       );
+    }
+  };
+
+  const handleUpdateGpsLocation = async () => {
+    if (!profile.id) {
+      Alert.alert('Profile Not Ready', 'Please wait for your supplier profile to finish loading.');
+      return;
+    }
+
+    setIsLocating(true);
+    try {
+      const location = await getCurrentGpsLocation();
+      if (
+        !location.success ||
+        typeof location.latitude !== 'number' ||
+        typeof location.longitude !== 'number'
+      ) {
+        Alert.alert(
+          'Location Detection Failed',
+          location.error || 'Could not access GPS location. Please check device permissions.'
+        );
+        return;
+      }
+
+      const result = await updateProfile({
+        district: location.district || profile.district,
+        province: location.province || profile.province,
+        country: location.country || profile.country,
+        coordinates: location.coordinates || '',
+        latitude: location.latitude,
+        longitude: location.longitude,
+        address: location.address || profile.address,
+        store: location.address || profile.store,
+      });
+
+      if (!result.success) {
+        Alert.alert('Location Update Failed', result.error || 'Could not save your GPS location.');
+        return;
+      }
+
+      Alert.alert(
+        'Location Updated',
+        [location.district, location.province, location.country].filter(Boolean).join(', ') ||
+          location.coordinates ||
+          'Your GPS location has been saved.'
+      );
+    } catch (err) {
+      console.warn('Failed to update supplier GPS location:', err);
+      Alert.alert('Location Update Failed', 'Could not update your GPS location. Please try again.');
+    } finally {
+      setIsLocating(false);
     }
   };
 
@@ -306,9 +359,9 @@ export default function SupplierProfileScreen() {
             id: session.user.id,
             role: 'supplier',
             full_name: editContactName.trim() || editCompanyName.trim(),
-            email: editEmail.trim() || session.user.email || '',
+            email: session.user.email || '',
             phone: editPhone.trim() || null,
-            avatar_url: res.avatarUrl || (profile.avatarUrl?.uri ? profile.avatarUrl.uri : null),
+            avatar_url: hasPhotoRemoval ? null : res.avatarUrl || profile.avatarUrl?.uri || null,
           },
         });
       }
@@ -374,6 +427,42 @@ export default function SupplierProfileScreen() {
     >
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
+      <View style={styles.headerRow}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => router.back()}
+          style={[styles.backCircle, isDark && styles.backCircleDark]}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <MaterialCommunityIcons
+            name="chevron-left"
+            size={24}
+            color={isDark ? '#E5EFE7' : '#2C402E'}
+          />
+        </TouchableOpacity>
+
+        <View style={styles.titleBlock}>
+          <Text style={[styles.headerTagline, isDark && styles.headerTaglineDark]}>
+            {t('yourAccount')}
+          </Text>
+          <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>
+            {t('my')} {t('profile')}
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={handleOpenEdit}
+          style={[styles.editButton, isDark && styles.editButtonDark]}
+          accessibilityRole="button"
+          accessibilityLabel="Edit profile"
+        >
+          <MaterialCommunityIcons name="book-open-outline" size={15} color="#FFFFFF" />
+          <Text style={styles.editButtonText}>{t('edit')}</Text>
+        </TouchableOpacity>
+      </View>
+
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -387,79 +476,6 @@ export default function SupplierProfileScreen() {
           />
         }
       >
-        {/* 1. HEADER ROW */}
-        <View style={styles.headerRow}>
-          {/* Circular Back Button */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.back()}
-            style={[styles.backCircle, isDark && styles.backCircleDark]}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-          >
-            <MaterialCommunityIcons
-              name="chevron-left"
-              size={24}
-              color={isDark ? '#E5EFE7' : '#2C402E'}
-            />
-          </TouchableOpacity>
-
-          {/* Center Title Block */}
-          <View style={styles.titleBlock}>
-            <Text
-              style={[
-                styles.headerTagline,
-                isDark && styles.headerTaglineDark,
-              ]}
-            >
-              {t('yourAccount')}
-            </Text>
-
-            <View style={styles.headingRow}>
-              <Text
-                style={[
-                  styles.headingMyText,
-                  isDark && styles.headingMyTextDark,
-                ]}
-              >
-                {t('my')}{' '}
-              </Text>
-              <View
-                style={[
-                  styles.headingHighlight,
-                  isDark && styles.headingHighlightDark,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.headingProfileText,
-                    isDark && styles.headingProfileTextDark,
-                  ]}
-                >
-                  {t('profile')}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Right Action: Edit Button */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleOpenEdit}
-            style={[styles.editButton, isDark && styles.editButtonDark]}
-            accessibilityRole="button"
-            accessibilityLabel="Edit profile"
-          >
-            <MaterialCommunityIcons
-              name="book-open-outline"
-              size={15}
-              color="#FFFFFF"
-              style={{ marginRight: 5 }}
-            />
-            <Text style={styles.editButtonText}>{t('edit')}</Text>
-          </TouchableOpacity>
-        </View>
-
         {/* 2. HERO PROFILE CARD ("AgriSupply Co.") */}
         <View style={styles.heroProfileCard}>
           <Image
@@ -594,6 +610,52 @@ export default function SupplierProfileScreen() {
           </View>
         </View>
 
+        {/* 3. NAVIGATION TAB PILLS */}
+        <View style={styles.tabsRow}>
+          {[
+            { key: 'About' as ProfileTab, label: t('tabAbout') },
+            { key: 'Products' as ProfileTab, label: t('tabProducts') },
+            { key: 'Reviews' as ProfileTab, label: t('tabReviews') },
+            { key: 'Documents' as ProfileTab, label: t('tabDocuments') },
+          ].map((item) => {
+            const isActive = activeTab === item.key;
+            return (
+              <TouchableOpacity
+                key={item.key}
+                activeOpacity={0.8}
+                onPress={() => setActiveTab(item.key)}
+                style={[
+                  styles.tabPill,
+                  isActive
+                    ? isDark
+                      ? styles.tabPillActiveDark
+                      : styles.tabPillActive
+                    : isDark
+                      ? styles.tabPillInactiveDark
+                      : styles.tabPillInactive,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`Tab ${item.label}`}
+              >
+                <Text
+                  style={[
+                    styles.tabPillText,
+                    isActive
+                      ? styles.tabPillTextActive
+                      : isDark
+                        ? styles.tabPillTextInactiveDark
+                        : styles.tabPillTextInactive,
+                  ]}
+                >
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {activeTab === 'About' && (
+          <>
         {/* 3. DEEP FOREST GREEN LOCATION CARD WITH REAL SMALL MAP */}
         <TouchableOpacity
           activeOpacity={0.88}
@@ -663,49 +725,32 @@ export default function SupplierProfileScreen() {
           </TouchableOpacity>
         </TouchableOpacity>
 
-        {/* 4. NAVIGATION TAB PILLS */}
-        <View style={styles.tabsRow}>
-          {[
-            { key: 'About' as ProfileTab, label: t('tabAbout') },
-            { key: 'Products' as ProfileTab, label: t('tabProducts') },
-            { key: 'Reviews' as ProfileTab, label: t('tabReviews') },
-            { key: 'Documents' as ProfileTab, label: t('tabDocuments') },
-          ].map((item) => {
-            const isActive = activeTab === item.key;
-            return (
-              <TouchableOpacity
-                key={item.key}
-                activeOpacity={0.8}
-                onPress={() => setActiveTab(item.key)}
-                style={[
-                  styles.tabPill,
-                  isActive
-                    ? isDark
-                      ? styles.tabPillActiveDark
-                      : styles.tabPillActive
-                    : isDark
-                    ? styles.tabPillInactiveDark
-                    : styles.tabPillInactive,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Tab ${item.label}`}
-              >
-                <Text
-                  style={[
-                    styles.tabPillText,
-                    isActive
-                      ? styles.tabPillTextActive
-                      : isDark
-                      ? styles.tabPillTextInactiveDark
-                      : styles.tabPillTextInactive,
-                  ]}
-                >
-                  {item.label}
+        <View style={styles.gpsRefreshRow}>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleUpdateGpsLocation}
+            disabled={isLocating || isSaving}
+            style={[styles.gpsButton, isDark && styles.gpsButtonDark]}
+          >
+            {isLocating ? (
+              <ActivityIndicator size="small" color={isDark ? '#4ADE80' : '#1C3723'} />
+            ) : (
+              <>
+                <MaterialCommunityIcons
+                  name="crosshairs-gps"
+                  size={14}
+                  color={isDark ? '#4ADE80' : '#1C3723'}
+                  style={{ marginRight: 4 }}
+                />
+                <Text style={[styles.gpsButtonText, isDark && styles.gpsButtonTextDark]}>
+                  Use Current GPS
                 </Text>
-              </TouchableOpacity>
-            );
-          })}
+              </>
+            )}
+          </TouchableOpacity>
         </View>
+          </>
+        )}
 
         {/* 4b. REVIEWS TAB CONTENT */}
         {activeTab === 'Reviews' && (
@@ -757,6 +802,8 @@ export default function SupplierProfileScreen() {
           </View>
         )}
 
+        {activeTab === 'About' && (
+          <>
         {/* 5. CONTACT & BUSINESS DETAILS CARD */}
         <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
           {/* Phone */}
@@ -1106,6 +1153,56 @@ export default function SupplierProfileScreen() {
           />
           <Text style={styles.logOutButtonText}>{t('logOut')}</Text>
         </TouchableOpacity>
+          </>
+        )}
+
+        {activeTab === 'Products' && (
+          <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
+            <Text style={[styles.settingsSectionTitle, isDark && styles.settingsSectionTitleDark]}>
+              {t('products')}
+            </Text>
+            <View style={styles.detailsRow}>
+              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+                Listed products
+              </Text>
+              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                {profile.productsCount}
+              </Text>
+            </View>
+            <View style={styles.detailsRow}>
+              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+                Partner farmers
+              </Text>
+              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                {profile.farmersCount}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {activeTab === 'Documents' && (
+          <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
+            <Text style={[styles.settingsSectionTitle, isDark && styles.settingsSectionTitleDark]}>
+              {t('tabDocuments')}
+            </Text>
+            <View style={styles.detailsRow}>
+              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+                Business licence
+              </Text>
+              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                {profile.licence || 'Not provided'}
+              </Text>
+            </View>
+            <View style={styles.detailsRow}>
+              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+                Verification
+              </Text>
+              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                {profile.isVerified ? 'Verified' : 'Pending'}
+              </Text>
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       {/* LANGUAGE SELECTION MODAL */}
@@ -1422,7 +1519,7 @@ export default function SupplierProfileScreen() {
                     isDark && styles.modalLabelDark,
                   ]}
                 >
-                  {t('emailAddress')}
+                  Contact email
                 </Text>
                 <TextInput
                   value={editEmail}
@@ -1670,7 +1767,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 4,
     paddingBottom: 130, // Clearance for bottom navigation tab bar
   },
 
@@ -1679,8 +1776,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
-    marginTop: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   backCircle: {
     width: 44,
@@ -1714,6 +1811,16 @@ const styles = StyleSheet.create({
   },
   headerTaglineDark: {
     color: '#9CB39F',
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    fontFamily: serifFont,
+    color: '#16351E',
+    letterSpacing: -0.3,
+  },
+  headerTitleDark: {
+    color: '#E5EFE7',
   },
   headingRow: {
     flexDirection: 'row',
@@ -2150,6 +2257,11 @@ const styles = StyleSheet.create({
   },
 
   /* MODAL LOCATION CONTROLS */
+  gpsRefreshRow: {
+    alignItems: 'flex-end',
+    marginTop: -8,
+    marginBottom: 10,
+  },
   modalSectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',

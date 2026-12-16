@@ -14,6 +14,7 @@ import {
   validateEmailSyntaxAndDomain,
   validateRealEmail,
 } from '../../src/utils/emailValidation';
+import { isValidNewPassword, PASSWORD_REQUIREMENTS } from '../../src/utils/passwordValidation';
 
 type Role = 'farmer' | 'buyer' | 'supplier' | null;
 
@@ -99,8 +100,8 @@ export default function RegisterScreen() {
       newErrors.email = emailCheck.error || 'Please enter a valid real email address.';
       valid = false;
     }
-    if (password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters.';
+    if (!isValidNewPassword(password)) {
+      newErrors.password = PASSWORD_REQUIREMENTS;
       valid = false;
     }
 
@@ -296,9 +297,13 @@ export default function RegisterScreen() {
               placeholder="Password"
               isPassword
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(value) => {
+                setPassword(value);
+                if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
+              }}
               error={errors.password}
             />
+            {!errors.password && <Text style={styles.subtitle}>{PASSWORD_REQUIREMENTS}</Text>}
 
             {authError && (
               <View style={styles.errorBanner}>

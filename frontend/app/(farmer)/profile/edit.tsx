@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,13 +8,14 @@ import {
   TextInput,
   Image,
   Alert,
+  BackHandler,
   ActivityIndicator,
   Modal,
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -24,11 +25,12 @@ import { useDarkMode } from '../../../src/store/uiStore';
 import { uploadAvatar } from '../../../src/services/storage.service';
 import { supabase } from '../../../src/lib/supabase';
 
-const FARMING_METHODS = ['Organic', 'Transitioning to Organic', 'Conventional', 'Other'] as const;
+const FARMING_METHODS = ['Natural', 'Organic', 'Transitioning to Organic', 'Conventional', 'Other'] as const;
 
 export default function EditFarmerProfileScreen() {
   const { profile, updateProfile } = useFarmerProfile();
   const [darkMode] = useDarkMode();
+  const hasUserEditedForm = useRef(false);
 
   // Form local state prepopulated with saved profile
   const [fullName, setFullName] = useState(profile.fullName || '');
@@ -44,6 +46,36 @@ export default function EditFarmerProfileScreen() {
 
   const [photoModalVisible, setPhotoModalVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (hasUserEditedForm.current) return;
+
+    setFullName(profile.fullName || '');
+    setPhone(profile.phone || '');
+    setBio(profile.bio || '');
+    setAvatarUrl(profile.avatarUrl || '');
+    setFarmName(profile.farmName || '');
+    setDistrict(profile.district || '');
+    setProvince(profile.province || '');
+    setFarmSize(profile.farmSize || '');
+    setFarmingMethod(profile.farmingMethod || 'Organic');
+    setDeliveryAvailable(profile.deliveryAvailable ?? true);
+  }, [
+    profile.fullName,
+    profile.phone,
+    profile.bio,
+    profile.avatarUrl,
+    profile.farmName,
+    profile.district,
+    profile.province,
+    profile.farmSize,
+    profile.farmingMethod,
+    profile.deliveryAvailable,
+  ]);
+
+  const markFormEdited = () => {
+    hasUserEditedForm.current = true;
+  };
 
   // Check if anything has been modified
   const hasChanges = useMemo(() => {
@@ -73,7 +105,8 @@ export default function EditFarmerProfileScreen() {
     profile,
   ]);
 
-  const handleBack = () => {
+  const handleBack = React.useCallback(() => {
+    if (isSaving) return;
     if (hasChanges) {
       Alert.alert(
         'Discard unsaved changes?',
@@ -86,7 +119,16 @@ export default function EditFarmerProfileScreen() {
     } else {
       router.back();
     }
-  };
+  }, [hasChanges, isSaving]);
+
+  useFocusEffect(React.useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [handleBack]));
 
   // Image picking methods
   const handleTakePhoto = async () => {
@@ -105,6 +147,7 @@ export default function EditFarmerProfileScreen() {
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
+        markFormEdited();
         setAvatarUrl(result.assets[0].uri);
       }
     } catch {
@@ -129,6 +172,7 @@ export default function EditFarmerProfileScreen() {
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
+        markFormEdited();
         setAvatarUrl(result.assets[0].uri);
       }
     } catch {
@@ -138,6 +182,7 @@ export default function EditFarmerProfileScreen() {
 
   const handleRemovePhoto = () => {
     setPhotoModalVisible(false);
+    markFormEdited();
     setAvatarUrl('https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80');
   };
 
@@ -147,6 +192,11 @@ export default function EditFarmerProfileScreen() {
       return;
     }
 
+    const acres = farmSize.trim().replace(/\s*acres?$/i, '');
+    if (acres && (!/^\d+(\.\d+)?$/.test(acres) || !Number.isFinite(Number(acres)))) {
+      Alert.alert('Check Farm Size', 'Enter the size in acres, for example 2.5.');
+      return;
+    }
     setIsSaving(true);
     try {
       let finalAvatarUrl = avatarUrl.trim();
@@ -164,10 +214,8 @@ export default function EditFarmerProfileScreen() {
           const uploadRes = await uploadAvatar(session.user.id, finalAvatarUrl);
           if (uploadRes.error) {
             console.warn('[EditProfile] Avatar upload failed:', uploadRes.error);
-            Alert.alert(
-              'Avatar Notice',
-              'Could not upload new avatar to cloud storage. Other details will be saved.'
-            );
+            Alert.alert('Save Failed', 'Could not upload your photo. Please try again.');
+            return;
           } else if (uploadRes.url) {
             finalAvatarUrl = uploadRes.url;
           }
@@ -182,8 +230,8 @@ export default function EditFarmerProfileScreen() {
         farmName: farmName.trim(),
         district: district.trim(),
         province: province.trim(),
-        location: district.trim() ? `${district.trim()} District` : profile.location,
-        farmSize: farmSize.trim(),
+        location: district.trim() === profile.district ? profile.location : district.trim(),
+        farmSize: acres ? `${Number(acres)} acres` : '',
         farmingMethod,
         deliveryAvailable,
       });
@@ -193,9 +241,9 @@ export default function EditFarmerProfileScreen() {
         return;
       }
 
-      Alert.alert('Profile Updated', 'Your profile information has been successfully saved to Supabase.', [
-        { text: 'OK', onPress: () => router.back() },
-      ]);
+      hasUserEditedForm.current = false;
+      router.back();
+      Alert.alert('Profile Updated', 'Your profile changes were saved.');
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Could not save profile changes. Please try again.');
     } finally {
@@ -204,7 +252,7 @@ export default function EditFarmerProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, darkMode && styles.safeAreaDark]} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.safeArea, darkMode && styles.safeAreaDark]}>
       <StatusBar style={darkMode ? 'light' : 'dark'} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -215,12 +263,15 @@ export default function EditFarmerProfileScreen() {
           <TouchableOpacity
             style={[styles.backCircleBtn, darkMode && styles.backCircleBtnDark]}
             onPress={handleBack}
+            accessibilityRole="button"
+            accessibilityLabel="Close profile editor"
+            disabled={isSaving}
             activeOpacity={0.7}
           >
-            <Feather name="arrow-left" size={20} color={darkMode ? '#E5EFE7' : '#16351E'} />
+            <Feather name="x" size={20} color={darkMode ? '#E5EFE7' : '#16351E'} />
           </TouchableOpacity>
 
-          <Text style={[styles.headerTitle, darkMode && styles.headerTitleDark]}>Edit Profile</Text>
+          <Text style={[styles.headerTitle, darkMode && styles.headerTitleDark]}>Edit farmer profile</Text>
 
           <TouchableOpacity
             style={[styles.saveHeaderBtn, isSaving && { opacity: 0.7 }]}
@@ -269,7 +320,10 @@ export default function EditFarmerProfileScreen() {
               <TextInput
                 style={[styles.textInput, darkMode && styles.textInputDark]}
                 value={fullName}
-                onChangeText={setFullName}
+                onChangeText={(value) => {
+                  markFormEdited();
+                  setFullName(value);
+                }}
                 placeholder="e.g. Priya Kumari"
                 placeholderTextColor={darkMode ? '#647D68' : '#9EB0A1'}
               />
@@ -281,7 +335,10 @@ export default function EditFarmerProfileScreen() {
               <TextInput
                 style={[styles.textInput, darkMode && styles.textInputDark]}
                 value={phone}
-                onChangeText={setPhone}
+                onChangeText={(value) => {
+                  markFormEdited();
+                  setPhone(value);
+                }}
                 placeholder="+94 77 123 4567"
                 placeholderTextColor={darkMode ? '#647D68' : '#9EB0A1'}
                 keyboardType="phone-pad"
@@ -306,7 +363,10 @@ export default function EditFarmerProfileScreen() {
               <TextInput
                 style={[styles.textInput, styles.multilineInput, darkMode && styles.textInputDark]}
                 value={bio}
-                onChangeText={setBio}
+                onChangeText={(value) => {
+                  markFormEdited();
+                  setBio(value);
+                }}
                 placeholder="Tell buyers about your farming methods, crops and values..."
                 placeholderTextColor={darkMode ? '#647D68' : '#9EB0A1'}
                 multiline
@@ -325,7 +385,10 @@ export default function EditFarmerProfileScreen() {
               <TextInput
                 style={[styles.textInput, darkMode && styles.textInputDark]}
                 value={farmName}
-                onChangeText={setFarmName}
+                onChangeText={(value) => {
+                  markFormEdited();
+                  setFarmName(value);
+                }}
                 placeholder="e.g. Green Valley Greenhouse"
                 placeholderTextColor={darkMode ? '#647D68' : '#9EB0A1'}
               />
@@ -338,7 +401,10 @@ export default function EditFarmerProfileScreen() {
                 <TextInput
                   style={[styles.textInput, darkMode && styles.textInputDark]}
                   value={district}
-                  onChangeText={setDistrict}
+                  onChangeText={(value) => {
+                    markFormEdited();
+                    setDistrict(value);
+                  }}
                   placeholder="e.g. Kandy"
                   placeholderTextColor={darkMode ? '#647D68' : '#9EB0A1'}
                 />
@@ -349,7 +415,10 @@ export default function EditFarmerProfileScreen() {
                 <TextInput
                   style={[styles.textInput, darkMode && styles.textInputDark]}
                   value={province}
-                  onChangeText={setProvince}
+                  onChangeText={(value) => {
+                    markFormEdited();
+                    setProvince(value);
+                  }}
                   placeholder="e.g. Central"
                   placeholderTextColor={darkMode ? '#647D68' : '#9EB0A1'}
                 />
@@ -362,8 +431,11 @@ export default function EditFarmerProfileScreen() {
               <TextInput
                 style={[styles.textInput, darkMode && styles.textInputDark]}
                 value={farmSize}
-                onChangeText={setFarmSize}
-                placeholder="e.g. 2 acres, 5000 sq ft"
+                onChangeText={(value) => {
+                  markFormEdited();
+                  setFarmSize(value);
+                }}
+                placeholder="e.g. 2.5 acres"
                 placeholderTextColor={darkMode ? '#647D68' : '#9EB0A1'}
               />
             </View>
@@ -381,7 +453,10 @@ export default function EditFarmerProfileScreen() {
                         styles.methodPill,
                         isSelected ? styles.methodPillActive : (darkMode ? styles.methodPillInactiveDark : styles.methodPillInactive),
                       ]}
-                      onPress={() => setFarmingMethod(method)}
+                      onPress={() => {
+                        markFormEdited();
+                        setFarmingMethod(method);
+                      }}
                       activeOpacity={0.8}
                     >
                       <Text

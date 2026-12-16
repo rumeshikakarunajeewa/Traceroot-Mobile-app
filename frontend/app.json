@@ -25,18 +25,20 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router",
       [
-        "expo-splash-screen",
+        "expo-camera",
         {
-          "backgroundColor": "#FFFFFF",
-          "image": "./assets/images/traceroot-splash.png",
-          "imageWidth": 160,
-          "resizeMode": "contain"
+          "cameraPermission": "TraceRoot uses the camera to scan produce QR codes and capture cultivation evidence photos.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       "expo-image",
-      "expo-web-browser"
+      "expo-router",
+      "expo-splash-screen",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

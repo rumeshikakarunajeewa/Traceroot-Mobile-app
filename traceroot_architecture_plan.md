@@ -1,4 +1,5 @@
 # TraceRoot — Full-Stack Architecture Plan (Final)
+
 ## React Native (Expo) + Supabase
 
 > **Project:** Farm-to-Buyer Agricultural Contact and Transparency System
@@ -9,27 +10,27 @@
 
 ## Confirmed Decisions
 
-| Question | Decision |
-|---|---|
-| Google OAuth | ✅ Credentials available |
-| Maps provider | ✅ **OpenStreetMap** (fully free, no billing required) |
-| Admin hosting | ✅ **Vercel free tier** |
-| Offline badge | ✅ **Show ⏳ Pending Sync** badge in cultivation timeline |
-| Scope | ✅ **Planning document only** (no code scaffolding at this stage) |
+| Question      | Decision                                                          |
+| ------------- | ----------------------------------------------------------------- |
+| Google OAuth  | ✅ Credentials available                                          |
+| Maps provider | ✅ **OpenStreetMap** (fully free, no billing required)            |
+| Admin hosting | ✅ **Vercel free tier**                                           |
+| Offline badge | ✅ **Show ⏳ Pending Sync** badge in cultivation timeline         |
+| Scope         | ✅ **Planning document only** (no code scaffolding at this stage) |
 
 ---
 
 ## 1. Backend Decision: Supabase ✅
 
-| Feature | **Supabase** ✅ | Neon |
-|---|---|---|
-| Auth (Email + Google OAuth) | ✅ Built-in | ❌ Needs Clerk/Stytch |
-| File / Image Storage | ✅ Built-in | ❌ Needs S3/R2 |
-| Realtime Subscriptions | ✅ Built-in | ❌ Needs Pusher/Ably |
-| Row Level Security (RLS) | ✅ First-class | ⚠️ Manual |
-| PostgreSQL | ✅ | ✅ |
-| React Native SDK | ✅ `@supabase/supabase-js` | ⚠️ DB-only |
-| Free Tier | ✅ Generous | ✅ Scale-to-zero |
+| Feature                     | **Supabase** ✅            | Neon                  |
+| --------------------------- | -------------------------- | --------------------- |
+| Auth (Email + Google OAuth) | ✅ Built-in                | ❌ Needs Clerk/Stytch |
+| File / Image Storage        | ✅ Built-in                | ❌ Needs S3/R2        |
+| Realtime Subscriptions      | ✅ Built-in                | ❌ Needs Pusher/Ably  |
+| Row Level Security (RLS)    | ✅ First-class             | ⚠️ Manual             |
+| PostgreSQL                  | ✅                         | ✅                    |
+| React Native SDK            | ✅ `@supabase/supabase-js` | ⚠️ DB-only            |
+| Free Tier                   | ✅ Generous                | ✅ Scale-to-zero      |
 
 **Verdict:** Supabase is the right choice. Your app requires Auth (email + Google), Storage (cultivation photos), and Realtime (contract/messaging notifications) — all available in one SDK, with Row Level Security natively enforcing your 4-role permission model.
 
@@ -84,26 +85,26 @@ flowchart TD
 
 ## 3. Technology Stack
 
-| Layer | Technology | Notes |
-|---|---|---|
-| **Mobile Framework** | Expo SDK 51 (React Native) | Managed workflow; Camera + GPS plugins built-in |
-| **Language** | TypeScript 5.x | Type safety across frontend and Supabase-generated types |
-| **Navigation** | Expo Router v3 (file-based) | Role-scoped layouts, deep linking, type-safe routes |
-| **State Management** | Zustand 4.x | Lightweight; minimal boilerplate |
-| **Server State / Cache** | TanStack Query (React Query) 5.x | Caching, optimistic updates, offline-aware |
-| **Forms** | React Hook Form + Zod | Structured cultivation forms with schema validation |
-| **UI Styling** | NativeWind 4 (Tailwind for RN) | Matches Figma green/cream palette via utility classes |
-| **Camera** | `expo-camera` | Live capture only — gallery access blocked |
-| **Location / Geocoding** | `expo-location` | GPS tagging; reverse geocoding for location name |
-| **Maps** | `react-native-maps` + OpenStreetMap tiles | Fully free; no billing account required |
-| **Offline Storage** | `react-native-mmkv` | Fast key-value store for offline record queue |
-| **Backend** | Supabase (Postgres + Auth + Storage + Realtime) | Single SDK for all backend concerns |
-| **Admin Dashboard** | React + Vite + Supabase JS | Deployed to Vercel free tier |
-| **Notifications** | Expo Push Notification Service | Free; wraps FCM/APNs |
-| **Hashing / Integrity** | `expo-crypto` (SHA-256) | Per-record tamper-detection hash |
-| **Secure Token Storage** | `expo-secure-store` | Auth JWT stored in device keychain |
-| **Network Detection** | `@react-native-community/netinfo` | Triggers offline queue sync on reconnect |
-| **Animations** | `react-native-reanimated` | Stage timeline progress bar, transitions |
+| Layer                    | Technology                                      | Notes                                                    |
+| ------------------------ | ----------------------------------------------- | -------------------------------------------------------- |
+| **Mobile Framework**     | Expo SDK 51 (React Native)                      | Managed workflow; Camera + GPS plugins built-in          |
+| **Language**             | TypeScript 5.x                                  | Type safety across frontend and Supabase-generated types |
+| **Navigation**           | Expo Router v3 (file-based)                     | Role-scoped layouts, deep linking, type-safe routes      |
+| **State Management**     | Zustand 4.x                                     | Lightweight; minimal boilerplate                         |
+| **Server State / Cache** | TanStack Query (React Query) 5.x                | Caching, optimistic updates, offline-aware               |
+| **Forms**                | React Hook Form + Zod                           | Structured cultivation forms with schema validation      |
+| **UI Styling**           | NativeWind 4 (Tailwind for RN)                  | Matches Figma green/cream palette via utility classes    |
+| **Camera**               | `expo-camera`                                   | Live capture only — gallery access blocked               |
+| **Location / Geocoding** | `expo-location`                                 | GPS tagging; reverse geocoding for location name         |
+| **Maps**                 | `react-native-maps` + OpenStreetMap tiles       | Fully free; no billing account required                  |
+| **Offline Storage**      | `react-native-mmkv`                             | Fast key-value store for offline record queue            |
+| **Backend**              | Supabase (Postgres + Auth + Storage + Realtime) | Single SDK for all backend concerns                      |
+| **Admin Dashboard**      | React + Vite + Supabase JS                      | Deployed to Vercel free tier                             |
+| **Notifications**        | Expo Push Notification Service                  | Free; wraps FCM/APNs                                     |
+| **Hashing / Integrity**  | `expo-crypto` (SHA-256)                         | Per-record tamper-detection hash                         |
+| **Secure Token Storage** | `expo-secure-store`                             | Auth JWT stored in device keychain                       |
+| **Network Detection**    | `@react-native-community/netinfo`               | Triggers offline queue sync on reconnect                 |
+| **Animations**           | `react-native-reanimated`                       | Stage timeline progress bar, transitions                 |
 
 ---
 
@@ -778,13 +779,13 @@ TraceRoot/
 
 ```typescript
 // src/lib/supabase.ts
-import { createClient } from '@supabase/supabase-js';
-import * as SecureStore from 'expo-secure-store';
-import { Database } from './supabase-types';
+import { createClient } from "@supabase/supabase-js";
+import * as SecureStore from "expo-secure-store";
+import { Database } from "./supabase-types";
 
 const ExpoSecureStoreAdapter = {
-  getItem:    (key: string) => SecureStore.getItemAsync(key),
-  setItem:    (key: string, value: string) => SecureStore.setItemAsync(key, value),
+  getItem: (key: string) => SecureStore.getItemAsync(key),
+  setItem: (key: string, value: string) => SecureStore.setItemAsync(key, value),
   removeItem: (key: string) => SecureStore.deleteItemAsync(key),
 };
 
@@ -796,9 +797,9 @@ export const supabase = createClient<Database>(
       storage: ExpoSecureStoreAdapter,
       autoRefreshToken: true,
       persistSession: true,
-      detectSessionInUrl: false,   // required for React Native
+      detectSessionInUrl: false, // required for React Native
     },
-  }
+  },
 );
 ```
 
@@ -806,65 +807,71 @@ export const supabase = createClient<Database>(
 
 ```typescript
 // src/services/cultivationRecords.service.ts
-import { supabase } from '@/lib/supabase';
-import { generateIntegrityHash } from '@/lib/integrity';
-import { uploadCultivationPhoto } from './storage.service';
+import { supabase } from "@/lib/supabase";
+import { generateIntegrityHash } from "@/lib/integrity";
+import { uploadCultivationPhoto } from "./storage.service";
 
 export interface CreateRecordPayload {
-  harvestId:    string;
-  stage:        string;
+  harvestId: string;
+  stage: string;
   activityType: string;
-  notes?:       string;
-  inputsUsed?:  Array<{ name: string; qty: string }>;
-  conditions?:  Record<string, string>;
-  photoUri:     string;          // local file URI from expo-camera ONLY
-  latitude:     number;
-  longitude:    number;
+  notes?: string;
+  inputsUsed?: Array<{ name: string; qty: string }>;
+  conditions?: Record<string, string>;
+  photoUri: string; // local file URI from expo-camera ONLY
+  latitude: number;
+  longitude: number;
   locationName: string;
   isCorrection?: boolean;
-  correctsId?:   string;
-  syncStatus?:   'synced' | 'pending';
+  correctsId?: string;
+  syncStatus?: "synced" | "pending";
 }
 
 export async function createCultivationRecord(payload: CreateRecordPayload) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error('Not authenticated');
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
 
   // 1. Upload photo to Supabase Storage
-  const photoUrl = await uploadCultivationPhoto(payload.photoUri, user.id, payload.harvestId);
+  const photoUrl = await uploadCultivationPhoto(
+    payload.photoUri,
+    user.id,
+    payload.harvestId,
+  );
 
   // 2. SHA-256 tamper-detection hash
   const integrityHash = await generateIntegrityHash({
-    harvestId:    payload.harvestId,
-    farmerId:     user.id,
-    stage:        payload.stage,
+    harvestId: payload.harvestId,
+    farmerId: user.id,
+    stage: payload.stage,
     activityType: payload.activityType,
     photoUrl,
-    latitude:     payload.latitude,
-    longitude:    payload.longitude,
-    recordedAt:   new Date().toISOString(),
+    latitude: payload.latitude,
+    longitude: payload.longitude,
+    recordedAt: new Date().toISOString(),
   });
 
   // 3. INSERT — no UPDATE/DELETE ever issued here
   const { data, error } = await supabase
-    .from('cultivation_records')
+    .from("cultivation_records")
     .insert({
-      harvest_id:     payload.harvestId,
-      farmer_id:      user.id,
-      stage:          payload.stage,
-      activity_type:  payload.activityType,
-      notes:          payload.notes,
-      inputs_used:    payload.inputsUsed,
-      conditions:     payload.conditions,
-      photo_url:      photoUrl,
+      harvest_id: payload.harvestId,
+      farmer_id: user.id,
+      stage: payload.stage,
+      activity_type: payload.activityType,
+      notes: payload.notes,
+      inputs_used: payload.inputsUsed,
+      conditions: payload.conditions,
+      photo_url: photoUrl,
       photo_taken_at: new Date().toISOString(),
       is_live_capture: true,
-      latitude:       payload.latitude,
-      longitude:      payload.longitude,
-      location_name:  payload.locationName,
-      sync_status:    payload.syncStatus ?? 'synced',
-      is_correction:  payload.isCorrection ?? false,
-      corrects_id:    payload.correctsId ?? null,
+      latitude: payload.latitude,
+      longitude: payload.longitude,
+      location_name: payload.locationName,
+      sync_status: payload.syncStatus ?? "synced",
+      is_correction: payload.isCorrection ?? false,
+      corrects_id: payload.correctsId ?? null,
       integrity_hash: integrityHash,
     })
     .select()
@@ -877,10 +884,10 @@ export async function createCultivationRecord(payload: CreateRecordPayload) {
 // READ-ONLY — buyers and suppliers call this
 export async function getCultivationHistory(harvestId: string) {
   const { data, error } = await supabase
-    .from('cultivation_records')
-    .select('*')
-    .eq('harvest_id', harvestId)
-    .order('recorded_at', { ascending: true });
+    .from("cultivation_records")
+    .select("*")
+    .eq("harvest_id", harvestId)
+    .order("recorded_at", { ascending: true });
 
   if (error) throw error;
   return data;
@@ -891,12 +898,17 @@ export async function getCultivationHistory(harvestId: string) {
 
 ```typescript
 // src/lib/integrity.ts
-import * as Crypto from 'expo-crypto';
+import * as Crypto from "expo-crypto";
 
 interface HashInput {
-  harvestId: string; farmerId: string; stage: string;
-  activityType: string; photoUrl: string;
-  latitude: number; longitude: number; recordedAt: string;
+  harvestId: string;
+  farmerId: string;
+  stage: string;
+  activityType: string;
+  photoUrl: string;
+  latitude: number;
+  longitude: number;
+  recordedAt: string;
 }
 
 export async function generateIntegrityHash(input: HashInput): Promise<string> {
@@ -904,7 +916,7 @@ export async function generateIntegrityHash(input: HashInput): Promise<string> {
   const payload = JSON.stringify(input, Object.keys(input).sort());
   return await Crypto.digestStringAsync(
     Crypto.CryptoDigestAlgorithm.SHA256,
-    payload
+    payload,
   );
 }
 ```
@@ -1007,14 +1019,17 @@ export function FarmLocationMap({ latitude, longitude, locationName }: Props) {
 // src/hooks/useReverseGeocode.ts
 // Nominatim is OSM's free geocoding API — no key required, fair-use rate limits apply.
 
-export async function reverseGeocode(lat: number, lng: number): Promise<string> {
+export async function reverseGeocode(
+  lat: number,
+  lng: number,
+): Promise<string> {
   const res = await fetch(
     `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`,
-    { headers: { 'User-Agent': 'TraceRoot/1.0 (your@email.com)' } }  // required by Nominatim ToS
+    { headers: { "User-Agent": "TraceRoot/1.0 (your@email.com)" } }, // required by Nominatim ToS
   );
   const data = await res.json();
   const { city, town, village, state } = data.address ?? {};
-  return `${city ?? town ?? village ?? ''}, ${state ?? ''}`.trim();
+  return `${city ?? town ?? village ?? ""}, ${state ?? ""}`.trim();
 }
 ```
 
@@ -1022,24 +1037,27 @@ export async function reverseGeocode(lat: number, lng: number): Promise<string> 
 
 ```typescript
 // src/hooks/useOfflineQueue.ts
-import { MMKV } from 'react-native-mmkv';
-import NetInfo from '@react-native-community/netinfo';
-import { createCultivationRecord, CreateRecordPayload } from '@/services/cultivationRecords.service';
+import { MMKV } from "react-native-mmkv";
+import NetInfo from "@react-native-community/netinfo";
+import {
+  createCultivationRecord,
+  CreateRecordPayload,
+} from "@/services/cultivationRecords.service";
 
 const storage = new MMKV();
 
 interface QueuedRecord {
-  id:        string;
-  payload:   CreateRecordPayload;
-  queuedAt:  string;
+  id: string;
+  payload: CreateRecordPayload;
+  queuedAt: string;
 }
 
 function getQueue(): QueuedRecord[] {
-  const raw = storage.getString('offline_queue');
+  const raw = storage.getString("offline_queue");
   return raw ? JSON.parse(raw) : [];
 }
 function saveQueue(q: QueuedRecord[]) {
-  storage.set('offline_queue', JSON.stringify(q));
+  storage.set("offline_queue", JSON.stringify(q));
 }
 
 export function useOfflineQueue() {
@@ -1048,8 +1066,8 @@ export function useOfflineQueue() {
   const enqueue = (payload: CreateRecordPayload) => {
     // Mark record with pending sync status
     const item: QueuedRecord = {
-      id:       Math.random().toString(36).slice(2),
-      payload:  { ...payload, syncStatus: 'pending' },
+      id: Math.random().toString(36).slice(2),
+      payload: { ...payload, syncStatus: "pending" },
       queuedAt: new Date().toISOString(),
     };
     const updated = [...queue, item];
@@ -1064,9 +1082,12 @@ export function useOfflineQueue() {
     const remaining: QueuedRecord[] = [];
     for (const item of queue) {
       try {
-        await createCultivationRecord({ ...item.payload, syncStatus: 'synced' });
+        await createCultivationRecord({
+          ...item.payload,
+          syncStatus: "synced",
+        });
       } catch {
-        remaining.push(item);   // retry next time
+        remaining.push(item); // retry next time
       }
     }
     saveQueue(remaining);
@@ -1075,7 +1096,7 @@ export function useOfflineQueue() {
 
   // Auto-sync on reconnect
   useEffect(() => {
-    const unsub = NetInfo.addEventListener(state => {
+    const unsub = NetInfo.addEventListener((state) => {
       if (state.isConnected) syncAll();
     });
     return unsub;
@@ -1143,17 +1164,17 @@ export default function RootLayout() {
 
 ```typescript
 // src/services/auth.service.ts
-import * as WebBrowser from 'expo-web-browser';
-import * as AuthSession from 'expo-auth-session';
-import { supabase } from '@/lib/supabase';
+import * as WebBrowser from "expo-web-browser";
+import * as AuthSession from "expo-auth-session";
+import { supabase } from "@/lib/supabase";
 
 WebBrowser.maybeCompleteAuthSession();
 
 export async function signInWithGoogle() {
-  const redirectUrl = AuthSession.makeRedirectUri({ scheme: 'traceroot' });
+  const redirectUrl = AuthSession.makeRedirectUri({ scheme: "traceroot" });
 
   const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
+    provider: "google",
     options: {
       redirectTo: redirectUrl,
       skipBrowserRedirect: true,
@@ -1164,10 +1185,10 @@ export async function signInWithGoogle() {
 
   const result = await WebBrowser.openAuthSessionAsync(data.url, redirectUrl);
 
-  if (result.type === 'success' && result.url) {
+  if (result.type === "success" && result.url) {
     const { params } = AuthSession.parseRedirectResult(result.url);
     await supabase.auth.setSession({
-      access_token:  params.access_token,
+      access_token: params.access_token,
       refresh_token: params.refresh_token,
     });
   }
@@ -1238,42 +1259,50 @@ export function GrowthStageTimeline({ harvest, records, pendingQueue }) {
 ```typescript
 // src/lib/theme.ts
 export const colors = {
-  primary:      '#2D6A4F',   // Deep forest green — buttons, verified stage dots
-  primaryLight: '#74C69D',   // Light green — completed stage icons, chips
-  accent:       '#E76F51',   // Warm orange — current stage icon, NOW badge
-  background:   '#F8F5F0',   // Warm cream — main screen background
-  surface:      '#FFFFFF',   // Cards, modals
-  border:       '#E8E0D5',   // Subtle dividers
+  primary: "#2D6A4F", // Deep forest green — buttons, verified stage dots
+  primaryLight: "#74C69D", // Light green — completed stage icons, chips
+  accent: "#E76F51", // Warm orange — current stage icon, NOW badge
+  background: "#F8F5F0", // Warm cream — main screen background
+  surface: "#FFFFFF", // Cards, modals
+  border: "#E8E0D5", // Subtle dividers
   text: {
-    primary:    '#1B1B1B',
-    secondary:  '#6B6B6B',
-    muted:      '#AAAAAA',
-    inverse:    '#FFFFFF',
+    primary: "#1B1B1B",
+    secondary: "#6B6B6B",
+    muted: "#AAAAAA",
+    inverse: "#FFFFFF",
   },
   status: {
-    verified: '#2D6A4F',
-    pending:  '#856404',
-    pendingBg:'#FFF3CD',     // ⏳ pending sync badge background
-    danger:   '#E63946',
-    info:     '#4361EE',
+    verified: "#2D6A4F",
+    pending: "#856404",
+    pendingBg: "#FFF3CD", // ⏳ pending sync badge background
+    danger: "#E63946",
+    info: "#4361EE",
   },
 };
 
 export const typography = {
-  heading1:   { fontFamily: 'Inter-Bold',     fontSize: 28, lineHeight: 34 },
-  heading2:   { fontFamily: 'Inter-Bold',     fontSize: 22, lineHeight: 28 },
-  subheading: { fontFamily: 'Inter-SemiBold', fontSize: 16, lineHeight: 22 },
-  body:       { fontFamily: 'Inter-Regular',  fontSize: 14, lineHeight: 20 },
-  caption:    { fontFamily: 'Inter-Regular',  fontSize: 12, lineHeight: 16 },
-  label:      { fontFamily: 'Inter-SemiBold', fontSize: 12, lineHeight: 16 },
+  heading1: { fontFamily: "Inter-Bold", fontSize: 28, lineHeight: 34 },
+  heading2: { fontFamily: "Inter-Bold", fontSize: 22, lineHeight: 28 },
+  subheading: { fontFamily: "Inter-SemiBold", fontSize: 16, lineHeight: 22 },
+  body: { fontFamily: "Inter-Regular", fontSize: 14, lineHeight: 20 },
+  caption: { fontFamily: "Inter-Regular", fontSize: 12, lineHeight: 16 },
+  label: { fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16 },
 };
 
 export const spacing = {
-  xs: 4, sm: 8, md: 16, lg: 24, xl: 32, '2xl': 48,
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
+  "2xl": 48,
 };
 
 export const radius = {
-  sm: 8, md: 12, lg: 16, full: 9999,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  full: 9999,
 };
 ```
 
@@ -1286,35 +1315,35 @@ export const radius = {
   "name": "traceroot",
   "version": "1.0.0",
   "dependencies": {
-    "expo":                              "^51.0.0",
-    "expo-router":                       "^3.5.0",
-    "expo-camera":                       "^15.0.0",
-    "expo-location":                     "^17.0.0",
-    "expo-crypto":                       "^13.0.0",
-    "expo-secure-store":                 "^13.0.0",
-    "expo-notifications":                "^0.28.0",
-    "expo-web-browser":                  "^13.0.0",
-    "expo-auth-session":                 "^5.5.0",
-    "expo-image":                        "^1.12.0",
-    "@supabase/supabase-js":             "^2.43.0",
-    "@tanstack/react-query":             "^5.0.0",
-    "react-hook-form":                   "^7.51.0",
-    "zod":                               "^3.22.0",
-    "zustand":                           "^4.5.0",
-    "nativewind":                        "^4.0.0",
-    "react-native-mmkv":                 "^2.12.0",
-    "react-native-maps":                 "^1.14.0",
-    "@react-native-community/netinfo":   "^11.3.0",
-    "date-fns":                          "^3.6.0",
-    "react-native-reanimated":           "^3.10.0",
-    "react-native-gesture-handler":      "^2.16.0",
-    "react-native-safe-area-context":    "^4.9.0",
-    "react-native-screens":              "^3.31.0"
+    "expo": "^51.0.0",
+    "expo-router": "^3.5.0",
+    "expo-camera": "^15.0.0",
+    "expo-location": "^17.0.0",
+    "expo-crypto": "^13.0.0",
+    "expo-secure-store": "^13.0.0",
+    "expo-notifications": "^0.28.0",
+    "expo-web-browser": "^13.0.0",
+    "expo-auth-session": "^5.5.0",
+    "expo-image": "^1.12.0",
+    "@supabase/supabase-js": "^2.43.0",
+    "@tanstack/react-query": "^5.0.0",
+    "react-hook-form": "^7.51.0",
+    "zod": "^3.22.0",
+    "zustand": "^4.5.0",
+    "nativewind": "^4.0.0",
+    "react-native-mmkv": "^2.12.0",
+    "react-native-maps": "^1.14.0",
+    "@react-native-community/netinfo": "^11.3.0",
+    "date-fns": "^3.6.0",
+    "react-native-reanimated": "^3.10.0",
+    "react-native-gesture-handler": "^2.16.0",
+    "react-native-safe-area-context": "^4.9.0",
+    "react-native-screens": "^3.31.0"
   },
   "devDependencies": {
-    "typescript":                        "^5.3.0",
-    "supabase":                          "^1.166.0",
-    "tailwindcss":                       "^3.4.0"
+    "typescript": "^5.3.0",
+    "supabase": "^1.166.0",
+    "tailwindcss": "^3.4.0"
   }
 }
 ```
@@ -1342,6 +1371,7 @@ admin-dashboard/
 > The **service_role** Supabase key used in the admin dashboard bypasses all Row Level Security. It must **never** be committed to the public repository or included in the mobile app bundle. Store it only in Vercel's environment variable settings.
 
 **Deployment steps:**
+
 1. `npm create vite@latest admin-dashboard -- --template react-ts`
 2. Push `admin-dashboard/` to GitHub
 3. Connect to Vercel → set `VITE_SUPABASE_URL` + `VITE_SUPABASE_SERVICE_ROLE_KEY` in Vercel env vars
@@ -1351,18 +1381,18 @@ admin-dashboard/
 
 ## 10. Security & Data Integrity Summary
 
-| Mechanism | How It Works |
-|---|---|
-| **Append-only records** | No RLS `UPDATE` or `DELETE` policy exists on `cultivation_records` — records are physically immutable |
+| Mechanism                  | How It Works                                                                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Append-only records**    | No RLS `UPDATE` or `DELETE` policy exists on `cultivation_records` — records are physically immutable                            |
 | **SHA-256 integrity hash** | Computed from sorted JSON of (harvestId, farmerId, stage, activityType, photoUrl, GPS, timestamp); stored alongside every record |
-| **Live capture enforced** | `CameraCapture.tsx` uses `expo-camera` exclusively; `ImagePicker` is never imported in cultivation flows |
-| **GPS auto-tag** | `expo-location` fires on every capture; reverse-geocoded via Nominatim (OSM) to human-readable address |
-| **Correction chain** | Wrong data? Farmer submits a new record with `is_correction=true` + `corrects_id`; original remains visible |
-| **Role enforcement** | RLS policies on every table; each role can only see and do what is explicitly permitted |
-| **JWT auth** | Supabase short-lived JWTs; `expo-secure-store` (device keychain) persists tokens safely |
-| **HTTPS everywhere** | All Supabase traffic is TLS; Nominatim requests are HTTPS |
-| **Admin isolation** | `service_role` key lives only in Vercel env vars; the mobile `anon` key cannot bypass RLS |
-| **⏳ Pending sync badge** | Offline-queued records are visually flagged in the cultivation timeline until confirmed synced |
+| **Live capture enforced**  | `CameraCapture.tsx` uses `expo-camera` exclusively; `ImagePicker` is never imported in cultivation flows                         |
+| **GPS auto-tag**           | `expo-location` fires on every capture; reverse-geocoded via Nominatim (OSM) to human-readable address                           |
+| **Correction chain**       | Wrong data? Farmer submits a new record with `is_correction=true` + `corrects_id`; original remains visible                      |
+| **Role enforcement**       | RLS policies on every table; each role can only see and do what is explicitly permitted                                          |
+| **JWT auth**               | Supabase short-lived JWTs; `expo-secure-store` (device keychain) persists tokens safely                                          |
+| **HTTPS everywhere**       | All Supabase traffic is TLS; Nominatim requests are HTTPS                                                                        |
+| **Admin isolation**        | `service_role` key lives only in Vercel env vars; the mobile `anon` key cannot bypass RLS                                        |
+| **⏳ Pending sync badge**  | Offline-queued records are visually flagged in the cultivation timeline until confirmed synced                                   |
 
 ---
 
@@ -1427,29 +1457,29 @@ flowchart LR
     P7["Phase 7\nWk 15\n🎓 Demo + Docs"]
 ```
 
-| Sprint | Deliverables | Owner(s) |
-|---|---|---|
-| **1** | Supabase project, all migrations (schema + RLS + storage), `supabase gen types` | All |
-| **2** | Auth: login screen, 4-role selector, all 3 registration forms, Google OAuth | 22CSE0397 |
-| **3** | Farmer dashboard, harvest CRUD, stage timeline UI (Figma Screen 2) | 22CSE0377 |
-| **4** | Live camera + GPS capture + Supabase Storage upload (Figma Screen 3) | 22CSE0377 |
-| **5** | Buyer explore/search/filter + cultivation history viewer | 22CSE0365 |
-| **6** | Supplier catalogue management + farmer↔supplier order flow | 22CSE0365 |
-| **7** | Contract farming module (create, match, track, link to harvest) | 22CSE0384 |
-| **8** | Admin web dashboard → Vercel deploy | 22CSE0397 |
-| **9** | Offline queue (⏳ badge) + Realtime notifications + messaging | All |
-| **10** | Unit tests, integration tests, usability testing, bug fixes, demo prep | All |
+| Sprint | Deliverables                                                                    | Owner(s)  |
+| ------ | ------------------------------------------------------------------------------- | --------- |
+| **1**  | Supabase project, all migrations (schema + RLS + storage), `supabase gen types` | All       |
+| **2**  | Auth: login screen, 4-role selector, all 3 registration forms, Google OAuth     | 22CSE0397 |
+| **3**  | Farmer dashboard, harvest CRUD, stage timeline UI (Figma Screen 2)              | 22CSE0377 |
+| **4**  | Live camera + GPS capture + Supabase Storage upload (Figma Screen 3)            | 22CSE0377 |
+| **5**  | Buyer explore/search/filter + cultivation history viewer                        | 22CSE0365 |
+| **6**  | Supplier catalogue management + farmer↔supplier order flow                      | 22CSE0365 |
+| **7**  | Contract farming module (create, match, track, link to harvest)                 | 22CSE0384 |
+| **8**  | Admin web dashboard → Vercel deploy                                             | 22CSE0397 |
+| **9**  | Offline queue (⏳ badge) + Realtime notifications + messaging                   | All       |
+| **10** | Unit tests, integration tests, usability testing, bug fixes, demo prep          | All       |
 
 ---
 
 ## 13. Module-to-File Ownership
 
-| Member | Module | Primary Files |
-|---|---|---|
+| Member        | Module                       | Primary Files                                                                                                                                                                              |
+| ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **22CSE0377** | Farmer + Cultivation History | `app/(farmer)/harvests/`, `src/components/harvest/`, `src/components/cultivation/`, `src/services/cultivationRecords.service.ts`, `src/hooks/useCamera.ts`, `src/hooks/useOfflineQueue.ts` |
-| **22CSE0365** | Buyer + Supplier | `app/(buyer)/explore/`, `app/(supplier)/`, `src/components/marketplace/`, `src/services/orders.service.ts`, `src/components/messaging/`, `src/hooks/useMessages.ts` |
-| **22CSE0384** | Contract Farming + Farmer | `app/(buyer)/contracts/`, `app/(farmer)/contracts/`, `src/components/contract/`, `src/services/contracts.service.ts` |
-| **22CSE0397** | Admin + Buyer UI | `admin-dashboard/`, `app/(buyer)/`, `src/services/notifications.service.ts`, `supabase/functions/send-notification/`, `app/(auth)/` |
+| **22CSE0365** | Buyer + Supplier             | `app/(buyer)/explore/`, `app/(supplier)/`, `src/components/marketplace/`, `src/services/orders.service.ts`, `src/components/messaging/`, `src/hooks/useMessages.ts`                        |
+| **22CSE0384** | Contract Farming + Farmer    | `app/(buyer)/contracts/`, `app/(farmer)/contracts/`, `src/components/contract/`, `src/services/contracts.service.ts`                                                                       |
+| **22CSE0397** | Admin + Buyer UI             | `admin-dashboard/`, `app/(buyer)/`, `src/services/notifications.service.ts`, `supabase/functions/send-notification/`, `app/(auth)/`                                                        |
 
 ---
 

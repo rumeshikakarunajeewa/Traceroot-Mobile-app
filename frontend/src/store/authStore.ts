@@ -85,9 +85,12 @@ export async function initializeAuth() {
         isLoading: false,
       });
     } else {
+<<<<<<< HEAD
       if (event !== 'SIGNED_OUT' && currentState.user?.id === 'admin-fixed-id') {
         return;
       }
+=======
+>>>>>>> origin/main
       setAuthState({
         user: null,
         profile: null,
