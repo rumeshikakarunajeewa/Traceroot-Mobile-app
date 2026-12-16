@@ -25,6 +25,7 @@ import { authService } from '../../../src/services/auth.service';
 import { setAuthState } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { FarmerEditProfileModal, FarmerProfileEditData } from '../../../src/components/farmer/FarmerEditProfileModal';
+import { uploadAvatar } from '../../../src/services/storage.service';
 import { getCurrentGpsLocation } from '../../../src/services/location.service';
 import { supabase } from '../../../src/lib/supabase';
 import {
@@ -123,18 +124,37 @@ export default function FarmerProfileScreen() {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const handleSaveProfile = async (
-    updated: Partial<FarmerProfileEditData>
+    updated: Partial<FarmerProfileEditData>,
+    localAvatarUri?: string,
+    avatarBase64?: string
   ) => {
     if (!profile?.id) return;
     try {
       setIsSavingProfile(true);
+
+      let uploadedAvatarUrl: string | undefined;
+      if (localAvatarUri) {
+        const res = await uploadAvatar(profile.id, localAvatarUri, avatarBase64);
+        if (res?.url) {
+          const sep = res.url.includes('?') ? '&' : '?';
+          uploadedAvatarUrl = `${res.url}${sep}t=${Date.now()}`;
+        } else if (res?.error) {
+          Alert.alert('Photo Upload Failed', res.error);
+        }
+      }
+
+      const profileUpdate: Record<string, any> = {
+        full_name: updated.full_name,
+        phone: updated.phone,
+        email: updated.email,
+      };
+      if (uploadedAvatarUrl) {
+        profileUpdate.avatar_url = uploadedAvatarUrl;
+      }
+
       const { error: profileErr } = await supabase
         .from('profiles')
-        .update({
-          full_name: updated.full_name,
-          phone: updated.phone,
-          email: updated.email,
-        })
+        .update(profileUpdate)
         .eq('id', profile.id);
 
       if (profileErr) {
