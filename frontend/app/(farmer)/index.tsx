@@ -6,6 +6,7 @@ import {
   ScrollView,
   FlatList,
   useWindowDimensions,
+  Dimensions,
   TouchableOpacity,
   Image,
   RefreshControl,
@@ -923,31 +924,38 @@ export default function FarmerHomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Records mapped vertically */}
+          {/* Records mapped horizontally (one card per swipe) */}
           {records.length > 0 ? (
-            records.slice(0, 5).map((record) => (
-              <RecentRecordCard
-                key={record.id}
-                record={record}
-                onPress={() => {
-                  // Navigate to the crop journey containing this record
-                  // TODO: When a dedicated immutable record inspection screen is built, link to /(farmer)/records/[id]
-                  if (record.cropId) {
-                    router.push({
-                      pathname: '/harvests/[id]',
-                      params: { id: record.cropId },
-                    });
-                  } else {
-                    Alert.alert('Record Details', `${record.recordCode}: ${record.title} (${record.stage})`);
-                  }
-                }}
-                onAddCorrectionPress={() => {
-                  // Navigate to add new evidence / correction record
-                  // TODO: Pass correction query params to /harvests/new
-                  router.push('/harvests/new');
-                }}
-              />
-            ))
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              nestedScrollEnabled
+            >
+              {records.slice(0, 5).map((record) => (
+                <View
+                  key={record.id}
+                  style={{ width: Dimensions.get('window').width - 40 }}
+                >
+                  <RecentRecordCard
+                    record={record}
+                    onPress={() => {
+                      if (record.cropId) {
+                        router.push({
+                          pathname: '/harvests/[id]',
+                          params: { id: record.cropId },
+                        });
+                      } else {
+                        Alert.alert('Record Details', `${record.recordCode}: ${record.title} (${record.stage})`);
+                      }
+                    }}
+                    onAddCorrectionPress={() => {
+                      router.push('/harvests/new');
+                    }}
+                  />
+                </View>
+              ))}
+            </ScrollView>
           ) : (
             <View style={[styles.emptyJourneyCard, isDark && styles.emptyJourneyCardDark]}>
               <View style={[styles.emptyIconCircle, isDark && styles.emptyIconCircleDark]}>
