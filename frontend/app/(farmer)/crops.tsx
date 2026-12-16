@@ -211,27 +211,6 @@ export default function FarmerCropsScreen() {
           </View>
         </Animated.View>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Open marketplace listing manager"
-          activeOpacity={0.86}
-          onPress={() => router.push('/marketplace/index')}
-          style={[styles.marketplaceCta, isDark && styles.marketplaceCtaDark]}
-        >
-          <View style={styles.marketplaceCtaIcon}>
-            <Feather name="shopping-bag" size={18} color="#FFFFFF" />
-          </View>
-          <View style={styles.marketplaceCtaCopy}>
-            <Text style={[styles.marketplaceCtaTitle, isDark && styles.marketplaceCtaTitleDark]}>
-              Sell crops to buyers
-            </Text>
-            <Text style={[styles.marketplaceCtaSubtitle, isDark && styles.marketplaceCtaSubtitleDark]}>
-              Set a price and available quantity for your produce.
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={20} color={isDark ? '#A8D9B0' : '#2D5C35'} />
-        </TouchableOpacity>
-
         {/* 3. Crop Cards Vertical List */}
         <Animated.View
           style={[
@@ -367,42 +346,6 @@ const styles = StyleSheet.create({
   summaryStripWrapper: {
     marginBottom: 20,
   },
-  marketplaceCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#E8F1E8',
-    borderWidth: 1,
-    borderColor: '#D5E4D6',
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 18,
-  },
-  marketplaceCtaDark: {
-    backgroundColor: '#17261B',
-    borderColor: '#2A422F',
-  },
-  marketplaceCtaIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    backgroundColor: '#285832',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  marketplaceCtaCopy: { flex: 1, gap: 2 },
-  marketplaceCtaTitle: {
-    color: '#1C3723',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  marketplaceCtaTitleDark: { color: '#E8F5E9' },
-  marketplaceCtaSubtitle: {
-    color: '#667569',
-    fontSize: 11.5,
-    lineHeight: 16,
-  },
-  marketplaceCtaSubtitleDark: { color: '#98B39B' },
   summaryStrip: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',

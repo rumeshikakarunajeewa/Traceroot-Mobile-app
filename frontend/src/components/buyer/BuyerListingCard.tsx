@@ -30,7 +30,7 @@ export const BuyerListingCard: React.FC<BuyerListingCardProps> = ({
           resizeMode="cover"
         />
         <View style={styles.quantityBadge}>
-          <Text style={styles.quantityText}>{listing.quantityKg} {listing.unit || 'kg'}</Text>
+          <Text style={styles.quantityText}>{listing.quantityKg} kg</Text>
         </View>
       </View>
 
@@ -105,7 +105,7 @@ export const BuyerListingCard: React.FC<BuyerListingCardProps> = ({
           <Text style={[styles.priceValue, isDark && styles.priceValueDark]}>
             {listing.currency} {listing.pricePerKg}
           </Text>
-          <Text style={[styles.priceUnit, isDark && styles.priceUnitDark]}> /{listing.unit || 'kg'}</Text>
+          <Text style={[styles.priceUnit, isDark && styles.priceUnitDark]}> /kg</Text>
         </View>
       </View>
 

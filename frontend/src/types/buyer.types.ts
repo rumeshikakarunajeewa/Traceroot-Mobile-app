@@ -90,16 +90,10 @@ export interface ActiveContractItem {
   dueDate: string; // e.g. "Due Dec 2026"
   deliveryMonth?: string; // e.g. "Dec 2026"
   progressPercentage: number; // e.g. 60
-  status: 'In Progress' | 'Completed' | 'Pending' | 'Declined' | 'Withdrawn';
-  /** Database status: pending | active | fulfilled | rejected | cancelled */
-  rawStatus?: 'pending' | 'active' | 'fulfilled' | 'rejected' | 'cancelled';
+  status: 'In Progress' | 'Completed' | 'Pending';
   coverImageUrl: string;
   notes?: string;
   agreedPrice?: number;
-  totalCommitment?: number;
-  unit?: string;
-  farmerId?: string;
-  createdAt?: string;
 }
 
 export type OrderStatus =

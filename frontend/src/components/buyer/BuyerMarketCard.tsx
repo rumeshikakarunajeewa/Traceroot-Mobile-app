@@ -82,7 +82,7 @@ export const BuyerMarketCard: React.FC<BuyerMarketCardProps> = ({
             <Text style={styles.priceNumber}>
               {listing.currency} {listing.pricePerKg}
             </Text>
-            <Text style={styles.pricePerKg}> /{listing.unit || 'kg'}</Text>
+            <Text style={styles.pricePerKg}> /kg</Text>
           </View>
         </View>
       </View>
@@ -181,7 +181,7 @@ export const BuyerMarketCard: React.FC<BuyerMarketCardProps> = ({
               color={isDark ? '#98B39B' : '#647666'}
             />
             <Text style={[styles.availText, isDark && styles.availTextDark]}>
-              {listing.quantityKg} {listing.unit || 'kg'} avail.
+              {listing.quantityKg} kg avail.
             </Text>
           </View>
         </View>

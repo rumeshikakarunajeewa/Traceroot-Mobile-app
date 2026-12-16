@@ -47,8 +47,6 @@ import { useAuth as useAuthState } from '../../src/store/authStore';
 import { supabase } from '../../src/lib/supabase';
 import { BuybackAgreement, contractsService } from '../../src/services/contracts.service';
 
-const REGISTERED_CROP_ID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export default function FarmerHomeScreen() {
   const [isDark] = useDarkMode();
   const { width: windowWidth } = useWindowDimensions();
@@ -514,10 +512,6 @@ export default function FarmerHomeScreen() {
             f.category?.toLowerCase() === selectedCategory.toLowerCase() ||
             f.cropName.toLowerCase().includes(selectedCategory.toLowerCase())
         );
-  const registeredCrops = useMemo(
-    () => fields.filter((field) => REGISTERED_CROP_ID_REGEX.test(field.id)),
-    [fields]
-  );
 
   // Active journeys filter: Crops that are actively growing/in progress (not harvested)
   // TODO: Fetch active cultivation cycles directly from Supabase query where status = 'active'
@@ -926,92 +920,6 @@ export default function FarmerHomeScreen() {
               <Text style={[styles.addFieldSubtitle, isDark && styles.addFieldSubtitleDark]}>Register a new crop plot</Text>
             </TouchableOpacity>
           </ScrollView>
-        </Animated.View>
-
-        {/* Products from registered crops can be listed directly for buyers */}
-        <Animated.View
-          style={[
-            styles.marketplaceSection,
-            {
-              opacity: actionsFade,
-              transform: [{ translateY: actionsSlide }],
-            },
-          ]}
-        >
-          <View style={styles.sectionHeaderRow}>
-            <View style={styles.marketplaceSectionHeading}>
-              <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
-                Sell registered crops
-              </Text>
-              <Text style={[styles.marketplaceSectionSubtitle, isDark && styles.marketplaceSectionSubtitleDark]}>
-                Add your produce to the buyer marketplace.
-              </Text>
-            </View>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Manage marketplace products"
-              style={[styles.seeAllBtn, isDark && styles.seeAllBtnDark]}
-              activeOpacity={0.7}
-              onPress={() => router.push('/marketplace/index')}
-            >
-              <Text style={[styles.seeAllText, isDark && styles.seeAllTextDark]}>Manage</Text>
-              <Feather name="chevron-right" size={14} color={isDark ? '#4ADE80' : '#5D7A65'} />
-            </TouchableOpacity>
-          </View>
-
-          {registeredCrops.length > 0 ? (
-            <View style={styles.marketplaceCropList}>
-              {registeredCrops.map((field) => (
-                <View
-                  key={field.id}
-                  style={[styles.marketplaceCropCard, isDark && styles.marketplaceCropCardDark]}
-                >
-                  <View style={[styles.marketplaceCropIcon, isDark && styles.marketplaceCropIconDark]}>
-                    <Feather name="shopping-bag" size={17} color={isDark ? '#4ADE80' : '#2D6B3C'} />
-                  </View>
-                  <View style={styles.marketplaceCropCopy}>
-                    <Text style={[styles.marketplaceCropName, isDark && styles.marketplaceCropNameDark]} numberOfLines={1}>
-                      {field.cropName}
-                    </Text>
-                    <Text style={[styles.marketplaceCropDetail, isDark && styles.marketplaceCropDetailDark]} numberOfLines={1}>
-                      {field.plotName || field.name}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityLabel={`Add or update ${field.cropName} product listing`}
-                    accessibilityHint="Opens the marketplace form with this crop selected"
-                    activeOpacity={0.8}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/marketplace/index',
-                        params: { harvestId: field.id },
-                      })
-                    }
-                    style={[styles.marketplaceAddButton, isDark && styles.marketplaceAddButtonDark]}
-                  >
-                    <Feather name="plus" size={15} color="#FFFFFF" />
-                    <Text style={styles.marketplaceAddButtonText}>Add product</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <View style={[styles.marketplaceEmptyCard, isDark && styles.marketplaceCropCardDark]}>
-              <Text style={[styles.marketplaceEmptyText, isDark && styles.marketplaceCropDetailDark]}>
-                Register a crop first to publish its products for buyers.
-              </Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                activeOpacity={0.8}
-                onPress={() => router.push('/(farmer)/crops')}
-                style={[styles.marketplaceAddButton, isDark && styles.marketplaceAddButtonDark]}
-              >
-                <Feather name="plus" size={15} color="#FFFFFF" />
-                <Text style={styles.marketplaceAddButtonText}>Register crop</Text>
-              </TouchableOpacity>
-            </View>
-          )}
         </Animated.View>
 
         {/* 7. Section: "Active journey" */}
@@ -1494,87 +1402,6 @@ const styles = StyleSheet.create({
   myFieldsSection: {
     marginBottom: 16,
   },
-  marketplaceSection: {
-    marginBottom: 20,
-  },
-  marketplaceSectionHeading: {
-    flex: 1,
-  },
-  marketplaceSectionSubtitle: {
-    color: '#657E6B',
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 3,
-  },
-  marketplaceCropList: {
-    gap: 10,
-  },
-  marketplaceCropCard: {
-    minHeight: 70,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E8E5DC',
-  },
-  marketplaceCropIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EBF4ED',
-  },
-  marketplaceCropCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  marketplaceCropName: {
-    color: '#16351E',
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 3,
-  },
-  marketplaceCropDetail: {
-    color: '#657E6B',
-    fontSize: 11,
-  },
-  marketplaceAddButton: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    backgroundColor: '#265934',
-  },
-  marketplaceAddButtonText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  marketplaceEmptyCard: {
-    minHeight: 68,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    padding: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#E8E5DC',
-  },
-  marketplaceEmptyText: {
-    flex: 1,
-    color: '#657E6B',
-    fontSize: 12,
-    lineHeight: 17,
-  },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1834,25 +1661,6 @@ const styles = StyleSheet.create({
   },
   sectionTitleDark: {
     color: '#F0F5F1',
-  },
-  marketplaceSectionSubtitleDark: {
-    color: '#9CB3A0',
-  },
-  marketplaceCropCardDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#283D2C',
-  },
-  marketplaceCropIconDark: {
-    backgroundColor: '#233827',
-  },
-  marketplaceCropNameDark: {
-    color: '#F0F5F1',
-  },
-  marketplaceCropDetailDark: {
-    color: '#9CB3A0',
-  },
-  marketplaceAddButtonDark: {
-    backgroundColor: '#26542D',
   },
   seeAllBtnDark: {
     backgroundColor: '#18271C',

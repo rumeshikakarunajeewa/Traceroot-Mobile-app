@@ -67,19 +67,8 @@ export default function BuyerExploreScreen() {
         if (isMounted) setIsLoading(false);
       });
 
-    // Live: new, edited, paused or sold-out farmer listings appear without a refresh
-    const unsubscribe = ordersService.subscribeToMarketplace(() => {
-      ordersService
-        .fetchMarketplaceListings()
-        .then((data) => {
-          if (isMounted && Array.isArray(data)) setListings(data);
-        })
-        .catch(() => {});
-    });
-
     return () => {
       isMounted = false;
-      unsubscribe();
     };
   }, []));
 
@@ -108,26 +97,14 @@ export default function BuyerExploreScreen() {
   };
 
   const handleCardPress = (listing: ProduceListing) => {
-    const unit = listing.unit || 'kg';
-    const orderQty = Math.min(50, listing.quantityKg);
-    const details = [
-      listing.title && listing.title !== listing.cropName ? listing.title : null,
-      `Farmer: ${listing.farmerName}`,
-      `Location: ${listing.location}`,
-      `Available: ${listing.quantityKg} ${unit}`,
-      `Price: ${listing.currency} ${listing.pricePerKg}/${unit}`,
-      `Traceability: ${listing.completedStages}/${listing.totalStages} stages · ${listing.recordsCount} records`,
-      listing.description ? `\n${listing.description}` : null,
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const orderQty = Math.min(50, listing.quantityKg || 50);
     Alert.alert(
       listing.cropName,
-      `${details}\n\nWould you like to place an order or message the farmer?`,
+      `Farmer: ${listing.farmerName}\nLocation: ${listing.location}\nAvailable: ${listing.quantityKg} kg\nPrice: ${listing.currency} ${listing.pricePerKg}/kg\nCompleted Stages: ${listing.completedStages}/${listing.totalStages}\n\nWould you like to place an order or initiate a contract?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: `Place Order (${orderQty} ${unit})`,
+          text: `Place Order (${orderQty} kg)`,
           onPress: async () => {
             const buyerId = user?.id || (await authService.getSession())?.user?.id;
             if (!buyerId) {
@@ -138,15 +115,18 @@ export default function BuyerExploreScreen() {
               const res = await ordersService.placeBuyerOrder({
                 buyerId,
 <<<<<<< HEAD
+<<<<<<< HEAD
                 cropId: listing.harvestId || listing.id,
                 listingId: listing.harvestId ? listing.id : undefined,
 =======
                 listingId: listing.listingId,
                 cropId: listing.harvestId,
 >>>>>>> 7a0d1ef8e72ee88afd10cf0ebfc292ae09cee44d
+=======
+                cropId: listing.id,
+>>>>>>> parent of 7a0d1ef (Update 43)
                 farmerId: listing.farmerId,
                 quantity: orderQty,
-                unit,
                 unitPrice: listing.pricePerKg,
                 cropName: listing.cropName,
                 deadline: 'Within 7 business days',
@@ -154,7 +134,7 @@ export default function BuyerExploreScreen() {
               if (res.success) {
                 Alert.alert(
                   'Order Placed! 🌿',
-                  `Your order for ${orderQty} ${unit} ${listing.cropName} (Order #${res.orderId}) has been sent to ${listing.farmerName}.`,
+                  `Your order for ${orderQty} kg ${listing.cropName} (Order #${res.orderId}) has been sent to ${listing.farmerName}.`,
                   [
                     { text: 'Keep Browsing', style: 'cancel' },
                     {
@@ -173,42 +153,35 @@ export default function BuyerExploreScreen() {
           },
         },
         {
-          // Android alerts show at most three buttons, so the farmer actions share one
-          text: 'Agreement / Chat',
-          onPress: () =>
-            Alert.alert(listing.farmerName, 'Work directly with this farmer:', [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Propose agreement',
-                onPress: () =>
-                  router.push({
-                    pathname: '/(buyer)/contracts/new' as any,
-                    params: {
-                      farmerId: listing.farmerId ?? '',
-                      cropName: listing.cropName,
-                      price: listing.pricePerKg.toString(),
-                      unit: listing.unit || 'kg',
-                    },
-                  }),
-              },
-              {
-                text: 'Message farmer',
-                onPress: () => {
-                  if (listing.farmerId) {
-                    router.push({
-                      pathname: '/(buyer)/messages/[userId]',
-                      params: {
-                        userId: listing.farmerId,
-                        name: listing.farmerName,
-                        category: 'Request',
-                      },
-                    } as any);
-                  } else {
-                    router.push('/(buyer)/messages' as any);
-                  }
+          text: 'Message Farmer',
+          onPress: () => {
+            if (listing.farmerId) {
+              router.push({
+                pathname: '/(buyer)/messages/[userId]',
+                params: {
+                  userId: listing.farmerId,
+                  name: listing.farmerName,
+                  category: 'Request',
                 },
+              } as any);
+            } else {
+              router.push('/(buyer)/messages' as any);
+            }
+          },
+        },
+        {
+          text: 'Initiate Contract',
+          onPress: () => {
+            router.push({
+              pathname: '/(buyer)/contracts/new',
+              params: {
+                crop: listing.cropName,
+                farmer: listing.farmerName,
+                price: listing.pricePerKg.toString(),
+                quantity: listing.quantityKg.toString(),
               },
-            ]),
+            });
+          },
         },
       ]
     );
