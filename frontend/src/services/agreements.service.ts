@@ -52,6 +52,8 @@ export interface Agreement {
   unit: string;
   pricePerUnit: number;
   total: number;
+  startDate: string;
+  endDate: string;
   deliveryDate: string;
   deliveryLocation?: string;
   paymentTerms?: PaymentTerms;
@@ -71,6 +73,10 @@ export interface AgreementRequestInput {
   listingId: string;
   quantity: number;
   pricePerUnit: number;
+  /** YYYY-MM-DD */
+  startDate: string;
+  /** YYYY-MM-DD */
+  endDate: string;
   /** YYYY-MM-DD */
   deliveryDate: string;
   deliveryLocation?: string;
@@ -102,6 +108,8 @@ const AGREEMENT_SELECT = `
   quantity,
   unit,
   price_agreed,
+  agreement_start_date,
+  agreement_end_date,
   delivery_date,
   delivery_location,
   payment_terms,
@@ -157,6 +165,7 @@ function mapRow(row: any): Agreement {
   const paymentTerms = (PAYMENT_TERMS as readonly string[]).includes(row.payment_terms)
     ? (row.payment_terms as PaymentTerms)
     : undefined;
+  const deliveryDate = row.delivery_date;
 
   return {
     id: row.id,
@@ -170,7 +179,9 @@ function mapRow(row: any): Agreement {
     unit: row.unit || 'kg',
     pricePerUnit,
     total: Math.round(quantity * pricePerUnit * 100) / 100,
-    deliveryDate: row.delivery_date,
+    startDate: row.agreement_start_date || row.created_at?.slice(0, 10) || deliveryDate,
+    endDate: row.agreement_end_date || deliveryDate,
+    deliveryDate,
     deliveryLocation: row.delivery_location || undefined,
     paymentTerms,
     buyerNote: row.buyer_note || undefined,
@@ -190,6 +201,13 @@ function mapRow(row: any): Agreement {
 function friendlyError(error: { message?: string; code?: string } | null | undefined): string {
   const msg = error?.message || 'Something went wrong. Please try again.';
   if (error?.code === 'PGRST116') return 'This agreement could not be found. Pull to refresh.';
+  if (
+    error?.code === 'PGRST204' ||
+    error?.code === '42703' ||
+    /listing_id|delivery_location|payment_terms|agreement_start_date|agreement_end_date/i.test(msg) && /column|schema cache/i.test(msg)
+  ) {
+    return 'Agreement requests are not enabled on the server yet. Apply the latest Supabase agreement migrations, then retry.';
+  }
   if (error?.code === '42501' && /row-level security/i.test(msg)) {
     return 'You do not have permission to change this agreement.';
   }
@@ -249,27 +267,38 @@ class AgreementsService {
     if (!UUID_REGEX.test(buyerId)) {
       return { success: false, error: 'Please sign in as a buyer to request an agreement.' };
     }
-    const { data, error } = await supabase
-      .from('contracts')
-      .insert({
-        buyer_id: buyerId,
-        listing_id: input.listingId,
-        // Filled from the listing by the database trigger; sent to satisfy NOT NULL.
-        crop_required: 'pending',
-        farming_type: 'any',
-        unit: 'kg',
-        quantity: input.quantity,
-        price_agreed: input.pricePerUnit,
-        delivery_date: input.deliveryDate,
-        delivery_location: input.deliveryLocation?.trim() || null,
-        payment_terms: input.paymentTerms,
-        buyer_note: input.note?.trim() || null,
-        status: 'pending',
-      })
-      .select(AGREEMENT_SELECT)
-      .single();
-    if (error) return { success: false, error: friendlyError(error) };
-    return { success: true, data: mapRow(data) };
+    try {
+      const { data, error } = await supabase
+        .from('contracts')
+        .insert({
+          buyer_id: buyerId,
+          listing_id: input.listingId,
+          // Filled from the listing by the database trigger; sent to satisfy NOT NULL.
+          crop_required: 'pending',
+          farming_type: 'any',
+          unit: 'kg',
+          quantity: input.quantity,
+          price_agreed: input.pricePerUnit,
+          agreement_start_date: input.startDate,
+          agreement_end_date: input.endDate,
+          delivery_date: input.deliveryDate,
+          delivery_location: input.deliveryLocation?.trim() || null,
+          payment_terms: input.paymentTerms,
+          buyer_note: input.note?.trim() || null,
+          status: 'pending',
+        })
+        .select(AGREEMENT_SELECT)
+        .single();
+      if (error) return { success: false, error: friendlyError(error) };
+      if (!data) return { success: false, error: 'The server did not confirm the agreement request. Please try again.' };
+      return { success: true, data: mapRow(data) };
+    } catch (error) {
+      console.warn('[AgreementsService] Agreement request failed:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Could not reach the server. Check your connection and try again.',
+      };
+    }
   }
 
   private async setStatus(

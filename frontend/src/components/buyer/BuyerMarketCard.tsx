@@ -17,6 +17,8 @@ interface BuyerMarketCardProps {
   onBookmarkToggle?: (id: string, isBookmarked: boolean) => void;
   /** Shows a "Request agreement" button when given */
   onRequestAgreement?: (listing: ProduceListing) => void;
+  /** Shows an explicit order button when given */
+  onRequestOrder?: (listing: ProduceListing) => void;
   initialBookmarked?: boolean;
 }
 
@@ -25,6 +27,7 @@ export const BuyerMarketCard: React.FC<BuyerMarketCardProps> = ({
   onPress,
   onBookmarkToggle,
   onRequestAgreement,
+  onRequestOrder,
   initialBookmarked = false,
 }) => {
   const [isDark] = useDarkMode();
@@ -207,6 +210,29 @@ export const BuyerMarketCard: React.FC<BuyerMarketCardProps> = ({
             </Text>
           </TouchableOpacity>
         ) : null}
+        {onRequestOrder && listing.listingId ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => onRequestOrder(listing)}
+            style={[styles.agreementButton, styles.orderButton, isDark && styles.orderButtonDark]}
+            accessibilityRole="button"
+            accessibilityLabel={`Place an order for ${listing.cropName}`}
+          >
+            <MaterialCommunityIcons
+              name="cart-outline"
+              size={16}
+              color={isDark ? '#4ADE80' : '#FFFFFF'}
+            />
+            <Text
+              style={[
+                styles.agreementButtonText,
+                isDark ? styles.agreementButtonTextDark : styles.orderButtonText,
+              ]}
+            >
+              Choose quantity &amp; order
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     </TouchableOpacity>
   );
@@ -226,6 +252,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#F2F8F2',
   },
   agreementButtonDark: { backgroundColor: '#1A2C1E', borderColor: '#2A402F' },
+  orderButton: { backgroundColor: '#1E462C', borderColor: '#1E462C' },
+  orderButtonDark: { backgroundColor: '#1A2C1E', borderColor: '#2A402F' },
+  orderButtonText: { color: '#FFFFFF' },
   agreementButtonText: { fontSize: 13.5, fontWeight: '700', color: '#1E462C' },
   agreementButtonTextDark: { color: '#4ADE80' },
   card: {

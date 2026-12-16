@@ -45,7 +45,7 @@ interface Props {
   onSent: (agreement: Agreement) => void;
 }
 
-const STEP_TITLES = ['Quantity & price', 'Delivery', 'Review & send'];
+const STEP_TITLES = ['Quantity & price', 'Validity & delivery', 'Review & send'];
 const DATE_PRESETS = [
   { label: 'In 1 week', days: 7 },
   { label: 'In 2 weeks', days: 14 },
@@ -67,16 +67,15 @@ function addDays(days: number): string {
   return toIsoDate(d);
 }
 
-function isValidFutureDate(value: string): boolean {
+function todayIso(): string {
+  return toIsoDate(new Date());
+}
+
+function isValidDate(value: string): boolean {
   if (!DATE_REGEX.test(value)) return false;
   const [y, m, d] = value.split('-').map(Number);
   const date = new Date(y, m - 1, d);
-  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const max = new Date(today);
-  max.setFullYear(max.getFullYear() + 1);
-  return date >= today && date <= max;
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
 }
 
 /**
@@ -87,7 +86,9 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
   const [step, setStep] = useState(0);
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState(() => (listing ? String(listing.pricePerUnit) : ''));
-  const [deliveryDate, setDeliveryDate] = useState(() => addDays(7));
+  const [startDate, setStartDate] = useState(todayIso);
+  const [endDate, setEndDate] = useState(() => addDays(90));
+  const [deliveryDate, setDeliveryDate] = useState(() => addDays(30));
   const [location, setLocation] = useState('');
   const [paymentTerms, setPaymentTerms] = useState<PaymentTerms>('cash_on_delivery');
   const [note, setNote] = useState('');
@@ -112,8 +113,21 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
       }
     }
     if (s === 1) {
-      if (!isValidFutureDate(deliveryDate)) {
-        e.deliveryDate = 'Use a date from today up to one year ahead (YYYY-MM-DD).';
+      if (!isValidDate(startDate) || startDate < todayIso()) {
+        e.startDate = 'Enter a valid start date from today onward (YYYY-MM-DD).';
+      }
+      if (!isValidDate(endDate)) {
+        e.endDate = 'Enter a valid end date (YYYY-MM-DD).';
+      } else if (isValidDate(startDate) && endDate < startDate) {
+        e.endDate = 'The end date must be on or after the start date.';
+      }
+      if (!isValidDate(deliveryDate)) {
+        e.deliveryDate = 'Enter a valid delivery date (YYYY-MM-DD).';
+      } else if (
+        isValidDate(startDate) && isValidDate(endDate) &&
+        (deliveryDate < startDate || deliveryDate > endDate)
+      ) {
+        e.deliveryDate = 'The delivery date must fall within the agreement period.';
       }
       if (location.trim().length < 3) e.location = 'Where should the farmer deliver?';
     }
@@ -146,6 +160,8 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
         listingId: listing.listingId,
         quantity: qty,
         pricePerUnit: unitPrice,
+        startDate,
+        endDate,
         deliveryDate,
         deliveryLocation: location.trim(),
         paymentTerms,
@@ -156,6 +172,12 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
         return;
       }
       onSent(result.data);
+    } catch (error) {
+      console.warn('[AgreementRequestSheet] Failed to send agreement request:', error);
+      Alert.alert(
+        'Could not send request',
+        error instanceof Error ? error.message : 'Could not reach the server. Check your connection and try again.'
+      );
     } finally {
       setIsSending(false);
     }
@@ -171,7 +193,7 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
         <View style={[styles.sheet, isDark && styles.sheetDark]}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.title, text]}>Request agreement</Text>
+              <Text style={[styles.title, text]}>Request long-term agreement</Text>
               <Text style={[styles.subtitle, muted]}>
                 Step {step + 1} of 3 · {STEP_TITLES[step]}
               </Text>
@@ -246,6 +268,28 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
 
             {step === 1 ? (
               <>
+                <Text style={[styles.label, muted]}>Agreement starts</Text>
+                <TextInput
+                  value={startDate}
+                  onChangeText={(t) => setStartDate(t.replace(/[^0-9-]/g, '').slice(0, 10))}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor="#8A9E8D"
+                  keyboardType="numbers-and-punctuation"
+                  style={[styles.input, isDark && styles.inputDark, errors.startDate && styles.inputError]}
+                />
+                {errors.startDate ? <Text style={styles.error}>{errors.startDate}</Text> : null}
+
+                <Text style={[styles.label, muted]}>Agreement ends</Text>
+                <TextInput
+                  value={endDate}
+                  onChangeText={(t) => setEndDate(t.replace(/[^0-9-]/g, '').slice(0, 10))}
+                  placeholder="YYYY-MM-DD"
+                  placeholderTextColor="#8A9E8D"
+                  keyboardType="numbers-and-punctuation"
+                  style={[styles.input, isDark && styles.inputDark, errors.endDate && styles.inputError]}
+                />
+                {errors.endDate ? <Text style={styles.error}>{errors.endDate}</Text> : null}
+
                 <Text style={[styles.label, muted]}>Delivery date</Text>
                 <View style={styles.chipRow}>
                   {DATE_PRESETS.map((p) => {
@@ -272,7 +316,7 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
                 />
                 {errors.deliveryDate ? (
                   <Text style={styles.error}>{errors.deliveryDate}</Text>
-                ) : isValidFutureDate(deliveryDate) ? (
+                ) : isValidDate(deliveryDate) ? (
                   <Text style={[styles.hint, muted]}>{formatAgreementDate(deliveryDate)}</Text>
                 ) : null}
 
@@ -312,6 +356,7 @@ export function AgreementRequestSheet({ visible, listing, buyerId, isDark, onClo
                 <View style={[styles.review, isDark && styles.boxDark]}>
                   <ReviewRow label="Quantity" value={`${formatAmount(qty)} ${listing.unit}`} isDark={isDark} />
                   <ReviewRow label="Price" value={`LKR ${formatAmount(unitPrice)} / ${listing.unit}`} isDark={isDark} />
+                  <ReviewRow label="Agreement period" value={`${formatAgreementDate(startDate)} – ${formatAgreementDate(endDate)}`} isDark={isDark} />
                   <ReviewRow label="Delivery" value={formatAgreementDate(deliveryDate)} isDark={isDark} />
                   <ReviewRow label="Location" value={location.trim()} isDark={isDark} />
                   <ReviewRow label="Payment" value={PAYMENT_TERMS_LABELS[paymentTerms]} isDark={isDark} />

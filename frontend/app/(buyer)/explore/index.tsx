@@ -18,10 +18,13 @@ import { useLocalSearchParams, router } from 'expo-router';
 
 import { ProduceListing, FarmingType } from '../../../src/types/buyer.types';
 import { BuyerMarketCard } from '../../../src/components/buyer/BuyerMarketCard';
+import { BuyerOrderRequestSheet } from '../../../src/components/buyer/BuyerOrderRequestSheet';
 import { ordersService } from '../../../src/services/orders.service';
 import { useAuth } from '../../../src/store/authStore';
 import { authService } from '../../../src/services/auth.service';
 import { useDarkMode } from '../../../src/store/uiStore';
+import { useAgreements } from '../../../src/hooks/useAgreements';
+import { AgreementsList } from '../../../src/components/contract/AgreementsList';
 import {
   AgreementListingInfo,
   AgreementRequestSheet,
@@ -33,6 +36,7 @@ import {
 } from '../../../src/services/agreements.service';
 
 type FilterType = 'all' | FarmingType;
+type MarketplaceTab = 'crops' | 'agreements';
 
 export default function BuyerExploreScreen() {
   const [isDark] = useDarkMode();
@@ -40,11 +44,14 @@ export default function BuyerExploreScreen() {
   const params = useLocalSearchParams<{ search?: string; crop?: string }>();
   const [searchQuery, setSearchQuery] = useState(params.search || params.crop || '');
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
+  const [activeTab, setActiveTab] = useState<MarketplaceTab>('crops');
   const [listings, setListings] = useState<ProduceListing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [agreementListing, setAgreementListing] = useState<AgreementListingInfo | null>(null);
+  const [orderListing, setOrderListing] = useState<ProduceListing | null>(null);
+  const [isPlacingOrder, setIsPlacingOrder] = useState(false);
 
   // Load real produce listings from Supabase
   const loadListings = useCallback(async () => {
@@ -60,6 +67,13 @@ export default function BuyerExploreScreen() {
       setRefreshing(false);
     }
   }, []);
+
+  const agreementsState = useAgreements({
+    role: 'buyer',
+    userId: user?.id,
+    isDark,
+    onStockChanged: loadListings,
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -103,76 +117,58 @@ export default function BuyerExploreScreen() {
 
   const onRefresh = () => {
     setRefreshing(true);
-    loadListings();
+    void Promise.all([loadListings(), agreementsState.reload()]).finally(() => setRefreshing(false));
   };
 
   const handleCardPress = (listing: ProduceListing) => {
-    const orderQty = Math.min(50, listing.quantityKg || 50);
-    Alert.alert(
-      listing.cropName,
-      `Farmer: ${listing.farmerName}\nLocation: ${listing.location}\nAvailable: ${listing.quantityKg} kg\nPrice: ${listing.currency} ${listing.pricePerKg}/kg\nCompleted Stages: ${listing.completedStages}/${listing.totalStages}\n\nWould you like to place an order?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: `Place Order (${orderQty} kg)`,
-          onPress: async () => {
-            const buyerId = user?.id || (await authService.getSession())?.user?.id;
-            if (!buyerId) {
-              Alert.alert('Authentication Required', 'Please log in as a buyer to place orders.');
-              return;
-            }
-            try {
-              const res = await ordersService.placeBuyerOrder({
-                buyerId,
-                cropId: listing.id,
-                farmerId: listing.farmerId,
-                quantity: orderQty,
-                unitPrice: listing.pricePerKg,
-                cropName: listing.cropName,
-                deadline: 'Within 7 business days',
-              });
-              if (res.success) {
-                Alert.alert(
-                  'Order Placed! 🌿',
-                  `Your order for ${orderQty} kg ${listing.cropName} (Order #${res.orderId}) has been sent to ${listing.farmerName}.`,
-                  [
-                    { text: 'Keep Browsing', style: 'cancel' },
-                    {
-                      text: 'View My Orders',
-                      onPress: () => router.push('/(buyer)/orders'),
-                    },
-                  ]
-                );
-                loadListings();
-              } else {
-                Alert.alert('Order Failed', res.error || 'Could not place order. Please try again.');
-              }
-            } catch (err: any) {
-              Alert.alert('Error', err?.message || 'Failed to place order');
-            }
-          },
-        },
-        {
-          text: 'Message Farmer',
-          onPress: () => {
-            if (listing.farmerId) {
-              router.push({
-                pathname: '/(buyer)/messages/[userId]',
-                params: {
-                  userId: listing.farmerId,
-                  name: listing.farmerName,
-                  category: 'Request',
-                },
-              } as any);
-            } else {
-              router.push('/(buyer)/messages' as any);
-            }
-          },
-        },
-      ]
-    );
+    if (activeTab === 'agreements') {
+      handleRequestAgreement(listing);
+      return;
+    }
+    setOrderListing(listing);
   };
 
+  const handlePlaceOrder = async (quantity: number) => {
+    if (!orderListing) return;
+    const buyerId = user?.id || (await authService.getSession())?.user?.id;
+    if (!buyerId) {
+      Alert.alert('Authentication Required', 'Please log in as a buyer to place orders.');
+      return;
+    }
+
+    setIsPlacingOrder(true);
+    try {
+      const result = await ordersService.placeBuyerOrder({
+        buyerId,
+        listingId: orderListing.listingId,
+        cropId: orderListing.harvestId,
+        farmerId: orderListing.farmerId,
+        quantity,
+        unit: orderListing.unit || 'kg',
+        unitPrice: orderListing.pricePerKg,
+        cropName: orderListing.cropName,
+        deadline: 'Within 7 business days',
+      });
+      if (!result.success) {
+        Alert.alert('Order Failed', result.error || 'Could not place order. Please try again.');
+        return;
+      }
+      setOrderListing(null);
+      Alert.alert(
+        'Order placed',
+        `Your order for ${quantity} ${orderListing.unit || 'kg'} of ${orderListing.cropName} (#${result.orderId}) has been sent to ${orderListing.farmerName}.`,
+        [
+          { text: 'Keep browsing', style: 'cancel' },
+          { text: 'View orders', onPress: () => router.push('/(buyer)/orders') },
+        ]
+      );
+      await loadListings();
+    } catch (error) {
+      Alert.alert('Order Failed', error instanceof Error ? error.message : 'Could not place the order.');
+    } finally {
+      setIsPlacingOrder(false);
+    }
+  };
   const handleRequestAgreement = (listing: ProduceListing) => {
     if (!listing.listingId) return;
     if (!user?.id) {
@@ -194,10 +190,16 @@ export default function BuyerExploreScreen() {
     setAgreementListing(null);
     Alert.alert(
       'Request sent',
-      `${agreement.farmer.name} has been asked to supply ${formatAmount(agreement.quantity)} ${agreement.unit} of ${agreement.cropName} by ${formatAgreementDate(agreement.deliveryDate)}.`,
+      `${agreement.farmer.name} has been asked to supply ${formatAmount(agreement.quantity)} ${agreement.unit} of ${agreement.cropName} during ${formatAgreementDate(agreement.startDate)} – ${formatAgreementDate(agreement.endDate)}, with delivery by ${formatAgreementDate(agreement.deliveryDate)}.`,
       [
         { text: 'Keep browsing', style: 'cancel' },
-        { text: 'View agreements', onPress: () => router.push('/(buyer)/agreements' as any) },
+        {
+          text: 'View agreements',
+          onPress: () => {
+            setActiveTab('agreements');
+            void agreementsState.reload();
+          },
+        },
       ]
     );
   };
@@ -242,6 +244,33 @@ export default function BuyerExploreScreen() {
 
           {/* Main Title */}
           <Text style={[styles.titleText, isDark && styles.titleTextDark]}>Marketplace</Text>
+        </View>
+
+        <View style={[styles.marketplaceTabs, isDark && styles.marketplaceTabsDark]}>
+          {([
+            ['crops', 'Buy Crops', 'basket-outline'],
+            ['agreements', 'Long-term Agreements', 'handshake-outline'],
+          ] as const).map(([key, label, icon]) => {
+            const selected = activeTab === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                onPress={() => setActiveTab(key)}
+                style={[styles.marketplaceTab, selected && styles.marketplaceTabActive]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+              >
+                <MaterialCommunityIcons
+                  name={icon}
+                  size={16}
+                  color={selected ? '#FFFFFF' : isDark ? '#A8C2AA' : '#526B56'}
+                />
+                <Text style={[styles.marketplaceTabText, selected && styles.marketplaceTabTextActive]}>
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* ========================================================
@@ -357,7 +386,9 @@ export default function BuyerExploreScreen() {
           >
             <Text style={[styles.countText, isDark && styles.countTextDark]}>
               {filteredListings.length}{' '}
-              {filteredListings.length === 1 ? 'verified listing' : 'verified listings'}
+              {activeTab === 'crops'
+                ? filteredListings.length === 1 ? 'crop available to order' : 'crops available to order'
+                : filteredListings.length === 1 ? 'listing for agreement' : 'listings for agreement'}
             </Text>
           </TouchableOpacity>
 
@@ -371,8 +402,17 @@ export default function BuyerExploreScreen() {
           </View>
         </View>
 
+        {activeTab === 'agreements' ? (
+          <View style={styles.marketSectionHeading}>
+            <Text style={[styles.marketSectionTitle, isDark && styles.titleTextDark]}>Request an agreement</Text>
+            <Text style={[styles.marketSectionSubtitle, isDark && styles.subtitleTextDark]}>
+              Choose a farmer&apos;s crop, agree on the terms and set a delivery date within the validity period.
+            </Text>
+          </View>
+        ) : null}
+
         {/* ========================================================
-            5. PRODUCE LISTINGS CARDS
+            AVAILABLE FARMER LISTINGS
            ======================================================== */}
         {isLoading && listings.length === 0 ? (
           <View style={styles.loadingContainer}>
@@ -388,7 +428,8 @@ export default function BuyerExploreScreen() {
               listing={listing}
               onPress={handleCardPress}
               onBookmarkToggle={handleBookmarkToggle}
-              onRequestAgreement={handleRequestAgreement}
+              onRequestAgreement={activeTab === 'agreements' ? handleRequestAgreement : undefined}
+              onRequestOrder={activeTab === 'crops' ? handleCardPress : undefined}
               initialBookmarked={bookmarkedIds.includes(listing.id)}
             />
           ))
@@ -400,10 +441,10 @@ export default function BuyerExploreScreen() {
               color={isDark ? '#4ADE80' : '#9BAAA0'}
             />
             <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
-              No matching listings found
+              {activeTab === 'crops' ? 'No crops available to order' : 'No listings available for agreements'}
             </Text>
             <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
-              Try adjusting your search query or selecting &quot;All Types&quot;
+              Try adjusting your search query or farming type filter.
             </Text>
             <TouchableOpacity
               style={[styles.resetButton, isDark && styles.resetButtonDark]}
@@ -416,6 +457,25 @@ export default function BuyerExploreScreen() {
             </TouchableOpacity>
           </View>
         )}
+
+        {activeTab === 'agreements' ? (
+          <View style={styles.agreementsSection}>
+            <Text style={[styles.marketSectionTitle, isDark && styles.titleTextDark]}>My agreements</Text>
+            <Text style={[styles.marketSectionSubtitle, isDark && styles.subtitleTextDark]}>
+              Review farmer responses and manage your sent requests.
+            </Text>
+            <AgreementsList
+              role="buyer"
+              agreements={agreementsState.agreements}
+              isLoading={agreementsState.isLoading}
+              error={agreementsState.error}
+              busyId={agreementsState.busyId}
+              isDark={isDark}
+              onRetry={() => void agreementsState.reload()}
+              onAction={agreementsState.handleAction}
+            />
+          </View>
+        ) : null}
       </ScrollView>
 
       <AgreementRequestSheet
@@ -427,6 +487,16 @@ export default function BuyerExploreScreen() {
         onClose={() => setAgreementListing(null)}
         onSent={handleAgreementSent}
       />
+      <BuyerOrderRequestSheet
+        key={orderListing?.id ?? 'no-order'}
+        visible={!!orderListing}
+        listing={orderListing}
+        isDark={isDark}
+        isSubmitting={isPlacingOrder}
+        onClose={() => setOrderListing(null)}
+        onSubmit={handlePlaceOrder}
+      />
+      {agreementsState.modal}
     </SafeAreaView>
   );
 }
@@ -469,6 +539,32 @@ const styles = StyleSheet.create({
     fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
     letterSpacing: 0.2,
   },
+  marketplaceTabs: {
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: '#E8E5DB',
+    padding: 4,
+    borderRadius: 16,
+    marginBottom: 16,
+  },
+  marketplaceTabsDark: { backgroundColor: '#18271C' },
+  marketplaceTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 42,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+  },
+  marketplaceTabActive: { backgroundColor: '#3E6142' },
+  marketplaceTabText: { fontSize: 11.5, fontWeight: '700', color: '#526B56', textAlign: 'center' },
+  marketplaceTabTextActive: { color: '#FFFFFF' },
+  marketSectionHeading: { marginBottom: 14 },
+  marketSectionTitle: { fontSize: 19, fontWeight: '800', color: '#162F1B' },
+  marketSectionSubtitle: { fontSize: 12.5, color: '#65796A', lineHeight: 18, marginTop: 3 },
+  agreementsSection: { marginTop: 8 },
 
   /* 2. Search Bar */
   searchContainer: {

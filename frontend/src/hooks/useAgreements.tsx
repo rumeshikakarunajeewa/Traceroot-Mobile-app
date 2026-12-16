@@ -122,6 +122,8 @@ export function useAgreements({ role, userId, isDark, onStockChanged }: Options)
           'Accept agreement?',
           `You agree to deliver ${summary} for LKR ${formatAmount(agreement.total)} by ${formatAgreementDate(
             agreement.deliveryDate
+          )}, within the agreement period ${formatAgreementDate(agreement.startDate)} to ${formatAgreementDate(
+            agreement.endDate
           )}. This quantity will be reserved from your listing.`,
           'Accept',
           false,

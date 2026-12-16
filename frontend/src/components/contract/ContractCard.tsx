@@ -111,6 +111,12 @@ export function ContractCard({ agreement, role, isDark, busy, onAction }: Props)
       </View>
 
       <View style={[styles.terms, isDark && styles.termsDark]}>
+        <TermRow
+          icon="calendar"
+          label="Agreement period"
+          value={`${formatAgreementDate(agreement.startDate)} – ${formatAgreementDate(agreement.endDate)}`}
+          isDark={isDark}
+        />
         <TermRow icon="calendar" label="Delivery" value={formatAgreementDate(agreement.deliveryDate)} isDark={isDark} />
         {agreement.deliveryLocation ? (
           <TermRow icon="map-pin" label="Location" value={agreement.deliveryLocation} isDark={isDark} />
