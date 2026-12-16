@@ -18,6 +18,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '../../src/hooks/useAuth';
+import { CancellationControl } from '../../src/components/buyback/CancellationControl';
+import {
+  cancellationService,
+  CancellationRequest,
+} from '../../src/services/cancellation.service';
 import {
   BuybackProgram,
   BuybackProjectApplication,
@@ -33,12 +38,14 @@ const SERIF_FONT = Platform.select({
 function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: string }) {
   const [projects, setProjects] = useState<BuybackProgram[]>([]);
   const [applications, setApplications] = useState<BuybackProjectApplication[]>([]);
+  const [cancellationRequests, setCancellationRequests] = useState<Record<string, CancellationRequest>>({});
   const [activeTab, setActiveTab] = useState<'applied' | 'available'>('available');
   const [selectedProject, setSelectedProject] = useState<BuybackProgram | null>(null);
   const [requestedQuantity, setRequestedQuantity] = useState('');
   const [applicationNotes, setApplicationNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [cancellingApplicationId, setCancellingApplicationId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const request = React.useRef(0);
   const refresh = useCallback(async () => {
@@ -49,9 +56,14 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
         contractsService.getActiveBuybackProjects(),
         contractsService.getFarmerBuybackProjectApplications(farmerId),
       ]);
+      const requests = await cancellationService.getLatestRequests(
+        'application',
+        farmerApplications.map((application) => application.id)
+      );
       if (id !== request.current) return;
       setProjects(rows);
       setApplications(farmerApplications);
+      setCancellationRequests(requests);
       setFailed(false);
     } catch {
       if (id === request.current) setFailed(true);
@@ -68,11 +80,44 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
     const reload = () => void refresh();
     const stopProjects = contractsService.subscribeToPrograms(farmerId, reload);
     const stopApplications = contractsService.subscribeToProjectApplications(farmerId, reload);
+    const stopCancellations = cancellationService.subscribe(reload);
     return () => {
       stopProjects();
       stopApplications();
+      stopCancellations();
     };
   }, [farmerId, refresh]);
+
+  const cancelPendingApplication = (application: BuybackProjectApplication) => {
+    Alert.alert(
+      'Cancel project selection?',
+      `Cancel your selection for ${application.cropName || 'this project'}?`,
+      [
+        { text: 'Keep project', style: 'cancel' },
+        {
+          text: 'Cancel selection',
+          style: 'destructive',
+          onPress: async () => {
+            setCancellingApplicationId(application.id);
+            try {
+              const result = await contractsService.cancelFarmerBuybackProjectApplication(application.id);
+              if (!result.success) {
+                Alert.alert('Could not cancel project', result.error || 'Please try again.');
+                return;
+              }
+              await refresh();
+              Alert.alert('Project selection cancelled', 'Your project selection has been cancelled.');
+            } catch (error) {
+              console.warn('[FarmerBuybacks] Failed to cancel project application:', error);
+              Alert.alert('Could not cancel project', 'Please try again.');
+            } finally {
+              setCancellingApplicationId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const submitApplication = async () => {
     if (!selectedProject) return;
@@ -248,6 +293,37 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
                 </Text>
                 {item.projectNotes ? <Text style={detail}>Project details · {item.projectNotes}</Text> : null}
                 {item.notes ? <Text style={detail}>Your note · {item.notes}</Text> : null}
+                {item.status === 'pending' ? (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    disabled={cancellingApplicationId === item.id}
+                    onPress={() => cancelPendingApplication(item)}
+                    style={[styles.cancelProjectButton, cancellingApplicationId === item.id && styles.projectApplyButtonDisabled]}
+                  >
+                    {cancellingApplicationId === item.id ? (
+                      <ActivityIndicator size="small" color="#B91C1C" />
+                    ) : (
+                      <Text style={styles.cancelProjectButtonText}>Cancel Project</Text>
+                    )}
+                  </TouchableOpacity>
+                ) : item.status === 'agreement_sent' || cancellationRequests[item.id] ? (
+                  <View>
+                    {item.status === 'agreement_sent' ? (
+                      <Text style={detail}>Accepted · cancelling requires admin approval.</Text>
+                    ) : null}
+                    <CancellationControl
+                      targetType="application"
+                      targetId={item.id}
+                      targetLabel={item.cropName || 'buyback project'}
+                      request={cancellationRequests[item.id]}
+                      currentUserId={farmerId}
+                      isDark={isDark}
+                      onChanged={() => void refresh()}
+                    />
+                  </View>
+                ) : (
+                  <Text style={detail}>Project selection cancelled.</Text>
+                )}
               </View>
             )}
           />
@@ -483,6 +559,16 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: '#1E462C',
   },
+  cancelProjectButton: {
+    minHeight: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    backgroundColor: '#FFF5F5',
+  },
+  cancelProjectButtonText: { color: '#B91C1C', fontSize: 13, fontWeight: '700' },
   projectApplyButtonDisabled: { opacity: 0.55 },
   projectApplyButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   projectModalOverlay: {

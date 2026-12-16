@@ -185,7 +185,9 @@ export function CancellationControl({
         <Text style={styles.requestBtnText}>Request cancellation</Text>
       </TouchableOpacity>
       <Text style={[styles.hint, { color: muted }]}>
-        This {targetType} has started, so cancelling needs admin approval.
+        {targetType === 'application'
+          ? 'This application has been accepted, so cancelling needs admin approval.'
+          : `This ${targetType} has started, so cancelling needs admin approval.`}
         {approvalNote ? ` ${approvalNote}` : ''}
       </Text>
 

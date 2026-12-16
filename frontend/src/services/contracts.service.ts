@@ -55,6 +55,7 @@ export interface BuybackProjectApplication {
   supplierProvince?: string;
   supplierPhone?: string;
   supplierAvatar?: string;
+  status: 'pending' | 'agreement_sent' | 'cancelled';
   requestedQuantity: number;
   notes?: string;
   createdAt: string;
@@ -143,6 +144,7 @@ class ContractsService {
         supplier_id,
         farmer_id,
         requested_quantity,
+        status,
         notes,
         created_at,
         program:buyback_programs!buyback_project_applications_program_id_fkey(
@@ -208,6 +210,7 @@ class ContractsService {
       if (!this.isValidUuid(params.programId) || !this.isValidUuid(params.farmerId)) {
         return { success: false, error: 'A valid project and farmer account are required.' };
       }
+
       if (!Number.isFinite(params.requestedQuantity) || params.requestedQuantity <= 0) {
         return { success: false, error: 'Requested quantity must be greater than zero.' };
       }
@@ -223,7 +226,7 @@ class ContractsService {
           requested_quantity: params.requestedQuantity,
           notes: params.notes?.trim() || null,
         })
-        .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, created_at')
+        .select('id, program_id, supplier_id, farmer_id, requested_quantity, status, notes, created_at')
         .single();
 
       if (error || !data) {
@@ -245,6 +248,20 @@ class ContractsService {
     }
   }
 
+  async cancelFarmerBuybackProjectApplication(
+    applicationId: string
+  ): Promise<{ success: boolean; error?: string }> {
+    if (!this.isValidUuid(applicationId)) {
+      return { success: false, error: 'A valid project application is required.' };
+    }
+
+    const { error } = await supabase.rpc('cancel_farmer_buyback_project_application', {
+      p_application_id: applicationId,
+    });
+    if (error) return { success: false, error: error.message };
+    return { success: true };
+  }
+
   async getSupplierBuybackProjectApplications(
     supplierId: string
   ): Promise<BuybackProjectApplication[]> {
@@ -258,6 +275,7 @@ class ContractsService {
         supplier_id,
         farmer_id,
         requested_quantity,
+        status,
         notes,
         created_at,
         farmer:profiles!buyback_project_applications_farmer_id_fkey(
@@ -275,6 +293,7 @@ class ContractsService {
         )
       `)
       .eq('supplier_id', supplierId)
+      .neq('status', 'cancelled')
       .order('created_at', { ascending: false });
     if (error) throw error;
 
@@ -511,6 +530,7 @@ class ContractsService {
       programId: row.program_id,
       supplierId: row.supplier_id,
       farmerId: row.farmer_id,
+      status: row.status || 'pending',
       requestedQuantity: Number(row.requested_quantity) || 0,
       notes: row.notes || undefined,
       createdAt: row.created_at,
