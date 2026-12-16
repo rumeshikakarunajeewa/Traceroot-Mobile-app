@@ -138,7 +138,7 @@ export default function SupplierBuybackScreen() {
     };
   }, [programs, projectApplications]);
 
-  // ── Program Navigation & Publish Actions ─────────────────────────
+  // ── Project Navigation & Publish Actions ─────────────────────────
 
   const openCreateProgramScreen = () => {
     try {
@@ -177,11 +177,11 @@ export default function SupplierBuybackScreen() {
         prev.map((p) => (p.id === res.program!.id ? res.program! : p))
       );
       Alert.alert(
-        'Program Published',
+        'Project Published',
         `${program.cropName} (${program.programCode}) is now visible to farmers. Farmers can select this project.`
       );
     } else {
-      Alert.alert('Publish Failed', res.error || 'Could not publish this draft program.');
+      Alert.alert('Publish Failed', res.error || 'Could not publish this draft project.');
     }
   };
 
@@ -246,7 +246,7 @@ export default function SupplierBuybackScreen() {
               </View>
               <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
                 {' '}
-                Programs
+                Projects
               </Text>
             </View>
           </View>
@@ -340,7 +340,7 @@ export default function SupplierBuybackScreen() {
         {/* ── 4. Section Header ───────────────────────────────────── */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
-            Your Programs
+            Your Projects
           </Text>
 
           <TouchableOpacity
@@ -509,10 +509,10 @@ export default function SupplierBuybackScreen() {
                 color={isDark ? '#4ADE80' : '#2D5E3A'}
               />
               <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
-                No buy-back programs yet
+                No buyback projects yet
               </Text>
               <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
-                Launch a seed-to-harvest buy-back program with guaranteed pricing and input
+                Launch a seed-to-harvest buyback project with guaranteed pricing and input
                 packages for partner farmers.
               </Text>
               <TouchableOpacity
@@ -520,7 +520,7 @@ export default function SupplierBuybackScreen() {
                 onPress={openCreateProgramScreen}
                 style={styles.emptyPrimaryBtn}
               >
-                <Text style={styles.emptyPrimaryBtnText}>Create Buy-Back Program</Text>
+                <Text style={styles.emptyPrimaryBtnText}>Create Buy-Back Project</Text>
               </TouchableOpacity>
             </View>
           )
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  // ── Program Cards ────────────────────────────────────────────────
+  // ── Project Cards ────────────────────────────────────────────────
   programCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,

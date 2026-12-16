@@ -28,7 +28,7 @@ class ProfilesService {
    * Fetch real buyer profile from Supabase tables:
    * - public.profiles (shared base)
    * - public.buyer_profiles (role-specific)
-   * - counts from buyer_orders and contracts
+   * - counts from buyer_orders
    */
   async getBuyerProfile(userId: string): Promise<BuyerProfile | null> {
     try {
@@ -54,14 +54,10 @@ class ProfilesService {
         console.warn('Error fetching buyer_profiles:', buyerError.message);
       }
 
-      // 3. Fetch real live order, contract, and rating counts
-      const [ordersRes, contractsRes, ratingSummary] = await Promise.all([
+      // 3. Fetch real live order and rating counts
+      const [ordersRes, ratingSummary] = await Promise.all([
         supabase
           .from('buyer_orders')
-          .select('id', { count: 'exact', head: true })
-          .eq('buyer_id', userId),
-        supabase
-          .from('contracts')
           .select('id', { count: 'exact', head: true })
           .eq('buyer_id', userId),
         ratingsService.getUserRatingSummary(userId),
@@ -105,7 +101,6 @@ class ProfilesService {
         longitude,
         bio,
         ordersCount: ordersRes.count || 0,
-        contractsCount: contractsRes.count || 0,
         kgSourced: '0 kg',
         trustScore: buyerProfile?.trust_score ?? 85,
         trustScoreLabel: buyerProfile?.trust_score_label || 'Verified Buyer',

@@ -508,10 +508,10 @@ export default function FarmerMarketplaceScreen() {
 
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel="Review buyer contract farming agreements"
-          accessibilityHint="Open buyer offers to agree on crop quantity, price, and delivery terms"
+          accessibilityLabel="Browse supplier buyback projects"
+          accessibilityHint="View project prices and apply to a supplier"
           activeOpacity={0.88}
-          onPress={() => router.push('/(farmer)/buybacks?tab=agreements')}
+          onPress={() => router.push('/(farmer)/buybacks')}
           style={[styles.contractFarmingCard, isDark && styles.cardDark]}
         >
           <View style={[styles.contractFarmingIcon, isDark && styles.contractFarmingIconDark]}>
@@ -523,13 +523,13 @@ export default function FarmerMarketplaceScreen() {
           </View>
           <View style={styles.contractFarmingCopy}>
             <Text style={[styles.contractFarmingTitle, isDark && styles.textDark]}>
-              Contract farming
+              Buyback projects
             </Text>
             <Text style={[styles.contractFarmingDescription, isDark && styles.mutedDark]}>
-              Agree on crop quantity, price, and delivery with buyers before harvest.
+              Browse supplier projects and apply for the quantity you can grow.
             </Text>
             <Text style={[styles.contractFarmingLink, isDark && styles.accentDark]}>
-              Review buyer agreements
+              View projects
             </Text>
           </View>
           <Feather name="chevron-right" size={20} color={isDark ? '#98B39B' : '#5D7A65'} />

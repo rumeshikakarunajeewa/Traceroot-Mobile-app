@@ -3,7 +3,7 @@ import { uniqueChannelName } from '../lib/realtimeChannelName';
 import { authService } from './auth.service';
 
 export type RatableRole = 'farmer' | 'buyer' | 'supplier';
-export type RatingContextType = 'buyer_order' | 'supplier_order' | 'buyback_agreement' | 'direct';
+export type RatingContextType = 'buyer_order' | 'supplier_order' | 'direct';
 
 export interface UserRatingItem {
   id: string;

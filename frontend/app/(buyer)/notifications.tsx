@@ -137,8 +137,6 @@ export default function BuyerNotificationsScreen() {
         pathname: '/(buyer)/orders/[id]',
         params: { id: notification.ref_key },
       });
-    } else if (notification.type === 'contract') {
-      router.push('/(buyer)/contracts');
     } else if (notification.type === 'message') {
       if (notification.ref_key) {
         router.push({
@@ -223,7 +221,7 @@ export default function BuyerNotificationsScreen() {
               You&apos;re all caught up
             </Text>
             <Text style={[styles.emptyBody, { color: theme.secondary }]}>
-              Order and contract updates will appear here.
+              Order updates will appear here.
             </Text>
           </View>
         ) : (

@@ -1,5 +1,4 @@
 // src/components/buyback/CancellationControl.tsx
-// Request-cancellation control for a started buy-back agreement or program.
 // Shows the latest request's state (waiting for admin, rejected, approved) and
 // lets the farmer / supplier send a request with a reason or withdraw their own.
 
@@ -29,7 +28,6 @@ const MIN_REASON = 10;
 interface Props {
   targetType: CancellationTargetType;
   targetId: string;
-  /** e.g. "agreement BB-0005" or "program BB-003 (Tomato)". */
   targetLabel: string;
   /** Latest request for this target, if any. */
   request?: CancellationRequest;

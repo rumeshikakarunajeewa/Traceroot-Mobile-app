@@ -141,9 +141,7 @@ export default function AdminCancellationsScreen() {
       Alert.alert(
         decision.kind === 'approve' ? 'Cancellation approved' : 'Cancellation rejected',
         decision.kind === 'approve'
-          ? r.targetType === 'program'
-            ? `Program ${r.targetCode} is closed and ${res.agreementsCancelled ?? 0} agreement(s) were cancelled.`
-            : `Agreement ${r.targetCode} is cancelled.`
+          ? `Project ${r.targetCode} is closed.`
           : `${r.targetCode} stays active. The ${r.requesterRole} can see your reason.`
       );
       void load();
@@ -187,7 +185,7 @@ export default function AdminCancellationsScreen() {
         <View style={[styles.liveBadge, { backgroundColor: isDark ? '#1C3122' : '#E8F5E9' }]}>
           <View style={[styles.liveDot, isLive && styles.liveDotOn]} />
           <Text style={[styles.liveText, { color: isDark ? '#A2BBA6' : '#2E5E3A' }]}>
-            {isLive ? 'Live' : 'Connecting…'} · Started agreements and programs can only be cancelled with your approval
+            {isLive ? 'Live' : 'Connecting…'} · Started projects can only be cancelled with your approval
           </Text>
         </View>
 
@@ -229,20 +227,19 @@ export default function AdminCancellationsScreen() {
         ) : (
           visible.map((r) => {
             const st = STATUS_STYLE[r.status];
-            const isProgram = r.targetType === 'program';
             return (
               <View key={r.id} style={[styles.card, { backgroundColor: card }]}>
                 <View style={styles.cardTop}>
-                  <View style={[styles.typeIcon, { backgroundColor: isProgram ? '#EDE9FE' : '#E0F2FE' }]}>
+                  <View style={[styles.typeIcon, { backgroundColor: '#EDE9FE' }]}>
                     <MaterialCommunityIcons
-                      name={isProgram ? 'sprout-outline' : 'handshake-outline'}
+                      name="sprout-outline"
                       size={18}
-                      color={isProgram ? '#6D28D9' : '#0369A1'}
+                      color="#6D28D9"
                     />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.cardTitle, { color: main }]}>
-                      {isProgram ? 'Program' : 'Agreement'} {r.targetCode} · {r.cropName}
+                      Project {r.targetCode} · {r.cropName}
                     </Text>
                     <Text style={[styles.cardSub, { color: muted }]}>
                       {r.requestCode} · {when(r.createdAt)}
@@ -259,19 +256,10 @@ export default function AdminCancellationsScreen() {
                   </Text>
                   <Text style={[styles.detail, { color: muted }]}>
                     Supplier: {r.supplierName}
-                    {r.farmerName ? `  ·  Farmer: ${r.farmerName}` : ''}
                   </Text>
-                  {isProgram ? (
                     <Text style={[styles.detail, { color: muted }]}>
-                      {r.programActiveAgreements} accepted agreement(s) · {lkr(r.programValue)} committed ·{' '}
                       {lkr(r.price)}/{r.unit}
                     </Text>
-                  ) : (
-                    <Text style={[styles.detail, { color: muted }]}>
-                      {r.quantity?.toLocaleString()} {r.unit} at {lkr(r.price)}/{r.unit} · {lkr(r.value)}
-                      {r.deadline ? ` · due ${r.deadline}` : ''}
-                    </Text>
-                  )}
                   <Text style={[styles.detail, { color: muted }]}>Current status: {r.targetStatus}</Text>
                 </View>
 
@@ -323,9 +311,7 @@ export default function AdminCancellationsScreen() {
               </Text>
               <Text style={[styles.sheetText, { color: muted }]}>
                 {decision.kind === 'approve'
-                  ? decision.request.targetType === 'program'
-                    ? `Program ${decision.request.targetCode} will be closed and its ${decision.request.programOpenAgreements} open agreement(s) cancelled. This cannot be undone.`
-                    : `Agreement ${decision.request.targetCode} between ${decision.request.supplierName} and ${decision.request.farmerName ?? 'the farmer'} will be cancelled. This cannot be undone.`
+                  ? `Project ${decision.request.targetCode} will be closed. This cannot be undone.`
                   : `${decision.request.targetCode} stays active. Tell the ${decision.request.requesterRole} why.`}
               </Text>
               <TextInput

@@ -84,7 +84,7 @@ const STAT_LABELS: Record<string, string> = {
   sales_value: 'Sales (delivered)',
   input_orders: 'Input orders',
   input_orders_open: 'Open input orders',
-  buyback_agreements: 'Buy-back agreements',
+  buyback_project_applications: 'Project applications',
   buyback_programs: 'Buy-back programs',
   enrolled_farmers: 'Enrolled farmers',
   orders_total: 'Orders placed',

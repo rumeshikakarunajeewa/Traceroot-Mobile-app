@@ -11,7 +11,7 @@ import { supabase } from '../lib/supabase';
 import {
   adminService,
   AdminAuditLogItem,
-  AdminContractItem,
+  AdminProjectItem,
   AdminOverviewSnapshot,
   DisputeItem,
   VerificationRequestItem,
@@ -25,7 +25,7 @@ interface SystemReportData {
   report: AdminReportData;
   roleProcesses: any | null;
   members: { total: number; farmers: number; buyers: number; suppliers: number; verified: number; joinedLast7Days: number } | null;
-  contracts: AdminContractItem[];
+  projects: AdminProjectItem[];
   disputes: DisputeItem[];
   pendingVerifications: VerificationRequestItem[];
   auditLogs: AdminAuditLogItem[];
@@ -69,7 +69,7 @@ async function collectData(period: ReportPeriod): Promise<SystemReportData> {
     adminReportsService.getReport(period),
   ]);
 
-  const [roleProcesses, members, contracts, disputes, pendingVerifications, auditLogs] = await Promise.all([
+  const [roleProcesses, members, projects, disputes, pendingVerifications, auditLogs] = await Promise.all([
     optional('Role pipelines', unavailable, async () => {
       const { data, error } = await supabase.rpc('admin_role_processes', {
         p_since: startOfToday.toISOString(),
@@ -79,7 +79,7 @@ async function collectData(period: ReportPeriod): Promise<SystemReportData> {
       return data as any;
     }, null),
     optional('Member counts', unavailable, async () => (await adminService.getMembers({ limit: 1 })).counts, null),
-    adminService.getContracts(),
+    adminService.getBuybackProjects(),
     adminService.getDisputes('all'),
     adminService.getVerificationRequests('pending'),
     adminService.getAdminAuditLogs(15),
@@ -91,7 +91,7 @@ async function collectData(period: ReportPeriod): Promise<SystemReportData> {
     report,
     roleProcesses,
     members,
-    contracts,
+    projects,
     disputes,
     pendingVerifications,
     auditLogs,
@@ -142,13 +142,10 @@ function buildHtml(d: SystemReportData): string {
   const maxBucket = Math.max(1, ...r.activity.map((b) => b.records));
   const followUps = r.regions.filter((g) => g.compliance !== null && g.compliance < COMPLIANCE_FOLLOW_UP);
   const openDisputes = d.disputes.filter((x) => x.status === 'open' || x.status === 'under_investigation');
-  const contractsByStatus = d.contracts.reduce<Record<string, number>>((acc, c) => {
+  const projectsByStatus = d.projects.reduce<Record<string, number>>((acc, c) => {
     acc[c.status] = (acc[c.status] ?? 0) + 1;
     return acc;
   }, {});
-  const activeCommitment = d.contracts
-    .filter((c) => c.status === 'active')
-    .reduce((t, c) => t + c.totalCommitment, 0);
 
   const changeText =
     r.changePercent === null ? 'no comparable previous period' : `${r.changePercent >= 0 ? '+' : ''}${r.changePercent}% vs previous period`;
@@ -175,7 +172,7 @@ function buildHtml(d: SystemReportData): string {
           ['Listed for sale', num(rp.farmers?.listed)],
           ['Sold / contracted', num(rp.farmers?.sold)],
           ['Orders to fulfil', num(rp.farmers?.incoming_orders)],
-          ['Buy-back offers pending', num(rp.farmers?.buyback_offers)],
+          ['Project applications', num(rp.farmers?.project_applications)],
         ],
         ''
       )}
@@ -200,8 +197,8 @@ function buildHtml(d: SystemReportData): string {
           ['Catalogue items out of stock', num(rp.suppliers?.catalogue_out)],
           ['Input orders new / packing', `${num(rp.suppliers?.orders_new)} / ${num(rp.suppliers?.orders_packing)}`],
           ['Input orders completed / declined', `${num(rp.suppliers?.orders_completed)} / ${num(rp.suppliers?.orders_declined)}`],
-          ['Active buy-back programs', num(rp.suppliers?.programs_active)],
-          ['Farmers enrolled in programs', num(rp.suppliers?.enrolled_farmers)],
+          ['Active buyback projects', num(rp.suppliers?.programs_active)],
+          ['Farmer applications to active projects', num(rp.suppliers?.enrolled_farmers)],
         ],
         ''
       )}`
@@ -259,7 +256,7 @@ function buildHtml(d: SystemReportData): string {
       { label: 'Cultivation records', value: num(s.records) },
       { label: 'Records today', value: num(s.recordsToday) },
       { label: 'Active journeys', value: num(s.activeJourneys) },
-      { label: 'Contracts active', value: num(s.activeContracts) },
+      { label: 'Active projects', value: num(s.activeProjects) },
       { label: 'Harvests listed', value: num(s.listedHarvests) },
     ])}
     ${
@@ -346,24 +343,24 @@ function buildHtml(d: SystemReportData): string {
   </section>
 
   <section>
-    <h2>8. Buy-back contracts</h2>
-    <p class="note">${Object.entries(contractsByStatus)
+    <h2>8. Buy-back projects</h2>
+    <p class="note">${Object.entries(projectsByStatus)
       .map(([st, n]) => `${esc(humanize(st))}: ${num(n)}`)
-      .join(' · ') || 'No contracts.'}${activeCommitment > 0 ? ` · Active commitment ${lkr(activeCommitment)}` : ''}</p>
+      .join(' · ') || 'No projects.'}</p>
     ${table(
-      ['Code', 'Crop', 'Supplier → Farmer', 'Quantity', 'Value', 'Status'],
-      d.contracts.slice(0, 25).map((c) => [
-        esc(c.agreementCode),
+      ['Code', 'Crop', 'Supplier', 'Target (kg)', 'Unit price', 'Status'],
+      d.projects.slice(0, 25).map((c) => [
+        esc(c.programCode),
         esc(c.cropName),
-        `${esc(c.supplierName)} → ${esc(c.farmerName)}`,
-        `${num(c.targetQuantity)} ${esc(c.unit)}`,
-        lkr(c.totalCommitment),
+        esc(c.supplierName),
+        num(c.expectedVolumeKg),
+        `${lkr(c.buybackPrice)}/${esc(c.unit)}`,
         esc(humanize(c.status)),
       ]),
-      'No buy-back contracts.',
+      'No buy-back projects.',
       3
     )}
-    ${d.contracts.length > 25 ? `<p class="note">Showing the 25 most recent of ${num(d.contracts.length)} contracts.</p>` : ''}
+    ${d.projects.length > 25 ? `<p class="note">Showing the 25 most recent of ${num(d.projects.length)} projects.</p>` : ''}
   </section>
 
   <section>

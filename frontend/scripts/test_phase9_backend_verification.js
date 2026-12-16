@@ -104,7 +104,7 @@ runTest('All 10 core domain tables have RLS enabled in migration 011', () => {
   const expectedRlsTables = [
     'orders',
     'order_items',
-    'buyback_agreements',
+    'buyback_project_applications',
     'contract_milestones',
     'custom_stage_activities',
     'activity_applicability',
