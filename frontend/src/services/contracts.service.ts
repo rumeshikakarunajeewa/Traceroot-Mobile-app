@@ -96,10 +96,17 @@ export type BuybackAgreementStatus =
   | 'rejected'
   | 'cancelled';
 
+export type AgreementInitiatorRole = 'supplier' | 'buyer';
+
 export interface BuybackAgreement {
   id: string;
   agreementCode: string;
   programId?: string;
+  /**
+   * Who offered the agreement to the farmer. For 'buyer' agreements the
+   * supplier* fields below describe the buyer (the offering party).
+   */
+  initiatorRole: AgreementInitiatorRole;
   supplierId: string;
   supplierName: string;
   supplierCompany?: string;
@@ -563,8 +570,14 @@ class ContractsService {
   private async enrichSupplierMetadata(
     agreements: BuybackAgreement[]
   ): Promise<BuybackAgreement[]> {
+    // Buyer-offered agreements have no supplier profile to enrich from
     const supplierIds = Array.from(
-      new Set(agreements.map((a) => a.supplierId).filter((id) => this.isValidUuid(id)))
+      new Set(
+        agreements
+          .filter((a) => a.initiatorRole !== 'buyer')
+          .map((a) => a.supplierId)
+          .filter((id) => this.isValidUuid(id))
+      )
     );
     if (supplierIds.length === 0) return agreements;
 
@@ -619,6 +632,7 @@ class ContractsService {
         .select(`
           id,
           agreement_code,
+          initiator_role,
           program_id,
           supplier_id,
           farmer_id,
@@ -698,6 +712,7 @@ class ContractsService {
         .select(`
           id,
           agreement_code,
+          initiator_role,
           program_id,
           supplier_id,
           farmer_id,
@@ -768,7 +783,7 @@ class ContractsService {
       } = params;
 
       if (!supplierId || !farmerId) {
-        return { success: false, error: 'Supplier ID and Farmer ID required' };
+        return { success: false, error: 'Both parties are required to create an agreement.' };
       }
       if (typeof cropName !== 'string' || !cropName.trim()) {
         return { success: false, error: 'Crop name is required' };
@@ -782,7 +797,7 @@ class ContractsService {
         return { success: false, error: 'Quantity and price must be greater than zero' };
       }
       if (supplierId === farmerId) {
-        return { success: false, error: 'A supplier cannot create an agreement with themselves.' };
+        return { success: false, error: 'You cannot create an agreement with yourself.' };
       }
 
       const insertPayload: Record<string, any> = {
@@ -974,8 +989,73 @@ class ContractsService {
     };
   }
 
+  /** Distinct crop names a farmer is growing or has listed, for quick selection. */
+  async getFarmerCropNames(farmerId: string): Promise<string[]> {
+    if (!this.isValidUuid(farmerId)) return [];
+    const { data, error } = await supabase
+      .from('harvests')
+      .select('crop_name')
+      .eq('farmer_id', farmerId)
+      .order('created_at', { ascending: false })
+      .limit(30);
+    if (error || !data) return [];
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const row of data) {
+      const name = (row.crop_name || '').trim();
+      if (name && !seen.has(name.toLowerCase())) {
+        seen.add(name.toLowerCase());
+        names.push(name);
+      }
+    }
+    return names;
+  }
+
   /**
-   * Fetch active cultivation / buyback agreements for a Buyer.
+   * One agreement the buyer offered to a farmer, with the farmer's details.
+   * Returns null if it does not exist or does not belong to this buyer.
+   */
+  async getBuyerAgreementById(
+    agreementId: string,
+    buyerId: string
+  ): Promise<BuybackAgreement | null> {
+    if (!this.isValidUuid(agreementId) || !buyerId) return null;
+    const { data, error } = await supabase
+      .from('buyback_agreements')
+      .select(`
+        id,
+        agreement_code,
+        initiator_role,
+        program_id,
+        supplier_id,
+        farmer_id,
+        crop_name,
+        target_quantity,
+        unit,
+        agreed_price,
+        total_commitment,
+        deadline,
+        status,
+        notes,
+        created_at,
+        profiles!buyback_agreements_farmer_id_fkey (
+          id,
+          full_name,
+          farm_name,
+          district,
+          province,
+          avatar_url
+        )
+      `)
+      .eq('id', agreementId)
+      .eq('supplier_id', buyerId)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? this.mapDbRowToBuyback(data, 'farmer') : null;
+  }
+
+  /**
+   * Agreements a Buyer has offered to farmers (all statuses), newest first.
    */
   async getBuyerContracts(buyerId: string): Promise<ActiveContractItem[]> {
     try {
@@ -1001,17 +1081,19 @@ class ContractsService {
           profiles!buyback_agreements_farmer_id_fkey (
             id,
             full_name,
-            farm_name
+            farm_name,
+            district,
+            avatar_url
           )
         `)
-        .or(`supplier_id.eq.${buyerId},farmer_id.eq.${buyerId}`)
+        .eq('supplier_id', buyerId)
         .order('created_at', { ascending: false });
 
       if (error || !data) {
         return [];
       }
 
-      return data.map((d: any) => {
+      return data.map((d: any): ActiveContractItem => {
         const cropName = d.crop_name || 'Produce';
         const formattedMonth = d.deadline
           ? new Date(d.deadline).toLocaleDateString('en-US', {
@@ -1019,9 +1101,9 @@ class ContractsService {
               year: 'numeric',
             })
           : 'TBD';
-        const isPending = d.status === 'pending';
-        const farmerDisplayName =
-          d.profiles?.full_name || d.profiles?.farm_name || '';
+        const profile = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
+        const farmerDisplayName = profile?.full_name || profile?.farm_name || 'Farmer';
+        const rawStatus = (d.status as BuybackAgreementStatus) || 'pending';
 
         return {
           id: d.id,
@@ -1029,22 +1111,30 @@ class ContractsService {
           cropName,
           farmingType: this.inferFarmingType(cropName, d.notes),
           quantityKg: Number(d.target_quantity) || 0,
-          farmerName: farmerDisplayName || (isPending ? '' : 'Verified Farmer'),
-          farmerStatusText:
-            !farmerDisplayName && isPending ? 'Matching farmers...' : undefined,
-          dueDate: d.deadline ? `Due ${formattedMonth}` : 'In Progress',
+          unit: d.unit || 'kg',
+          farmerId: d.farmer_id,
+          farmerName: farmerDisplayName,
+          farmerStatusText: rawStatus === 'pending' ? 'Awaiting farmer response' : undefined,
+          dueDate: d.deadline ? `Due ${formattedMonth}` : 'No delivery date',
           deliveryMonth: formattedMonth,
           progressPercentage:
-            d.status === 'fulfilled' ? 100 : d.status === 'active' ? 60 : 0,
+            rawStatus === 'fulfilled' ? 100 : rawStatus === 'active' ? 60 : 0,
           status:
-            d.status === 'fulfilled'
+            rawStatus === 'fulfilled'
               ? 'Completed'
-              : d.status === 'active'
+              : rawStatus === 'active'
                 ? 'In Progress'
-                : 'Pending',
+                : rawStatus === 'rejected'
+                  ? 'Declined'
+                  : rawStatus === 'cancelled'
+                    ? 'Withdrawn'
+                    : 'Pending',
+          rawStatus,
           coverImageUrl: this.getCropCoverUrl(cropName),
           notes: d.notes || undefined,
           agreedPrice: Number(d.agreed_price) || undefined,
+          totalCommitment: Number(d.total_commitment) || undefined,
+          createdAt: d.created_at,
         };
       });
     } catch {
@@ -1116,15 +1206,20 @@ class ContractsService {
     const qty = Number(row.target_quantity) || 0;
     const price = Number(row.agreed_price) || 0;
     const locationText = profile?.district || profile?.province || undefined;
+    const initiatorRole: AgreementInitiatorRole =
+      row.initiator_role === 'buyer' ? 'buyer' : 'supplier';
 
     return {
       id: row.id,
       agreementCode: row.agreement_code || `BB-${row.id.substring(0, 4).toUpperCase()}`,
       programId: row.program_id || undefined,
+      initiatorRole,
       supplierId: row.supplier_id,
       supplierName:
         counterparty === 'supplier'
-          ? profile?.farm_name || profile?.full_name || 'Verified Supplier'
+          ? initiatorRole === 'buyer'
+            ? profile?.full_name || profile?.farm_name || 'Buyer'
+            : profile?.farm_name || profile?.full_name || 'Verified Supplier'
           : 'AgriSupply Co.',
       supplierDistrict: counterparty === 'supplier' ? locationText : undefined,
       supplierAvatar: counterparty === 'supplier' ? profile?.avatar_url : undefined,

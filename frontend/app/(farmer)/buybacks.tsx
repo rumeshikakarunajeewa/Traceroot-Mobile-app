@@ -417,7 +417,25 @@ export default function FarmerBuybacksScreen() {
     );
   }, [agreements, activeFilter]);
 
+  const openOfferChat = (agreement: BuybackAgreement) => {
+    router.push({
+      pathname: '/(farmer)/messages/[userId]',
+      params: {
+        userId: agreement.supplierId,
+        name: agreement.supplierName,
+        category: 'Request',
+        role: agreement.initiatorRole,
+        avatar: agreement.supplierAvatar || '',
+      },
+    } as any);
+  };
+
   const handleOpenSupplierView = (agreement: BuybackAgreement) => {
+    // Buyers have no supplier page: open a chat with them instead
+    if (agreement.initiatorRole === 'buyer') {
+      openOfferChat(agreement);
+      return;
+    }
     if (!agreement.supplierId) {
       Alert.alert(
         'Supplier Unavailable',
@@ -701,6 +719,7 @@ export default function FarmerBuybacksScreen() {
             const isAccepted =
               agreement.status === 'active' || agreement.status === 'fulfilled';
             const isBusy = updatingId === agreement.id;
+            const isBuyerOffer = agreement.initiatorRole === 'buyer';
 
             const webKeyProps: Record<string, any> =
               Platform.OS === 'web'
@@ -719,8 +738,12 @@ export default function FarmerBuybacksScreen() {
                 key={agreement.id}
                 accessible
                 accessibilityRole="button"
-                accessibilityLabel={`${agreement.agreementCode}, ${agreement.cropName}, Supplier ${agreement.supplierName}, status ${badge.label}`}
-                accessibilityHint="Opens the supplier page for the issuer of this agreement"
+                accessibilityLabel={`${agreement.agreementCode}, ${agreement.cropName}, ${isBuyerOffer ? 'Buyer' : 'Supplier'} ${agreement.supplierName}, status ${badge.label}`}
+                accessibilityHint={
+                  isBuyerOffer
+                    ? 'Opens a chat with the buyer who sent this agreement'
+                    : 'Opens the supplier page for the issuer of this agreement'
+                }
                 onPress={() => handleOpenSupplierView(agreement)}
                 {...webKeyProps}
                 style={({ pressed }) => [
@@ -763,7 +786,7 @@ export default function FarmerBuybacksScreen() {
                       ]}
                     >
                       <MaterialCommunityIcons
-                        name="storefront-outline"
+                        name={isBuyerOffer ? 'cart-outline' : 'storefront-outline'}
                         size={16}
                         color={isDark ? '#4ADE80' : '#255D35'}
                       />
@@ -775,11 +798,13 @@ export default function FarmerBuybacksScreen() {
                       style={[styles.supplierName, isDark && styles.supplierNameDark]}
                       numberOfLines={1}
                     >
-                      Supplier: {agreement.supplierName}
+                      {isBuyerOffer ? 'Buyer' : 'Supplier'}: {agreement.supplierName}
                       {agreement.supplierDistrict ? ` (${agreement.supplierDistrict})` : ''}
                     </Text>
                     <Text style={[styles.supplierSub, isDark && styles.supplierSubDark]}>
-                      Tap card to view supplier & terms
+                      {isBuyerOffer
+                        ? 'Purchase offer from a buyer · tap to chat'
+                        : 'Tap card to view supplier & terms'}
                     </Text>
                   </View>
 
@@ -789,16 +814,7 @@ export default function FarmerBuybacksScreen() {
                     accessibilityLabel={`Chat with ${agreement.supplierName}`}
                     onPress={(e) => {
                       e.stopPropagation?.();
-                      router.push({
-                        pathname: '/(farmer)/messages/[userId]',
-                        params: {
-                          userId: agreement.supplierId,
-                          name: agreement.supplierName,
-                          category: 'Request',
-                          role: 'supplier',
-                          avatar: agreement.supplierAvatar || '',
-                        },
-                      } as any);
+                      openOfferChat(agreement);
                     }}
                     style={[styles.chatBtn, isDark && styles.chatBtnDark]}
                   >
@@ -853,7 +869,7 @@ export default function FarmerBuybacksScreen() {
                   )}
                   <View style={styles.viewSupplierLink}>
                     <Text style={[styles.viewSupplierText, isDark && styles.viewSupplierTextDark]}>
-                      View Supplier
+                      {isBuyerOffer ? 'Chat with buyer' : 'View Supplier'}
                     </Text>
                     <Feather
                       name="chevron-right"

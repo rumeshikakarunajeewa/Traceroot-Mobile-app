@@ -190,21 +190,7 @@ export default function FarmerMarketplaceScreen() {
     [listableCrops, liveHarvestIds]
   );
 
-  // Opened from a crop page with ?harvestId=…
-  useEffect(() => {
-    const target = params.harvestId;
-    if (!target || isLoading || openedFromParam.current === target) return;
-    openedFromParam.current = target;
-    const existing = listings.find((l) => l.harvestId === target && l.isActive);
-    if (existing) {
-      openEditForm(existing);
-    } else {
-      openCreateForm(target);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.harvestId, isLoading, listings]);
-
-  const openEditForm = (listing: FarmerListing) => {
+  function openEditForm(listing: FarmerListing) {
     setEditingListing(listing);
     setHarvestId(listing.harvestId);
     setTitle(listing.title);
@@ -217,7 +203,22 @@ export default function FarmerMarketplaceScreen() {
     setExistingPhotoUrl(listing.customImageUrl);
     setFormErrors({});
     setFormVisible(true);
-  };
+  }
+
+  // Opened from a crop page with ?harvestId=…: open the form once listings are loaded.
+  // Deferred to the next tick so the sheet opens after the screen transition.
+  useEffect(() => {
+    const target = params.harvestId;
+    if (!target || isLoading || openedFromParam.current === target) return;
+    const existing = listings.find((l) => l.harvestId === target && l.isActive);
+    const timer = setTimeout(() => {
+      openedFromParam.current = target;
+      if (existing) openEditForm(existing);
+      else openCreateForm(target);
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.harvestId, isLoading, listings]);
 
   const clearError = (field: FormField) =>
     setFormErrors((prev) => {

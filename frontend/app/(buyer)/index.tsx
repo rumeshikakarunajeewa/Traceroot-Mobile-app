@@ -89,6 +89,25 @@ export default function BuyerHomeScreen() {
     }, [loadHomeData])
   );
 
+  // Show newly published farmer produce live while Home is open
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+      const unsubscribe = ordersService.subscribeToMarketplace(() => {
+        ordersService
+          .fetchMarketplaceListings()
+          .then((data) => {
+            if (isActive && Array.isArray(data)) setListings(data);
+          })
+          .catch(() => {});
+      });
+      return () => {
+        isActive = false;
+        unsubscribe();
+      };
+    }, [])
+  );
+
   useFocusEffect(
     useCallback(() => {
       const buyerId = user?.id;
