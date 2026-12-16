@@ -20,10 +20,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DeadlineCalendarPicker } from '../../../src/components/supplier/DeadlineCalendarPicker';
+import { SupplierActiveBuybacks } from '../../../src/components/supplier/SupplierActiveBuybacks';
 import {
   BuybackAgreement,
   BuybackProgram,
-  BuybackProjectApplication,
   contractsService,
   FarmerOption,
 } from '../../../src/services/contracts.service';
@@ -31,8 +31,8 @@ import { useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { getBuybackProgramImageSource } from '../../../src/utils/buybackCoverImages';
 
-type MainSegment = 'programs' | 'applications' | 'agreements';
-type AgreementFilter = 'All' | 'Pending' | 'Active' | 'Fulfilled' | 'Rejected';
+type MainSegment = 'programs' | 'active' | 'agreements';
+type AgreementFilter = 'All' | 'Pending' | 'Accepted' | 'Fulfilled' | 'Rejected';
 
 type AgreementFormField =
   | 'farmerId'
@@ -108,7 +108,6 @@ export default function SupplierBuybackScreen() {
   const [segment, setSegment] = useState<MainSegment>('programs');
   const [programs, setPrograms] = useState<BuybackProgram[]>([]);
   const [agreements, setAgreements] = useState<BuybackAgreement[]>([]);
-  const [projectApplications, setProjectApplications] = useState<BuybackProjectApplication[]>([]);
   const [farmers, setFarmers] = useState<FarmerOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -119,7 +118,6 @@ export default function SupplierBuybackScreen() {
 
   // Create Agreement Modal State
   const [agreementModalVisible, setAgreementModalVisible] = useState(false);
-  const [selectedApplicationId, setSelectedApplicationId] = useState('');
   const [cropName, setCropName] = useState('');
   const [targetQuantity, setTargetQuantity] = useState('');
   const [agreedPrice, setAgreedPrice] = useState('');
@@ -162,7 +160,6 @@ export default function SupplierBuybackScreen() {
       if (!userId) {
         setPrograms([]);
         setAgreements([]);
-        setProjectApplications([]);
         setIsLoading(false);
         setRefreshing(false);
         return;
@@ -173,17 +170,15 @@ export default function SupplierBuybackScreen() {
         else setIsLoading(true);
         setLoadError(null);
 
-        const [programRows, agreementRows, farmerRows, applicationRows] = await Promise.all([
+        const [programRows, agreementRows, farmerRows] = await Promise.all([
           contractsService.getSupplierPrograms(userId),
           contractsService.getSupplierBuybacks(userId),
           contractsService.getAvailableFarmers(),
-          contractsService.getSupplierBuybackProjectApplications(userId),
         ]);
 
         setPrograms(programRows);
         setAgreements(agreementRows);
         setFarmers(farmerRows);
-        setProjectApplications(applicationRows);
       } catch (err) {
         console.warn('[SupplierBuyback] Error loading buyback data:', err);
         setLoadError(err instanceof Error ? err.message : 'Unable to load buy-back data.');
@@ -210,14 +205,10 @@ export default function SupplierBuybackScreen() {
     const unsubAgreements = contractsService.subscribeToBuybacks(userId, () => {
       void loadData(true);
     });
-    const unsubApplications = contractsService.subscribeToProjectApplications(userId, () => {
-      void loadData(true);
-    });
 
     return () => {
       unsubPrograms();
       unsubAgreements();
-      unsubApplications();
     };
   }, [userId, loadData]);
 
@@ -261,10 +252,29 @@ export default function SupplierBuybackScreen() {
         (a) => a.status === 'rejected' || a.status === 'cancelled'
       );
     }
+    if (agreementFilter === 'Accepted') {
+      return agreements.filter((a) => a.status === 'active' || a.status === 'fulfilled');
+    }
     return agreements.filter(
       (a) => a.status.toLowerCase() === agreementFilter.toLowerCase()
     );
   }, [agreements, agreementFilter]);
+
+  const activeAgreementCount = useMemo(
+    () => agreements.filter((a) => a.status === 'active').length,
+    [agreements]
+  );
+
+  const openAgreementDetail = (agreementId: string) => {
+    try {
+      navigation.navigate('buyback/[id]', { id: agreementId });
+    } catch {
+      router.push({
+        pathname: '/buyback/[id]' as any,
+        params: { id: agreementId },
+      });
+    }
+  };
 
   // ── Program Navigation & Publish Actions ─────────────────────────
 
@@ -315,21 +325,17 @@ export default function SupplierBuybackScreen() {
 
   // ── Agreement Modal Helpers ──────────────────────────────────────
 
-  const openCreateAgreementModal = (
-    program?: BuybackProgram,
-    application?: BuybackProjectApplication
-  ) => {
-    setSelectedApplicationId(application?.id || '');
+  const openCreateAgreementModal = (program?: BuybackProgram) => {
     setSelectedProgramId(program?.id || '');
     setProgramDropdownOpen(false);
     setCropName(program?.cropName || '');
-    setTargetQuantity(application ? String(application.requestedQuantity) : '');
+    setTargetQuantity('');
     setAgreedPrice(program ? String(program.buybackPrice) : '');
-    setSelectedFarmerId(application?.farmerId || '');
+    setSelectedFarmerId('');
     setFarmerDropdownOpen(false);
     setFarmerSearchQuery('');
     setDeadline('');
-    setNotes(application?.notes || '');
+    setNotes('');
     setFormErrors({});
     setAgreementModalVisible(true);
   };
@@ -426,31 +432,10 @@ export default function SupplierBuybackScreen() {
 
       if (res.success && res.agreement) {
         setAgreements((prev) => [res.agreement!, ...prev]);
-        let applicationUpdateError: string | undefined;
-        if (selectedApplicationId) {
-          const applicationResult = await contractsService.markBuybackProjectApplicationAgreement(
-            selectedApplicationId,
-            res.agreement.id
-          );
-          if (applicationResult.success) {
-            setProjectApplications((prev) =>
-              prev.map((application) =>
-                application.id === selectedApplicationId
-                  ? { ...application, status: 'agreement_sent', agreementId: res.agreement!.id }
-                  : application
-              )
-            );
-          } else {
-            applicationUpdateError = applicationResult.error;
-          }
-        }
         setAgreementModalVisible(false);
-        setSelectedApplicationId('');
         Alert.alert(
-          applicationUpdateError ? 'Agreement Created — Application Update Failed' : 'Agreement Created',
-          applicationUpdateError
-            ? `Agreement ${res.agreement.agreementCode} was created, but the project application could not be marked as processed: ${applicationUpdateError}`
-            : `Forward buyback agreement ${res.agreement.agreementCode} has been registered.`
+          'Agreement Created',
+          `Forward buyback agreement ${res.agreement.agreementCode} has been registered.`
         );
       } else {
         Alert.alert('Creation Failed', res.error || 'Could not save buyback agreement.');
@@ -465,7 +450,7 @@ export default function SupplierBuybackScreen() {
   const getAgreementStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
       case 'active':
-        return { bg: '#DCFCE7', text: '#15803D', label: 'Active' };
+        return { bg: '#DCFCE7', text: '#15803D', label: 'Accepted' };
       case 'fulfilled':
         return { bg: '#DBEAFE', text: '#1E40AF', label: 'Fulfilled' };
       case 'rejected':
@@ -615,7 +600,7 @@ export default function SupplierBuybackScreen() {
           </LinearGradient>
         </ImageBackground>
 
-        {/* ── 3. Programs | Agreements Segmented Toggle ───────────── */}
+        {/* ── 3. Programs | Agreements | Active Segmented Toggle ─── */}
         <View style={[styles.segmentTrack, isDark && styles.segmentTrackDark]}>
           <TouchableOpacity
             activeOpacity={0.85}
@@ -639,26 +624,6 @@ export default function SupplierBuybackScreen() {
 
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => setSegment('applications')}
-            style={[
-              styles.segmentPill,
-              segment === 'applications' && styles.segmentPillActive,
-              segment === 'applications' && isDark && styles.segmentPillActiveDark,
-            ]}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                isDark && styles.segmentTextDark,
-                segment === 'applications' && styles.segmentTextActive,
-              ]}
-            >
-              Applications
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
             onPress={() => setSegment('agreements')}
             style={[
               styles.segmentPill,
@@ -674,6 +639,28 @@ export default function SupplierBuybackScreen() {
               ]}
             >
               Agreements
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setSegment('active')}
+            style={[
+              styles.segmentPill,
+              segment === 'active' && styles.segmentPillActive,
+              segment === 'active' && isDark && styles.segmentPillActiveDark,
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[
+                styles.segmentText,
+                isDark && styles.segmentTextDark,
+                segment === 'active' && styles.segmentTextActive,
+              ]}
+            >
+              Active{activeAgreementCount > 0 ? ` (${activeAgreementCount})` : ''}
             </Text>
           </TouchableOpacity>
         </View>
@@ -698,12 +685,12 @@ export default function SupplierBuybackScreen() {
           <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
             {segment === 'programs'
               ? 'Your Programs'
-              : segment === 'applications'
-                ? 'Farmer Applications'
+              : segment === 'active'
+                ? 'Accepted Projects'
                 : 'Your Agreements'}
           </Text>
 
-          {segment !== 'applications' && (
+          {segment !== 'active' && (
             <TouchableOpacity
               activeOpacity={0.82}
               onPress={
@@ -711,7 +698,9 @@ export default function SupplierBuybackScreen() {
               }
               style={[styles.newPillBtn, isDark && styles.newPillBtnDark]}
             >
-              <Text style={[styles.newPillText, isDark && styles.newPillTextDark]}>New</Text>
+              <Text style={[styles.newPillText, isDark && styles.newPillTextDark]}>
+                {segment === 'agreements' ? 'New Agreement' : 'New'}
+              </Text>
               <MaterialCommunityIcons
                 name="chevron-right"
                 size={15}
@@ -890,138 +879,21 @@ export default function SupplierBuybackScreen() {
               </TouchableOpacity>
             </View>
           )
-        ) : segment === 'applications' ? (
-            projectApplications.length > 0 ? (
-              projectApplications.map((application) => {
-                const applicationProgram = programs.find((program) => program.id === application.programId);
-                const alreadySent = application.status === 'agreement_sent';
-                const applicationBadgeBackground = isDark
-                  ? alreadySent
-                    ? '#10351D'
-                    : '#3B2C0A'
-                  : alreadySent
-                    ? '#DCFCE7'
-                    : '#FEF3C7';
-                const applicationBadgeText = isDark
-                  ? alreadySent
-                    ? '#4ADE80'
-                    : '#FBBF24'
-                  : alreadySent
-                    ? '#15803D'
-                    : '#B45309';
-                const slotsRemaining = applicationProgram
-                  ? Math.max(0, applicationProgram.maxFarmers - applicationProgram.reservedFarmers)
-                  : 0;
-                return (
-                  <View
-                    key={application.id}
-                    style={[styles.agreementCard, isDark && styles.agreementCardDark]}
-                  >
-                    <View style={styles.agreementCardHeader}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.agreementCode, isDark && styles.agreementCodeDark]}>
-                          {application.programCode || 'Buy-back project'}
-                        </Text>
-                        <Text style={[styles.cropTitle, isDark && styles.cropTitleDark]}>
-                          {application.cropName || 'Crop project'}
-                        </Text>
-                      </View>
-                      <View
-                        style={[
-                          styles.badge,
-                          { backgroundColor: applicationBadgeBackground },
-                        ]}
-                      >
-                        <Text style={[styles.badgeText, { color: applicationBadgeText }]}>
-                          {alreadySent ? 'Agreement Sent' : 'Pending'}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.farmerMetaRow}>
-                      <MaterialCommunityIcons
-                        name="account-outline"
-                        size={16}
-                        color={isDark ? '#98B39B' : '#5A6E5D'}
-                      />
-                      <Text style={[styles.farmerMetaText, isDark && styles.farmerMetaTextDark]}>
-                        {application.farmerName}
-                        {application.farmerFarmName ? ` · ${application.farmerFarmName}` : ''}
-                        {application.farmerDistrict ? ` · ${application.farmerDistrict}` : ''}
-                      </Text>
-                    </View>
-                    <View style={[styles.metricsGrid, isDark && styles.metricsGridDark]}>
-                      <View style={styles.metricItem}>
-                        <Text style={[styles.metricLabel, isDark && styles.metricLabelDark]}>
-                          Requested volume
-                        </Text>
-                        <Text style={[styles.metricVal, isDark && styles.metricValDark]}>
-                          {application.requestedQuantity} {application.unit || 'kg'}
-                        </Text>
-                      </View>
-                      <View style={styles.metricItem}>
-                        <Text style={[styles.metricLabel, isDark && styles.metricLabelDark]}>
-                          Project price
-                        </Text>
-                        <Text style={[styles.metricVal, isDark && styles.metricValDark]}>
-                          LKR {application.buybackPrice ?? applicationProgram?.buybackPrice ?? 0}/
-                          {application.unit || applicationProgram?.unit || 'kg'}
-                        </Text>
-                      </View>
-                    </View>
-                    {!!application.notes && (
-                      <Text style={[styles.deadlineText, isDark && styles.deadlineTextDark]}>
-                        Farmer note: {application.notes}
-                      </Text>
-                    )}
-                    {!alreadySent && (
-                      <TouchableOpacity
-                        activeOpacity={0.85}
-                        disabled={!applicationProgram || slotsRemaining === 0}
-                        onPress={() => {
-                          if (!applicationProgram) {
-                            Alert.alert('Project Unavailable', 'The linked project could not be loaded.');
-                            return;
-                          }
-                          openCreateAgreementModal(applicationProgram, application);
-                        }}
-                        style={[
-                          styles.applicationActionButton,
-                          (!applicationProgram || slotsRemaining === 0) &&
-                            styles.applicationActionButtonDisabled,
-                        ]}
-                      >
-                        <Text style={styles.applicationActionButtonText}>
-                          {applicationProgram && slotsRemaining > 0
-                            ? 'Review & Send Agreement'
-                            : 'No Project Slots Available'}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                );
-              })
-            ) : (
-              <View style={[styles.emptyCard, isDark && styles.emptyCardDark]}>
-                <MaterialCommunityIcons
-                  name="account-clock-outline"
-                  size={44}
-                  color={isDark ? '#4ADE80' : '#8A9E8D'}
-                />
-                <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
-                  No project applications
-                </Text>
-                <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
-                  Farmer requests to join your active buy-back projects will appear here.
-                </Text>
-              </View>
-            )
+        ) : segment === 'active' ? (
+          /* ── Active Tab: farmer-accepted projects & agreements ── */
+          <SupplierActiveBuybacks
+            programs={programs}
+            agreements={agreements}
+            isDark={isDark}
+            onOpenAgreement={openAgreementDetail}
+            onViewPrograms={() => setSegment('programs')}
+          />
           ) : (
           /* ── Agreements Tab ────────────────────────────────────── */
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
               <View style={styles.tabsRow}>
-                {(['All', 'Pending', 'Active', 'Fulfilled', 'Rejected'] as AgreementFilter[]).map((tab) => {
+                {(['All', 'Pending', 'Accepted', 'Fulfilled', 'Rejected'] as AgreementFilter[]).map((tab) => {
                   const isSelected = agreementFilter === tab;
                   return (
                     <TouchableOpacity
@@ -1056,16 +928,7 @@ export default function SupplierBuybackScreen() {
                   <TouchableOpacity
                     key={agreement.id}
                     activeOpacity={0.88}
-                    onPress={() => {
-                      try {
-                        navigation.navigate('buyback/[id]', { id: agreement.id });
-                      } catch {
-                        router.push({
-                          pathname: '/buyback/[id]' as any,
-                          params: { id: agreement.id },
-                        });
-                      }
-                    }}
+                    onPress={() => openAgreementDetail(agreement.id)}
                     style={[styles.agreementCard, isDark && styles.agreementCardDark]}
                   >
                     <View style={styles.agreementCardHeader}>
@@ -1798,6 +1661,7 @@ const styles = StyleSheet.create({
   },
   segmentPill: {
     flex: 1,
+    paddingHorizontal: 4,
     height: 38,
     borderRadius: 20,
     alignItems: 'center',
@@ -2131,23 +1995,6 @@ const styles = StyleSheet.create({
   agreementCardDark: {
     backgroundColor: '#17261B',
     borderColor: '#253B2A',
-  },
-  applicationActionButton: {
-    minHeight: 42,
-    marginTop: 12,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1E462C',
-  },
-  applicationActionButtonDisabled: {
-    backgroundColor: '#8B9A8D',
-  },
-  applicationActionButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
   },
   agreementCardHeader: {
     flexDirection: 'row',

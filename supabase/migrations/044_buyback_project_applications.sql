@@ -117,6 +117,11 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
+  IF v_application.status = 'agreement_sent'
+     AND v_application.agreement_id = p_agreement_id THEN
+    RETURN;
+  END IF;
+
   IF v_application.status <> 'pending' THEN
     RAISE EXCEPTION 'This project application has already been processed.'
       USING ERRCODE = '22023';
@@ -129,9 +134,9 @@ BEGIN
       AND a.program_id = v_application.program_id
       AND a.supplier_id = v_application.supplier_id
       AND a.farmer_id = v_application.farmer_id
-      AND a.status = 'pending'
+      AND a.created_at >= v_application.created_at
   ) THEN
-    RAISE EXCEPTION 'The agreement must be a pending offer for this farmer and project.'
+    RAISE EXCEPTION 'The agreement must be a formal offer for this farmer and project created after the application.'
       USING ERRCODE = '22023';
   END IF;
 

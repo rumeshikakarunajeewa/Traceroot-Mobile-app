@@ -111,12 +111,13 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
         requestedQuantity: quantity,
         notes: applicationNotes,
       });
-      if (!result.success || !result.application) {
+      const application = result.application;
+      if (!result.success || !application) {
         Alert.alert('Application failed', result.error || 'Could not apply to this project.');
         return;
       }
 
-      setApplications((current) => [result.application!, ...current]);
+      setApplications((current) => [application, ...current]);
       setSelectedProject(null);
       setRequestedQuantity('');
       setApplicationNotes('');

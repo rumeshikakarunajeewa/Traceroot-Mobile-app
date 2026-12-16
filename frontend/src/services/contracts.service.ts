@@ -158,9 +158,9 @@ class ContractsService {
       return {
         ...this.mapDbRowToProgram(row),
         supplierName:
-          companyName ||
           company?.supplier_name?.trim() ||
           supplier?.full_name?.trim() ||
+          companyName ||
           'Supplier',
         supplierCompany: companyName || undefined,
         supplierDistrict: company?.district?.trim() || supplier?.district?.trim() || undefined,
