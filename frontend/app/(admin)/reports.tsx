@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-=======
 import React, { useState } from 'react';
->>>>>>> origin/main
 import {
   View,
   Text,
@@ -11,75 +7,19 @@ import {
   ImageBackground,
   TouchableOpacity,
   Alert,
-<<<<<<< HEAD
-  ActivityIndicator,
   RefreshControl,
+  ActivityIndicator,
+  Platform,
   Share,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
-=======
-  RefreshControl,
-  ActivityIndicator,
-  Platform,
-} from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
->>>>>>> origin/main
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDarkMode } from '@/store/uiStore';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
-<<<<<<< HEAD
-import { supabase } from '@/lib/supabase';
-
-type PeriodFilterOption = 'This week' | 'This month' | 'This season';
-
-const PERIOD_OPTIONS: PeriodFilterOption[] = ['This week', 'This month', 'This season'];
-const CHART_MAX_HEIGHT = 105;
-const CROP_COLORS = ['#D96528', '#52734D', '#9BB796', '#8D6238', '#1E3523'];
-
-interface RawRecord {
-  id: string;
-  recorded_at: string;
-  integrity_hash: string | null;
-  farmer_id: string;
-}
-
-interface RawHarvest {
-  id: string;
-  crop_name: string;
-  farmer_id: string;
-  status: string;
-}
-
-interface RawOrder {
-  id: string;
-  total_price: number | null;
-  status: string;
-  created_at: string;
-}
-
-interface RawFarmerProfile {
-  id: string;
-  role: string;
-  district: string | null;
-  is_verified: boolean;
-}
-
-function formatLkrCompact(amount: number): string {
-  if (amount <= 0) return 'LKR 0';
-  if (amount >= 1_000_000) return `LKR ${(amount / 1_000_000).toFixed(1)}M`;
-  if (amount >= 1_000) return `LKR ${(amount / 1_000).toFixed(1)}k`;
-  return `LKR ${Math.round(amount)}`;
-}
-
-function isValidHash(hash: string | null): boolean {
-  const clean = String(hash || '').trim();
-  return clean.length >= 8 && clean !== 'UNHASHED_LEGACY';
-=======
+import { adminService } from '@/services/admin.service';
 import { useAdminReports } from '@/hooks/useAdminReports';
 import { COMPLIANCE_FOLLOW_UP, ReportPeriod } from '@/services/adminReports.service';
 import { GeneratedSystemReport, systemReportService } from '@/services/systemReport.service';
@@ -104,7 +44,6 @@ function formatLkr(value: number): string {
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
->>>>>>> origin/main
 }
 
 export default function AdminReportsScreen() {
@@ -112,232 +51,10 @@ export default function AdminReportsScreen() {
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
 
-<<<<<<< HEAD
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilterOption>('This month');
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const [records, setRecords] = useState<RawRecord[]>([]);
-  const [harvests, setHarvests] = useState<RawHarvest[]>([]);
-  const [orders, setOrders] = useState<RawOrder[]>([]);
-  const [profiles, setProfiles] = useState<RawFarmerProfile[]>([]);
-
-  const loadReportsData = useCallback(async () => {
-    try {
-      const [recRes, harvRes, ordRes, profRes] = await Promise.all([
-        supabase
-          .from('cultivation_records')
-          .select('id, recorded_at, integrity_hash, farmer_id'),
-        supabase
-          .from('harvests')
-          .select('id, crop_name, farmer_id, status'),
-        supabase
-          .from('orders')
-          .select('id, total_price, status, created_at'),
-        supabase
-          .from('profiles')
-          .select('id, role, district, is_verified'),
-      ]);
-
-      if (!recRes.error && recRes.data) setRecords(recRes.data as RawRecord[]);
-      if (!harvRes.error && harvRes.data) setHarvests(harvRes.data as RawHarvest[]);
-      if (!ordRes.error && ordRes.data) setOrders(ordRes.data as RawOrder[]);
-      if (!profRes.error && profRes.data) setProfiles(profRes.data as RawFarmerProfile[]);
-    } catch (err) {
-      console.warn('[AdminReports] Failed to load analytics:', err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadReportsData();
-  }, [loadReportsData]);
-
-  const onRefresh = () => {
-    setRefreshing(true);
-    loadReportsData();
-  };
-
-  const periodCutoffMs = useMemo(() => {
-    const now = Date.now();
-    if (selectedPeriod === 'This week') return now - 7 * 24 * 60 * 60 * 1000;
-    if (selectedPeriod === 'This month') return now - 30 * 24 * 60 * 60 * 1000;
-    return 0; // 'This season' includes all records
-  }, [selectedPeriod]);
-
-  const filteredRecords = useMemo(() => {
-    if (periodCutoffMs === 0) return records;
-    return records.filter((r) => new Date(r.recorded_at).getTime() >= periodCutoffMs);
-  }, [records, periodCutoffMs]);
-
-  const filteredOrders = useMemo(() => {
-    if (periodCutoffMs === 0) return orders;
-    return orders.filter((o) => new Date(o.created_at).getTime() >= periodCutoffMs);
-  }, [orders, periodCutoffMs]);
-
-  const { recordsCaptured, tradeValueLabel, activeFarms, compliancePct } = useMemo(() => {
-    const validTradeOrders = filteredOrders.filter(
-      (o) => o.status !== 'declined' && o.status !== 'cancelled'
-    );
-    const tradeSum = validTradeOrders.reduce((acc, o) => acc + (Number(o.total_price) || 0), 0);
-
-    const farmerSet = new Set<string>();
-    harvests.forEach((h) => farmerSet.add(h.farmer_id));
-    if (farmerSet.size === 0) {
-      profiles.filter((p) => p.role === 'farmer').forEach((p) => farmerSet.add(p.id));
-    }
-
-    const validCount = filteredRecords.filter((r) => isValidHash(r.integrity_hash)).length;
-    const compPct =
-      filteredRecords.length === 0
-        ? 100
-        : Math.round((validCount / filteredRecords.length) * 100);
-
-    return {
-      recordsCaptured: filteredRecords.length,
-      tradeValueLabel: formatLkrCompact(tradeSum),
-      activeFarms: farmerSet.size,
-      compliancePct: compPct,
-    };
-  }, [filteredRecords, filteredOrders, harvests, profiles]);
-
-  // 4-bucket activity chart for selected period
-  const activityBars = useMemo(() => {
-    const now = Date.now();
-    const spanDays = selectedPeriod === 'This week' ? 7 : selectedPeriod === 'This month' ? 28 : 90;
-    const bucketMs = (spanDays / 4) * 24 * 60 * 60 * 1000;
-    const labels =
-      selectedPeriod === 'This week'
-        ? ['D1-2', 'D3-4', 'D5-6', 'Now']
-        : ['W1', 'W2', 'W3', 'W4'];
-
-    const counts = [0, 0, 0, 0];
-    filteredRecords.forEach((r) => {
-      const t = new Date(r.recorded_at).getTime();
-      const age = now - t;
-      if (age < 0) {
-        counts[3]++;
-      } else {
-        const idxFromEnd = Math.floor(age / bucketMs);
-        const bucketIdx = Math.max(0, Math.min(3, 3 - idxFromEnd));
-        counts[bucketIdx]++;
-      }
-    });
-
-    const maxVal = Math.max(...counts);
-    return labels.map((label, i) => ({
-      label,
-      value: counts[i],
-      isHighlight: maxVal > 0 && counts[i] === maxVal,
-    }));
-  }, [filteredRecords, selectedPeriod]);
-
-  const maxBarValue = useMemo(
-    () => Math.max(1, ...activityBars.map((b) => b.value)),
-    [activityBars]
-  );
-
-  const busiestBar = useMemo(() => {
-    return activityBars.reduce((best, cur) => (cur.value >= best.value ? cur : best), activityBars[0]);
-  }, [activityBars]);
-
-  // Crop mix computed from harvests
-  const cropMixItems = useMemo(() => {
-    if (harvests.length === 0) return [];
-    const countsMap: Record<string, number> = {};
-    harvests.forEach((h) => {
-      const name = (h.crop_name || 'Other').trim();
-      countsMap[name] = (countsMap[name] || 0) + 1;
-    });
-
-    const sorted = Object.entries(countsMap).sort((a, b) => b[1] - a[1]);
-    const top4 = sorted.slice(0, 4);
-    const otherCount = sorted.slice(4).reduce((acc, [, c]) => acc + c, 0);
-    const combined = otherCount > 0 ? [...top4, ['Other', otherCount] as [string, number]] : top4;
-    const total = harvests.length;
-
-    return combined.map(([name, count], idx) => ({
-      name,
-      count,
-      pct: Math.max(1, Math.round((count / total) * 100)),
-      color: CROP_COLORS[idx % CROP_COLORS.length],
-    }));
-  }, [harvests]);
-
-  // Compliance by region computed from farmer profiles + cultivation records
-  const regionStats = useMemo(() => {
-    const farmers = profiles.filter((p) => p.role === 'farmer');
-    if (farmers.length === 0) return [];
-
-    const regionMap: Record<string, { farms: number; farmerIds: Set<string> }> = {};
-    farmers.forEach((f) => {
-      const region = (f.district || 'General / Unassigned').trim();
-      if (!regionMap[region]) {
-        regionMap[region] = { farms: 0, farmerIds: new Set() };
-      }
-      regionMap[region].farms++;
-      regionMap[region].farmerIds.add(f.id);
-    });
-
-    return Object.entries(regionMap)
-      .map(([region, info]) => {
-        const regionRecords = records.filter((r) => info.farmerIds.has(r.farmer_id));
-        let pct = 100;
-        if (regionRecords.length > 0) {
-          const valid = regionRecords.filter((r) => isValidHash(r.integrity_hash)).length;
-          pct = Math.round((valid / regionRecords.length) * 100);
-        } else {
-          const verifiedFarms = farmers.filter(
-            (f) => info.farmerIds.has(f.id) && f.is_verified
-          ).length;
-          pct = Math.round((verifiedFarms / info.farms) * 100);
-        }
-        return {
-          region,
-          farms: info.farms,
-          pct,
-          needsFollowUp: pct < 90,
-        };
-      })
-      .sort((a, b) => b.farms - a.farms);
-  }, [profiles, records]);
-
-  const handleExport = async (reportName: string) => {
-    try {
-      const summaryText = [
-        `TraceRoot Admin Report — ${reportName}`,
-        `Period: ${selectedPeriod}`,
-        `Generated: ${new Date().toLocaleString()}`,
-        `--------------------------------`,
-        `Records Captured: ${recordsCaptured}`,
-        `Trade Value: ${tradeValueLabel}`,
-        `Active Farms: ${activeFarms}`,
-        `Compliance Rate: ${compliancePct}%`,
-        `Total Registered Users: ${profiles.length}`,
-        cropMixItems.length > 0
-          ? `Top Crops: ${cropMixItems.map((c) => `${c.name} (${c.pct}%)`).join(', ')}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      await Share.share({
-        title: reportName,
-        message: summaryText,
-      });
-    } catch (err: any) {
-      Alert.alert('Export Error', err?.message || 'Unable to share report.');
-    }
-  };
-
-  const handleGenerateCustomReport = () => {
-    handleExport(`Full Platform Summary (${selectedPeriod})`);
-=======
   const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriod>('month');
   const [busyAction, setBusyAction] = useState<'generate' | 'share' | 'download' | null>(null);
   const [generatedReport, setGeneratedReport] = useState<GeneratedSystemReport | null>(null);
+  const [exportingReport, setExportingReport] = useState<string | null>(null);
   const { data, isLoading, isRefreshing, isLive, error, refresh } = useAdminReports(selectedPeriod);
 
   const textMain = isDark ? '#F0F5F1' : '#16301A';
@@ -358,7 +75,28 @@ export default function AdminReportsScreen() {
         : 'no records yet this period'
       : `${data.changePercent >= 0 ? '+' : ''}${data.changePercent}% vs previous period`;
 
-  const isBusy = busyAction !== null;
+  const isBusy = busyAction !== null || exportingReport !== null;
+
+  const exportOptions = [
+    {
+      title: 'Traceability compliance',
+      icon: 'shield-check-outline',
+      subtitle:
+        data?.compliance === null || data?.compliance === undefined
+          ? 'Compliance data is unavailable'
+          : `Live summary · ${data.compliance}% verified`,
+    },
+    {
+      title: 'Harvest & trade summary',
+      icon: 'basket-outline',
+      subtitle: `Live summary · ${formatLkr(data?.tradeValue ?? 0)}`,
+    },
+    {
+      title: 'User growth report',
+      icon: 'account-group-outline',
+      subtitle: 'Includes registered-user totals and top crops',
+    },
+  ] as const;
 
   const handleGenerateSystemReport = async () => {
     if (isBusy) return;
@@ -404,8 +142,50 @@ export default function AdminReportsScreen() {
     } finally {
       setBusyAction(null);
     }
->>>>>>> origin/main
   };
+
+  const handleExport = async (reportName: string) => {
+    if (!data || isBusy) return;
+    setExportingReport(reportName);
+    try {
+      if (Platform.OS === 'web') {
+        const report = await systemReportService.generate(selectedPeriod);
+        await systemReportService.share(report);
+        return;
+      }
+
+      const members = await adminService.getMembers({ limit: 1 });
+      const summaryText = [
+        `TraceRoot Admin Report — ${reportName}`,
+        `Period: ${data.periodLabel}`,
+        `Generated: ${new Date().toLocaleString()}`,
+        '--------------------------------',
+        `Records Captured: ${data.records}`,
+        `Trade Value: ${formatLkr(data.tradeValue)}`,
+        `Active Farms: ${data.activeFarms}`,
+        `Compliance Rate: ${data.compliance === null ? 'Not available' : `${data.compliance}%`}`,
+        `Total Registered Users: ${members.counts.total}`,
+        data.cropMix.length > 0
+          ? `Top Crops: ${data.cropMix.map((crop) => `${crop.crop} (${crop.percent}%)`).join(', ')}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      await Share.share({ title: reportName, message: summaryText });
+    } catch (err) {
+      console.warn('[AdminReports] export failed:', err);
+      Alert.alert(
+        'Export Error',
+        err instanceof Error ? err.message : 'Unable to share report.'
+      );
+    } finally {
+      setExportingReport(null);
+    }
+  };
+
+  const handleGenerateCustomReport = () =>
+    handleExport(`Full Platform Summary (${selectedPeriod})`);
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0E1710' : '#F8F5F0' }]}>
@@ -419,49 +199,15 @@ export default function AdminReportsScreen() {
             paddingBottom: insets.bottom + 120,
           },
         ]}
-<<<<<<< HEAD
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-        showsVerticalScrollIndicator={false}
-=======
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor={theme.primary} />
         }
->>>>>>> origin/main
       >
         {/* Header Row */}
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
             <View style={styles.subHeaderRow}>
-<<<<<<< HEAD
-              <MaterialCommunityIcons
-                name="leaf"
-                size={14}
-                color={isDark ? '#A2BBA6' : '#6B7E6C'}
-              />
-              <Text style={[styles.subHeaderSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                Platform insights
-              </Text>
-            </View>
-            <Text style={[styles.headerTitle, { color: isDark ? '#F0F5F1' : '#114B25' }]}>
-              Reports
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            style={[styles.chartCircleButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
-            activeOpacity={0.7}
-            onPress={onRefresh}
-            accessibilityLabel="Refresh reports analytics"
-          >
-            <MaterialCommunityIcons
-              name="chart-box-outline"
-              size={18}
-              color={theme.primary}
-            />
-=======
               <MaterialCommunityIcons name="leaf" size={14} color={textMuted} />
               <Text style={[styles.subHeaderSubtitle, { color: textMuted }]}>Platform insights</Text>
             </View>
@@ -476,45 +222,27 @@ export default function AdminReportsScreen() {
             accessibilityLabel="Refresh reports"
           >
             <MaterialCommunityIcons name="chart-box-outline" size={18} color={theme.primary} />
->>>>>>> origin/main
           </TouchableOpacity>
         </View>
 
         {/* Period Buttons Row */}
         <View style={styles.periodRowContainer}>
           {PERIOD_OPTIONS.map((period) => {
-<<<<<<< HEAD
-            const isSelected = selectedPeriod === period;
-            return (
-              <TouchableOpacity
-                key={period}
-                activeOpacity={0.8}
-                onPress={() => setSelectedPeriod(period)}
-=======
             const isSelected = selectedPeriod === period.key;
             return (
               <TouchableOpacity
                 key={period.key}
                 activeOpacity={0.8}
                 onPress={() => setSelectedPeriod(period.key)}
->>>>>>> origin/main
                 style={[
                   styles.periodChip,
                   isSelected
                     ? styles.periodChipSelected
-<<<<<<< HEAD
-                    : [styles.periodChipUnselected, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }],
-                ]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={`Select period: ${period}`}
-=======
                     : [styles.periodChipUnselected, { backgroundColor: cardBg }],
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
                 accessibilityLabel={`Select period: ${period.label}`}
->>>>>>> origin/main
               >
                 <Text
                   style={[
@@ -524,30 +252,13 @@ export default function AdminReportsScreen() {
                       : [styles.periodChipTextUnselected, { color: isDark ? '#A2BBA6' : '#5C6E60' }],
                   ]}
                 >
-<<<<<<< HEAD
-                  {period}
-=======
                   {period.label}
->>>>>>> origin/main
                 </Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-<<<<<<< HEAD
-        {/* Live Connection Banner */}
-        <View style={styles.liveNoticeBadge}>
-          <View style={styles.liveDot} />
-          <Text style={styles.liveNoticeText}>Connected to Supabase • Live Analytics</Text>
-        </View>
-
-        {loading ? (
-          <View style={[styles.unavailablePeriodCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.unavailableSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C', marginTop: 12 }]}>
-              Calculating live analytics from Supabase...
-=======
         {/* Live status */}
         <View style={[styles.liveBadge, { backgroundColor: isDark ? '#1C3122' : '#E8F5E9' }]}>
           <View style={[styles.liveDot, isLive && styles.liveDotConnected]} />
@@ -580,16 +291,11 @@ export default function AdminReportsScreen() {
             </Text>
             <Text style={[styles.unavailableSubtitle, { color: textMuted }]}>
               {isLoading ? 'Gathering records, crops and regions.' : 'Pull down to try again.'}
->>>>>>> origin/main
             </Text>
           </View>
         ) : (
           <>
-<<<<<<< HEAD
-            {/* 1. Farm-Image Summary Hero Card */}
-=======
             {/* 1. Summary Hero Card */}
->>>>>>> origin/main
             <View style={styles.heroCardContainer}>
               <ImageBackground
                 source={require('@/assets/images/auth_sprouts.jpg')}
@@ -601,38 +307,16 @@ export default function AdminReportsScreen() {
                   style={styles.heroGradient}
                 >
                   <View style={styles.heroTopRow}>
-<<<<<<< HEAD
-                    <Text style={styles.summaryMetricLabel}>Records captured</Text>
-                    <View style={styles.summaryMetricRow}>
-                      <Text style={styles.summaryCountNumber}>{recordsCaptured}</Text>
-                      <Text style={styles.summaryCountSubtext}>{selectedPeriod}</Text>
-=======
                     <Text style={styles.summaryMetricLabel}>Records captured · {periodLabel}</Text>
                     <View style={styles.summaryMetricRow}>
                       <Text style={styles.summaryCountNumber}>{data.records.toLocaleString()}</Text>
                       <Text style={styles.summaryCountSubtext}>{changeText}</Text>
->>>>>>> origin/main
                     </View>
                   </View>
 
                   <View style={styles.summaryShelf}>
                     <View style={styles.shelfStatCol}>
                       <MaterialCommunityIcons name="basket-outline" size={15} color="#A6C0A1" />
-<<<<<<< HEAD
-                      <Text style={styles.shelfStatNumber}>{tradeValueLabel}</Text>
-                      <Text style={styles.shelfStatLabel}>Trade value</Text>
-                    </View>
-
-                    <View style={styles.shelfStatCol}>
-                      <MaterialCommunityIcons name="sprout" size={15} color="#A6C0A1" />
-                      <Text style={styles.shelfStatNumber}>{activeFarms}</Text>
-                      <Text style={styles.shelfStatLabel}>Active farms</Text>
-                    </View>
-
-                    <View style={styles.shelfStatCol}>
-                      <MaterialCommunityIcons name="shield-check-outline" size={15} color="#A6C0A1" />
-                      <Text style={styles.shelfStatNumber}>{compliancePct}%</Text>
-=======
                       <Text style={styles.shelfStatNumber}>{formatLkr(data.tradeValue)}</Text>
                       <Text style={styles.shelfStatLabel}>Trade value</Text>
                     </View>
@@ -646,7 +330,6 @@ export default function AdminReportsScreen() {
                       <Text style={styles.shelfStatNumber}>
                         {data.compliance === null ? '—' : `${data.compliance}%`}
                       </Text>
->>>>>>> origin/main
                       <Text style={styles.shelfStatLabel}>Compliance</Text>
                     </View>
                   </View>
@@ -654,32 +337,6 @@ export default function AdminReportsScreen() {
               </ImageBackground>
             </View>
 
-<<<<<<< HEAD
-            {/* 2. "Record activity" Bar Chart Card */}
-            <View
-              style={[
-                styles.activityCard,
-                { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-              ]}
-            >
-              <View style={styles.activityTopRow}>
-                <Text style={[styles.activityTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                  Record activity
-                </Text>
-                <View style={styles.growthBadgePill}>
-                  <MaterialCommunityIcons name="leaf" size={12} color="#2E7D32" />
-                  <Text style={styles.growthBadgeText}>{compliancePct}% valid</Text>
-                </View>
-              </View>
-
-              <View style={styles.busiestRow}>
-                <Text style={[styles.busiestPrefix, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                  Busiest:{' '}
-                </Text>
-                <View style={styles.busiestUnderlineWrap}>
-                  <Text style={[styles.busiestHighlight, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                    {busiestBar.label} · {busiestBar.value} records
-=======
             {/* 2. Record activity */}
             <View style={[styles.activityCard, { backgroundColor: cardBg }]}>
               <View style={styles.activityTopRow}>
@@ -715,29 +372,11 @@ export default function AdminReportsScreen() {
                     {busiest && busiest.records > 0
                       ? `${busiest.label} · ${busiest.records} record${busiest.records === 1 ? '' : 's'}`
                       : 'No records captured in this period yet'}
->>>>>>> origin/main
                   </Text>
                 </View>
               </View>
 
               <View style={styles.chartContainer}>
-<<<<<<< HEAD
-                {activityBars.map((item) => {
-                  const rawHeight = Math.round((item.value / maxBarValue) * CHART_MAX_HEIGHT);
-                  const barHeight = Math.max(6, rawHeight);
-
-                  return (
-                    <View key={item.label} style={styles.barColumn}>
-                      <Text
-                        style={[
-                          styles.barValueText,
-                          item.isHighlight ? styles.barValueHighlight : { color: isDark ? '#A2BBA6' : '#738275' },
-                        ]}
-                      >
-                        {item.value}
-                      </Text>
-
-=======
                 {data.activity.map((item) => {
                   const isHighlight = !!busiest && busiest.records > 0 && item.label === busiest.label;
                   const barHeight =
@@ -760,22 +399,11 @@ export default function AdminReportsScreen() {
                       >
                         {item.records}
                       </Text>
->>>>>>> origin/main
                       <View style={styles.barTrack}>
                         <View
                           style={[
                             styles.barFill,
                             { height: barHeight },
-<<<<<<< HEAD
-                            item.isHighlight ? styles.barFillHighlight : styles.barFillNormal,
-                          ]}
-                        />
-                      </View>
-
-                      <Text style={[styles.barWeekLabel, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        {item.label}
-                      </Text>
-=======
                             isHighlight ? styles.barFillHighlight : styles.barFillNormal,
                             item.records === 0 && { backgroundColor: isDark ? '#283D2C' : '#E5EAE3' },
                           ]}
@@ -786,30 +414,10 @@ export default function AdminReportsScreen() {
                         </View>
                       </View>
                       <Text style={[styles.barWeekLabel, { color: textMuted }]}>{item.label}</Text>
->>>>>>> origin/main
                     </View>
                   );
                 })}
               </View>
-<<<<<<< HEAD
-            </View>
-
-            {/* 3. "Crop mix" Section */}
-            <View style={styles.sectionContainer}>
-              <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                Crop mix
-              </Text>
-
-              <View
-                style={[
-                  styles.cropMixCard,
-                  { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                ]}
-              >
-                {cropMixItems.length === 0 ? (
-                  <Text style={[styles.unavailableSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                    No harvest crop cycles logged yet.
-=======
 
               <Text style={[styles.cardFootnote, { color: textMuted }]}>
                 {data.corrections > 0
@@ -827,20 +435,10 @@ export default function AdminReportsScreen() {
                 {data.cropMix.length === 0 ? (
                   <Text style={[styles.emptyText, { color: textMuted }]}>
                     No crop journeys in the field during this period.
->>>>>>> origin/main
                   </Text>
                 ) : (
                   <>
                     <View style={styles.stackedBarTrack}>
-<<<<<<< HEAD
-                      {cropMixItems.map((crop, idx) => (
-                        <React.Fragment key={crop.name}>
-                          {idx > 0 && <View style={styles.segmentGap} />}
-                          <View
-                            style={[
-                              styles.stackedSegment,
-                              { flex: crop.pct, backgroundColor: crop.color },
-=======
                       {data.cropMix.map((item, i) => (
                         <React.Fragment key={item.crop}>
                           {i > 0 && <View style={styles.segmentGap} />}
@@ -852,52 +450,12 @@ export default function AdminReportsScreen() {
                                 backgroundColor:
                                   item.crop === 'Other' ? OTHER_CROP_COLOR : CROP_COLORS[i % CROP_COLORS.length],
                               },
->>>>>>> origin/main
                             ]}
                           />
                         </React.Fragment>
                       ))}
                     </View>
 
-<<<<<<< HEAD
-                    <View style={styles.legendContainer}>
-                      <View style={styles.legendColumn}>
-                        {cropMixItems
-                          .filter((_, i) => i % 2 === 0)
-                          .map((crop) => (
-                            <View key={crop.name} style={styles.legendItemRow}>
-                              <View style={styles.legendLabelWrap}>
-                                <View style={[styles.legendDot, { backgroundColor: crop.color }]} />
-                                <Text style={[styles.legendCropName, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                                  {crop.name}
-                                </Text>
-                              </View>
-                              <Text style={[styles.legendPercentage, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                                {crop.pct}%
-                              </Text>
-                            </View>
-                          ))}
-                      </View>
-
-                      <View style={styles.legendColumn}>
-                        {cropMixItems
-                          .filter((_, i) => i % 2 === 1)
-                          .map((crop) => (
-                            <View key={crop.name} style={styles.legendItemRow}>
-                              <View style={styles.legendLabelWrap}>
-                                <View style={[styles.legendDot, { backgroundColor: crop.color }]} />
-                                <Text style={[styles.legendCropName, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                                  {crop.name}
-                                </Text>
-                              </View>
-                              <Text style={[styles.legendPercentage, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                                {crop.pct}%
-                              </Text>
-                            </View>
-                          ))}
-                      </View>
-                    </View>
-=======
                     <View style={styles.legendGrid}>
                       {data.cropMix.map((item, i) => (
                         <View key={item.crop} style={styles.legendGridItem}>
@@ -925,208 +483,11 @@ export default function AdminReportsScreen() {
                     <Text style={[styles.cardFootnote, { color: textMuted }]}>
                       Share of {data.cropJourneys} crop journey{data.cropJourneys === 1 ? '' : 's'} in the field
                     </Text>
->>>>>>> origin/main
                   </>
                 )}
               </View>
             </View>
 
-<<<<<<< HEAD
-            {/* 4. "Compliance by region" Section */}
-            <View style={styles.sectionContainer}>
-              <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                Compliance by region
-              </Text>
-
-              {regionStats.length === 0 ? (
-                <View style={[styles.unavailablePeriodCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
-                  <Text style={[styles.unavailableSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                    No farmer regional data found yet.
-                  </Text>
-                </View>
-              ) : (
-                <View style={styles.regionCardsList}>
-                  {regionStats.map((item) => (
-                    <View
-                      key={item.region}
-                      style={[
-                        styles.regionCard,
-                        { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                      ]}
-                    >
-                      <View style={[styles.regionIconCircle, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
-                        <MaterialCommunityIcons name="map-marker-outline" size={18} color="#2E7D32" />
-                      </View>
-
-                      <View style={styles.regionInfoCol}>
-                        <View style={styles.regionHeaderRow}>
-                          <Text style={[styles.regionNameText, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                            {item.region}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.regionPercentageText,
-                              item.needsFollowUp
-                                ? { color: '#E66926' }
-                                : { color: isDark ? '#A2BBA6' : '#738275' },
-                            ]}
-                          >
-                            {item.pct}%
-                          </Text>
-                        </View>
-
-                        <View style={[styles.progressTrack, { backgroundColor: isDark ? '#283D2C' : '#E5EAE3' }]}>
-                          <View
-                            style={[
-                              styles.progressFill,
-                              {
-                                width: `${item.pct}%`,
-                                backgroundColor: item.needsFollowUp ? '#E66926' : '#5D7C49',
-                              },
-                            ]}
-                          />
-                        </View>
-
-                        <View style={styles.regionFollowUpRow}>
-                          <Text style={[styles.regionFarmsText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                            {item.farms} {item.farms === 1 ? 'farm' : 'farms'}
-                          </Text>
-                          {item.needsFollowUp && (
-                            <Text style={styles.needsFollowUpText}>needs follow-up</Text>
-                          )}
-                        </View>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-
-            {/* 5. "Ready to export" Section */}
-            <View style={styles.sectionContainer}>
-              <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                Ready to export
-              </Text>
-
-              <View style={styles.exportCardsList}>
-                <View
-                  style={[
-                    styles.exportCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={styles.exportIconSquare}>
-                    <MaterialCommunityIcons name="shield-check-outline" size={20} color="#FFFFFF" />
-                  </View>
-
-                  <View style={styles.exportInfoCol}>
-                    <Text
-                      style={[styles.exportTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                      numberOfLines={1}
-                    >
-                      Traceability compliance
-                    </Text>
-                    <Text style={[styles.exportSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                      Live Summary • {compliancePct}% verified
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    style={styles.exportButton}
-                    activeOpacity={0.8}
-                    onPress={() => handleExport('Traceability compliance')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Export Traceability compliance report"
-                  >
-                    <Feather name="share-2" size={13} color="#FFFFFF" />
-                    <Text style={styles.exportButtonText}>Export</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View
-                  style={[
-                    styles.exportCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={styles.exportIconSquare}>
-                    <MaterialCommunityIcons name="basket-outline" size={20} color="#FFFFFF" />
-                  </View>
-
-                  <View style={styles.exportInfoCol}>
-                    <Text
-                      style={[styles.exportTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                      numberOfLines={1}
-                    >
-                      Harvest & trade summary
-                    </Text>
-                    <Text style={[styles.exportSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                      Live Summary • {tradeValueLabel}
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    style={styles.exportButton}
-                    activeOpacity={0.8}
-                    onPress={() => handleExport('Harvest & trade summary')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Export Harvest & trade summary report"
-                  >
-                    <Feather name="share-2" size={13} color="#FFFFFF" />
-                    <Text style={styles.exportButtonText}>Export</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View
-                  style={[
-                    styles.exportCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={styles.exportIconSquare}>
-                    <MaterialCommunityIcons name="account-group-outline" size={20} color="#FFFFFF" />
-                  </View>
-
-                  <View style={styles.exportInfoCol}>
-                    <Text
-                      style={[styles.exportTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                      numberOfLines={1}
-                    >
-                      User growth report
-                    </Text>
-                    <Text style={[styles.exportSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                      Live Summary • {profiles.length} total users
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    style={styles.exportButton}
-                    activeOpacity={0.8}
-                    onPress={() => handleExport('User growth report')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Export User growth report"
-                  >
-                    <Feather name="share-2" size={13} color="#FFFFFF" />
-                    <Text style={styles.exportButtonText}>Export</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-
-            {/* 6. "Generate custom report" Full-Width Action Button */}
-            <TouchableOpacity
-              style={styles.customReportButton}
-              activeOpacity={0.85}
-              onPress={handleGenerateCustomReport}
-              accessibilityRole="button"
-              accessibilityLabel="Generate custom report"
-            >
-              <MaterialCommunityIcons name="file-document-edit-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.customReportButtonText}>
-                Generate custom report
-              </Text>
-            </TouchableOpacity>
-=======
             {/* 4. Compliance by region */}
             <View style={styles.sectionContainer}>
               <Text style={[styles.sectionTitle, { color: textMain }]}>Compliance by region</Text>
@@ -1202,6 +563,73 @@ export default function AdminReportsScreen() {
                   })
                 )}
               </View>
+            </View>
+
+            {/* 5. Quick report exports */}
+            <View style={styles.sectionContainer}>
+              <Text style={[styles.sectionTitle, { color: textMain }]}>Ready to export</Text>
+              <View style={styles.exportCardsList}>
+                {exportOptions.map((option) => (
+                  <View
+                    key={option.title}
+                    style={[styles.exportCard, { backgroundColor: cardBg }]}
+                  >
+                    <View style={styles.exportIconSquare}>
+                      <MaterialCommunityIcons name={option.icon} size={20} color="#FFFFFF" />
+                    </View>
+                    <View style={styles.exportInfoCol}>
+                      <Text
+                        style={[styles.exportTitleText, { color: textMain }]}
+                        numberOfLines={1}
+                      >
+                        {option.title}
+                      </Text>
+                      <Text style={[styles.exportSubtext, { color: textMuted }]}>
+                        {option.subtitle}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.exportButton, isBusy && styles.customReportButtonBusy]}
+                      activeOpacity={0.8}
+                      onPress={() => handleExport(option.title)}
+                      disabled={isBusy}
+                      accessibilityRole="button"
+                      accessibilityState={{ busy: exportingReport === option.title, disabled: isBusy }}
+                      accessibilityLabel={`Export ${option.title} report`}
+                    >
+                      {exportingReport === option.title ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <Feather name="share-2" size={13} color="#FFFFFF" />
+                          <Text style={styles.exportButtonText}>Export</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+
+              <TouchableOpacity
+                style={[styles.customReportButton, isBusy && styles.customReportButtonBusy]}
+                activeOpacity={0.85}
+                onPress={handleGenerateCustomReport}
+                disabled={isBusy}
+                accessibilityRole="button"
+                accessibilityState={{ busy: exportingReport?.startsWith('Full Platform Summary') ?? false, disabled: isBusy }}
+                accessibilityLabel="Generate custom report"
+              >
+                {exportingReport?.startsWith('Full Platform Summary') ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <MaterialCommunityIcons name="file-document-edit-outline" size={18} color="#FFFFFF" />
+                )}
+                <Text style={styles.customReportButtonText}>
+                  {exportingReport?.startsWith('Full Platform Summary')
+                    ? 'Preparing summary…'
+                    : 'Generate custom report'}
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {/* 6. Generate full system report (PDF) */}
@@ -1301,15 +729,11 @@ export default function AdminReportsScreen() {
                 )}
               </View>
             )}
->>>>>>> origin/main
           </>
         )}
       </ScrollView>
 
-<<<<<<< HEAD
-=======
       {/* 5-Tab Floating Shell with Reports Active */}
->>>>>>> origin/main
       <AdminTabBar activeTab="reports" />
     </View>
   );
@@ -1391,33 +815,6 @@ const styles = StyleSheet.create({
   periodChipTextUnselected: {
     fontWeight: '600',
   },
-<<<<<<< HEAD
-  liveNoticeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#E7EFE7',
-    borderWidth: 1,
-    borderColor: '#CFDEC0',
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: radius.full,
-    marginVertical: spacing.xs,
-    alignSelf: 'flex-start',
-  },
-  liveDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#2E7D32',
-  },
-  liveNoticeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#3E6646',
-  },
-=======
->>>>>>> origin/main
   heroCardContainer: {
     borderRadius: 22,
     overflow: 'hidden',
@@ -1593,11 +990,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 8,
   },
-<<<<<<< HEAD
-=======
 
   // Crop Mix Section
->>>>>>> origin/main
   cropMixCard: {
     borderRadius: 22,
     padding: 16,
@@ -1621,23 +1015,6 @@ const styles = StyleSheet.create({
   segmentGap: {
     width: 2,
   },
-<<<<<<< HEAD
-  legendContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  legendColumn: {
-    flex: 1,
-    gap: 10,
-  },
-  legendItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingRight: spacing.sm,
-  },
-=======
->>>>>>> origin/main
   legendLabelWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1656,11 +1033,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
   },
-<<<<<<< HEAD
-=======
 
   // Compliance by Region Section
->>>>>>> origin/main
   regionCardsList: {
     gap: spacing.sm,
     marginTop: spacing.xs,
@@ -1730,7 +1104,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textDecorationLine: 'underline',
   },
-<<<<<<< HEAD
+
   exportCardsList: {
     gap: spacing.sm,
     marginTop: spacing.xs,
@@ -1740,11 +1114,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 14,
     borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
   },
   exportIconSquare: {
     width: 44,
@@ -1761,36 +1130,28 @@ const styles = StyleSheet.create({
   exportTitleText: {
     fontSize: 14,
     fontWeight: '800',
-    letterSpacing: -0.2,
-    marginBottom: 2,
   },
   exportSubtext: {
     fontSize: 11,
-    fontWeight: '500',
+    marginTop: 2,
   },
   exportButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#1E3523',
-    paddingHorizontal: 14,
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: radius.full,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
+    backgroundColor: '#2E5E3A',
   },
   exportButtonText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
   },
-=======
 
   // Custom Report Action Button
->>>>>>> origin/main
   customReportButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1807,8 +1168,6 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
-<<<<<<< HEAD
-=======
   customReportButtonBusy: {
     opacity: 0.75,
   },
@@ -1887,16 +1246,11 @@ const styles = StyleSheet.create({
     marginTop: 10,
     textAlign: 'center',
   },
->>>>>>> origin/main
   customReportButtonText: {
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
   },
-<<<<<<< HEAD
-=======
-
->>>>>>> origin/main
   unavailablePeriodCard: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -1910,15 +1264,12 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 2,
   },
-<<<<<<< HEAD
-=======
   unavailableTitle: {
     fontSize: 16,
     fontWeight: '800',
     marginTop: spacing.sm,
     marginBottom: 4,
   },
->>>>>>> origin/main
   unavailableSubtitle: {
     fontSize: 12,
     textAlign: 'center',
@@ -1934,9 +1285,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
     marginBottom: spacing.xs,
   },
-<<<<<<< HEAD
-});
-=======
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2016,4 +1364,3 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 });
->>>>>>> origin/main
