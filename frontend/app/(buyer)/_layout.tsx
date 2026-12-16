@@ -72,26 +72,6 @@ export default function BuyerTabsLayout() {
         }}
       />
 
-      {/* Contracts subflow - hidden from bottom tabs */}
-      <Tabs.Screen
-        name="contracts/index"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="contracts/new"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="contracts/[id]"
-        options={{
-          href: null,
-        }}
-      />
-
       <Tabs.Screen
         name="notifications"
         options={{

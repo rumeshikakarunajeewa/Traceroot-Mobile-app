@@ -100,7 +100,7 @@ export default function BuyerExploreScreen() {
     const orderQty = Math.min(50, listing.quantityKg || 50);
     Alert.alert(
       listing.cropName,
-      `Farmer: ${listing.farmerName}\nLocation: ${listing.location}\nAvailable: ${listing.quantityKg} kg\nPrice: ${listing.currency} ${listing.pricePerKg}/kg\nCompleted Stages: ${listing.completedStages}/${listing.totalStages}\n\nWould you like to place an order or initiate a contract?`,
+      `Farmer: ${listing.farmerName}\nLocation: ${listing.location}\nAvailable: ${listing.quantityKg} kg\nPrice: ${listing.currency} ${listing.pricePerKg}/kg\nCompleted Stages: ${listing.completedStages}/${listing.totalStages}\n\nWould you like to place an order?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -157,20 +157,6 @@ export default function BuyerExploreScreen() {
             } else {
               router.push('/(buyer)/messages' as any);
             }
-          },
-        },
-        {
-          text: 'Initiate Contract',
-          onPress: () => {
-            router.push({
-              pathname: '/(buyer)/contracts/new',
-              params: {
-                crop: listing.cropName,
-                farmer: listing.farmerName,
-                price: listing.pricePerKg.toString(),
-                quantity: listing.quantityKg.toString(),
-              },
-            });
           },
         },
       ]

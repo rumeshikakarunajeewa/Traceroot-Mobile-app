@@ -842,8 +842,12 @@ export default function AdminOverviewScreen() {
             </View>
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
             {/* Card 3: Contracts Active */}
+>>>>>>> origin/main
+=======
+            {/* Card 3: Active Projects */}
 >>>>>>> origin/main
             <View
               style={[
@@ -856,13 +860,17 @@ export default function AdminOverviewScreen() {
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
 <<<<<<< HEAD
+<<<<<<< HEAD
                 {loading ? '—' : stats.activeContracts}
 =======
                 {formatCount(stats?.activeContracts)}
 >>>>>>> origin/main
+=======
+                {formatCount(stats?.activeProjects)}
+>>>>>>> origin/main
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                Contracts Active
+                Active Projects
               </Text>
             </View>
 

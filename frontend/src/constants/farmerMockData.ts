@@ -60,11 +60,11 @@ export const mockQuickFeatures: QuickFeatureCard[] = [
   {
     id: 'buybacks',
     title: 'Buyback projects',
-    subtext: 'My agreements',
+    subtext: 'Browse projects',
     iconName: 'handshake-outline',
     themeColor: '#286361',
     bgTint: '#E0F2EF',
-    route: '/(farmer)/buybacks?tab=projects',
+    route: '/(farmer)/buybacks',
   },
   {
     id: 'marketplace',

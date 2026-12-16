@@ -1,9 +1,8 @@
 // src/services/contracts.service.ts
-// Supabase Service for Supplier Buyback Agreements and Farmer Contracts
+// Supplier buyback projects and farmer applications.
 
 import { supabase } from '../lib/supabase';
 import { uniqueChannelName } from '../lib/realtimeChannelName';
-import { ActiveContractItem } from '../types/buyer.types';
 
 export type BuybackProgramStatus = 'draft' | 'active' | 'closed';
 
@@ -32,7 +31,6 @@ export interface BuybackProgram {
   supplierAvatar?: string;
 }
 
-export type BuybackProjectApplicationStatus = 'pending' | 'agreement_sent';
 
 export interface BuybackProjectApplication {
   id: string;
@@ -49,8 +47,6 @@ export interface BuybackProjectApplication {
   buybackPrice?: number;
   requestedQuantity: number;
   notes?: string;
-  status: BuybackProjectApplicationStatus;
-  agreementId?: string;
   createdAt: string;
 }
 
@@ -81,58 +77,11 @@ export interface UpdateBuybackProgramParams {
   notes?: string;
 }
 
-export interface FarmerOption {
-  id: string;
-  fullName: string;
-  farmName?: string;
-  district?: string;
-  avatarUrl?: string;
-}
-
-export type BuybackAgreementStatus =
-  | 'pending'
-  | 'active'
-  | 'fulfilled'
-  | 'rejected'
-  | 'cancelled';
-
-export interface BuybackAgreement {
-  id: string;
-  agreementCode: string;
-  programId?: string;
-  supplierId: string;
-  supplierName: string;
-  supplierCompany?: string;
-  supplierDistrict?: string;
-  supplierAvatar?: string;
-  farmerId: string;
-  farmerName: string;
-  farmerAvatar?: string;
-  farmerDistrict?: string;
-  cropName: string;
-  targetQuantity: number;
-  unit: string;
-  agreedPrice: number;
-  totalCommitment: number;
-  deadline?: string;
-  status: BuybackAgreementStatus;
-  notes?: string;
-  createdAt: string;
-}
-
-export interface CreateBuybackAgreementParams {
-  supplierId: string;
-  farmerId: string;
-  programId?: string;
-  cropName: string;
-  targetQuantity: number;
-  unit?: string;
-  agreedPrice: number;
-  deadline?: string;
-  notes?: string;
-}
-
 class ContractsService {
+  private isValidUuid(value?: string): boolean {
+    return !!value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+  }
+
   async getActiveBuybackProjects(): Promise<BuybackProgram[]> {
     const { data, error } = await supabase
       .from('buyback_programs')
@@ -178,7 +127,7 @@ class ContractsService {
 
     const { data, error } = await supabase
       .from('buyback_project_applications')
-      .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, status, agreement_id, created_at')
+      .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, created_at')
       .eq('farmer_id', farmerId)
       .order('created_at', { ascending: false });
     if (error) throw error;
@@ -211,7 +160,7 @@ class ContractsService {
           requested_quantity: params.requestedQuantity,
           notes: params.notes?.trim() || null,
         })
-        .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, status, agreement_id, created_at')
+        .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, created_at')
         .single();
 
       if (error || !data) {
@@ -247,8 +196,6 @@ class ContractsService {
         farmer_id,
         requested_quantity,
         notes,
-        status,
-        agreement_id,
         created_at,
         farmer:profiles!buyback_project_applications_farmer_id_fkey(
           full_name,
@@ -285,25 +232,6 @@ class ContractsService {
     });
   }
 
-  async markBuybackProjectApplicationAgreement(
-    applicationId: string,
-    agreementId: string
-  ): Promise<{ success: boolean; error?: string }> {
-    try {
-      const { error } = await supabase.rpc('mark_buyback_project_application_agreement', {
-        p_application_id: applicationId,
-        p_agreement_id: agreementId,
-      });
-      if (error) return { success: false, error: error.message };
-      return { success: true };
-    } catch (err: any) {
-      return {
-        success: false,
-        error: err?.message || 'Could not update the project application.',
-      };
-    }
-  }
-
   subscribeToProjectApplications(supplierId: string, onUpdate: () => void) {
     const channel = supabase
       .channel(uniqueChannelName(`buyback-project-applications-${supplierId}`))
@@ -333,7 +261,7 @@ class ContractsService {
   }
 
   /**
-   * Create a new Buy-Back Program for a Supplier.
+   * Create a new Buy-Back Project for a Supplier.
    */
   async createBuybackProgram(
     params: CreateBuybackProgramParams
@@ -392,18 +320,18 @@ class ContractsService {
         .single();
 
       if (error || !data) {
-        return { success: false, error: error?.message || 'Failed to create program' };
+        return { success: false, error: error?.message || 'Failed to create project' };
       }
 
       const program = this.mapDbRowToProgram(data);
       return { success: true, program };
     } catch (err: any) {
-      return { success: false, error: err.message || 'Failed to create program' };
+      return { success: false, error: err.message || 'Failed to create project' };
     }
   }
 
   /**
-   * Update an existing Buy-Back Program (edit terms, publish draft, or close).
+   * Update an existing Buy-Back Project (edit terms, publish draft, or close).
    */
   async updateBuybackProgram(
     programId: string,
@@ -440,17 +368,17 @@ class ContractsService {
         .single();
 
       if (error || !data) {
-        return { success: false, error: error?.message || 'Failed to update program' };
+        return { success: false, error: error?.message || 'Failed to update project' };
       }
 
       return { success: true, program: this.mapDbRowToProgram(data) };
     } catch (err: any) {
-      return { success: false, error: err.message || 'Failed to update program' };
+      return { success: false, error: err.message || 'Failed to update project' };
     }
   }
 
   /**
-   * Delete a Buy-Back Program.
+   * Delete a Buy-Back Project.
    */
   async deleteBuybackProgram(
     programId: string,
@@ -465,11 +393,11 @@ class ContractsService {
         .select('id')
         .maybeSingle();
       if (error || !data) {
-        return { success: false, error: error?.message || 'Program not found or not owned by this supplier.' };
+        return { success: false, error: error?.message || 'Project not found or not owned by this supplier.' };
       }
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err.message || 'Failed to delete program' };
+      return { success: false, error: err.message || 'Failed to delete project' };
     }
   }
 
@@ -493,595 +421,12 @@ class ContractsService {
     };
   }
 
-  /**
-   * Fetch registered Farmers so a supplier can search & pick any farmer in a dropdown.
-   */
-  async getAvailableFarmers(): Promise<FarmerOption[]> {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, full_name, farm_name, district, province, avatar_url')
-      .eq('role', 'farmer')
-      .order('full_name', { ascending: true })
-      .limit(200);
-
-    if (error) throw error;
-    return (data ?? []).map((row) => ({
-      id: row.id,
-      fullName: row.full_name || row.farm_name || 'Registered Farmer',
-      farmName: row.farm_name || undefined,
-      district: row.district || row.province || undefined,
-      avatarUrl: row.avatar_url || undefined,
-    }));
-  }
-
-  /**
-   * Fetch all buyback agreements belonging to a Supplier.
-   */
-  async getSupplierBuybacks(supplierId: string): Promise<BuybackAgreement[]> {
-    if (!supplierId) return [];
-
-    const { data, error } = await supabase
-      .from('buyback_agreements')
-      .select(`
-          id,
-          agreement_code,
-          program_id,
-          supplier_id,
-          farmer_id,
-          crop_name,
-          target_quantity,
-          unit,
-          agreed_price,
-          total_commitment,
-          deadline,
-          status,
-          notes,
-          created_at,
-          profiles!buyback_agreements_farmer_id_fkey (
-            id,
-            full_name,
-            farm_name,
-            district,
-            province,
-            avatar_url
-          )
-        `)
-      .eq('supplier_id', supplierId)
-      .order('created_at', { ascending: false });
-
-    if (error) throw error;
-    return (data ?? []).map((row) => this.mapDbRowToBuyback(row, 'farmer'));
-  }
-
-  private isValidUuid(value?: string): boolean {
-    if (!value || typeof value !== 'string') return false;
-    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      value.trim()
-    );
-  }
-
-  private async enrichSupplierMetadata(
-    agreements: BuybackAgreement[]
-  ): Promise<BuybackAgreement[]> {
-    const supplierIds = Array.from(
-      new Set(agreements.map((a) => a.supplierId).filter((id) => this.isValidUuid(id)))
-    );
-    if (supplierIds.length === 0) return agreements;
-
-    try {
-      const { data, error } = await supabase
-        .from('supplier_profiles')
-        .select('id, supplier_name, company_name, district, province')
-        .in('id', supplierIds);
-
-      if (error || !Array.isArray(data) || data.length === 0) {
-        return agreements;
-      }
-
-      const byId = new Map<string, any>();
-      for (const row of data) {
-        byId.set(row.id, row);
-      }
-
-      return agreements.map((item) => {
-        const sp = byId.get(item.supplierId);
-        if (!sp) return item;
-        const companyName = sp.company_name?.trim();
-        const supplierLabel =
-          companyName || sp.supplier_name?.trim() || item.supplierName;
-        const locationLabel =
-          sp.district?.trim() || sp.province?.trim() || item.supplierDistrict;
-        return {
-          ...item,
-          supplierName: supplierLabel,
-          supplierCompany: companyName || item.supplierCompany,
-          supplierDistrict: locationLabel,
-        };
-      });
-    } catch {
-      return agreements;
-    }
-  }
-
-  /**
-   * Fetch all buyback agreements belonging to a Farmer along with explicit error state.
-   */
-  async getFarmerBuybacksWithResult(
-    farmerId: string
-  ): Promise<{ agreements: BuybackAgreement[]; error: string | null }> {
-    try {
-      if (!farmerId || !this.isValidUuid(farmerId)) {
-        return { agreements: [], error: null };
-      }
-
-      const { data, error } = await supabase
-        .from('buyback_agreements')
-        .select(`
-          id,
-          agreement_code,
-          program_id,
-          supplier_id,
-          farmer_id,
-          crop_name,
-          target_quantity,
-          unit,
-          agreed_price,
-          total_commitment,
-          deadline,
-          status,
-          notes,
-          created_at,
-          profiles!buyback_agreements_supplier_id_fkey (
-            id,
-            full_name,
-            farm_name,
-            district,
-            province,
-            avatar_url
-          )
-        `)
-        .eq('farmer_id', farmerId)
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.warn('[ContractsService] Error fetching farmer buybacks:', error.message);
-        return {
-          agreements: [],
-          error: error.message || 'Unable to fetch buyback agreements.',
-        };
-      }
-
-      if (!Array.isArray(data)) return { agreements: [], error: null };
-
-      const mapped = data.map((row) => this.mapDbRowToBuyback(row, 'supplier'));
-      const enriched = await this.enrichSupplierMetadata(mapped);
-      return { agreements: enriched, error: null };
-    } catch (err: any) {
-      console.warn('[ContractsService] getFarmerBuybacksWithResult exception:', err);
-      return {
-        agreements: [],
-        error: err?.message || 'Unable to load buyback agreements.',
-      };
-    }
-  }
-
-  /**
-   * Fetch all buyback agreements belonging to a Farmer.
-   */
-  async getFarmerBuybacks(farmerId: string): Promise<BuybackAgreement[]> {
-    const res = await this.getFarmerBuybacksWithResult(farmerId);
-    return res.agreements;
-  }
-
-  /**
-   * Fetch a single buyback agreement for an authenticated Farmer, enforcing ownership.
-   */
-  async getFarmerAgreementById(
-    agreementId: string,
-    farmerId: string
-  ): Promise<{
-    agreement?: BuybackAgreement;
-    error?: string;
-    unauthorized?: boolean;
-    notFound?: boolean;
-  }> {
-    try {
-      if (!this.isValidUuid(agreementId)) {
-        return { notFound: true, error: 'Invalid buyback agreement identifier.' };
-      }
-      if (!this.isValidUuid(farmerId)) {
-        return { unauthorized: true, error: 'Authentication required to view this agreement.' };
-      }
-
-      const { data, error } = await supabase
-        .from('buyback_agreements')
-        .select(`
-          id,
-          agreement_code,
-          program_id,
-          supplier_id,
-          farmer_id,
-          crop_name,
-          target_quantity,
-          unit,
-          agreed_price,
-          total_commitment,
-          deadline,
-          status,
-          notes,
-          created_at,
-          profiles!buyback_agreements_supplier_id_fkey (
-            id,
-            full_name,
-            farm_name,
-            district,
-            province,
-            avatar_url
-          )
-        `)
-        .eq('id', agreementId)
-        .maybeSingle();
-
-      if (error) {
-        return { error: error.message || 'Unable to verify buyback agreement.' };
-      }
-
-      if (!data) {
-        return {
-          notFound: true,
-          error: 'This buyback agreement could not be found or is no longer available.',
-        };
-      }
-
-      if (data.farmer_id !== farmerId) {
-        return {
-          unauthorized: true,
-          error: 'You are not authorized to view this buyback agreement.',
-        };
-      }
-
-      const mapped = this.mapDbRowToBuyback(data, 'supplier');
-      const [enriched] = await this.enrichSupplierMetadata([mapped]);
-      return { agreement: enriched };
-    } catch (err: any) {
-      return { error: err?.message || 'Unable to load buyback agreement.' };
-    }
-  }
-
-  /**
-   * Create a new buyback agreement from Supplier to Farmer.
-   */
-  async createBuybackAgreement(
-    params: CreateBuybackAgreementParams
-  ): Promise<{ success: boolean; agreement?: BuybackAgreement; error?: string }> {
-    try {
-      const {
-        supplierId,
-        farmerId,
-        programId,
-        cropName,
-        targetQuantity,
-        unit = 'kg',
-        agreedPrice,
-        deadline,
-        notes,
-      } = params;
-
-      if (!supplierId || !farmerId) {
-        return { success: false, error: 'Supplier ID and Farmer ID required' };
-      }
-      if (typeof cropName !== 'string' || !cropName.trim()) {
-        return { success: false, error: 'Crop name is required' };
-      }
-      if (
-        !Number.isFinite(targetQuantity) ||
-        !Number.isFinite(agreedPrice) ||
-        targetQuantity <= 0 ||
-        agreedPrice <= 0
-      ) {
-        return { success: false, error: 'Quantity and price must be greater than zero' };
-      }
-      if (supplierId === farmerId) {
-        return { success: false, error: 'A supplier cannot create an agreement with themselves.' };
-      }
-
-      const insertPayload: Record<string, any> = {
-        supplier_id: supplierId,
-        farmer_id: farmerId,
-        crop_name: cropName.trim(),
-        target_quantity: targetQuantity,
-        unit,
-        agreed_price: agreedPrice,
-        deadline: deadline || null,
-        status: 'pending',
-        notes: notes?.trim() || null,
-      };
-      if (programId) insertPayload.program_id = programId;
-
-      const { data, error } = await supabase
-        .from('buyback_agreements')
-        .insert(insertPayload)
-        .select(`
-          id,
-          agreement_code,
-          program_id,
-          supplier_id,
-          farmer_id,
-          crop_name,
-          target_quantity,
-          unit,
-          agreed_price,
-          total_commitment,
-          deadline,
-          status,
-          notes,
-          created_at,
-          profiles!buyback_agreements_farmer_id_fkey (
-            id,
-            full_name,
-            farm_name,
-            district,
-            province,
-            avatar_url
-          )
-        `)
-        .single();
-
-      if (error || !data) {
-        return { success: false, error: error?.message || 'Failed to create agreement' };
-      }
-
-      return {
-        success: true,
-        agreement: this.mapDbRowToBuyback(data, 'farmer'),
-      };
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Failed to create agreement' };
-    }
-  }
-
-  /**
-   * Supplier updates buyback agreement status (Mark Fulfilled or Cancel pending).
-   * Activation ('pending' -> 'active') is reserved exclusively for the Farmer via respondToBuybackAgreement.
-   */
-  async updateBuybackStatus(
-    agreementId: string,
-    status: 'fulfilled' | 'cancelled'
-  ): Promise<{ success: boolean; error?: string }> {
-    try {
-      if (status !== 'fulfilled' && status !== 'cancelled') {
-        return {
-          success: false,
-          error: 'Only the partner farmer can accept and activate a buyback agreement.',
-        };
-      }
-
-      const { data, error } = await supabase
-        .from('buyback_agreements')
-        .update({
-          status,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', agreementId)
-        .select('id')
-        .maybeSingle();
-
-      if (error) {
-        return { success: false, error: error.message };
-      }
-
-      if (!data) {
-        return { success: false, error: 'Agreement was not found or could not be updated.' };
-      }
-
-      return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Failed to update agreement' };
-    }
-  }
-
-  /**
-   * Farmer responds to a pending buyback agreement (Accept -> 'active', Reject -> 'rejected').
-   * Once accepted ('active' or 'fulfilled'), rejecting is strictly blocked.
-   */
-  async respondToBuybackAgreement(
-    agreementId: string,
-    farmerId: string,
-    decision: 'accept' | 'reject'
-  ): Promise<{ success: boolean; status?: BuybackAgreementStatus; error?: string }> {
-    try {
-      if (!agreementId || !farmerId) {
-        return { success: false, error: 'Agreement ID and Farmer ID are required.' };
-      }
-
-      const { data: current, error: fetchError } = await supabase
-        .from('buyback_agreements')
-        .select('id, farmer_id, status')
-        .eq('id', agreementId)
-        .single();
-
-      if (fetchError || !current) {
-        return { success: false, error: fetchError?.message || 'Agreement not found.' };
-      }
-
-      if (current.farmer_id !== farmerId) {
-        return { success: false, error: 'You are not authorized to respond to this agreement.' };
-      }
-
-      if (current.status === 'active' || current.status === 'fulfilled') {
-        return {
-          success: false,
-          error:
-            decision === 'reject'
-              ? 'This agreement has already been accepted and can no longer be rejected.'
-              : 'This agreement is already accepted.',
-        };
-      }
-
-      if (current.status !== 'pending') {
-        return {
-          success: false,
-          error: 'Only pending agreements can be accepted or rejected.',
-        };
-      }
-
-      const targetStatus: BuybackAgreementStatus = decision === 'accept' ? 'active' : 'rejected';
-
-      const { data: updated, error: updateError } = await supabase
-        .from('buyback_agreements')
-        .update({
-          status: targetStatus,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', agreementId)
-        .eq('farmer_id', farmerId)
-        .eq('status', 'pending')
-        .select('status')
-        .maybeSingle();
-
-      if (updateError || !updated) {
-        return {
-          success: false,
-          error:
-            updateError?.message ||
-            'Agreement status changed before your response could be saved.',
-        };
-      }
-
-      return { success: true, status: updated.status as BuybackAgreementStatus };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to respond to agreement.' };
-    }
-  }
-
-  /**
-   * Subscribe to Realtime changes on `buyback_agreements`.
-   */
-  subscribeToBuybacks(userId: string, onUpdate: () => void) {
-    const channel = supabase
-      .channel(uniqueChannelName(`buybacks-${userId}`))
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'buyback_agreements' },
-        (payload) => {
-          onUpdate();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }
-
-  /**
-   * Fetch active cultivation / buyback agreements for a Buyer.
-   */
-  async getBuyerContracts(buyerId: string): Promise<ActiveContractItem[]> {
-    try {
-      if (!buyerId) return [];
-
-      const { data, error } = await supabase
-        .from('buyback_agreements')
-        .select(`
-          id,
-          agreement_code,
-          program_id,
-          supplier_id,
-          farmer_id,
-          crop_name,
-          target_quantity,
-          unit,
-          agreed_price,
-          total_commitment,
-          deadline,
-          status,
-          notes,
-          created_at,
-          profiles!buyback_agreements_farmer_id_fkey (
-            id,
-            full_name,
-            farm_name
-          )
-        `)
-        .or(`supplier_id.eq.${buyerId},farmer_id.eq.${buyerId}`)
-        .order('created_at', { ascending: false });
-
-      if (error || !data) {
-        return [];
-      }
-
-      return data.map((d: any) => {
-        const cropName = d.crop_name || 'Produce';
-        const formattedMonth = d.deadline
-          ? new Date(d.deadline).toLocaleDateString('en-US', {
-              month: 'short',
-              year: 'numeric',
-            })
-          : 'TBD';
-        const isPending = d.status === 'pending';
-        const farmerDisplayName =
-          d.profiles?.full_name || d.profiles?.farm_name || '';
-
-        return {
-          id: d.id,
-          code: d.agreement_code || 'CF-' + d.id.substring(0, 4).toUpperCase(),
-          cropName,
-          farmingType: this.inferFarmingType(cropName, d.notes),
-          quantityKg: Number(d.target_quantity) || 0,
-          farmerName: farmerDisplayName || (isPending ? '' : 'Verified Farmer'),
-          farmerStatusText:
-            !farmerDisplayName && isPending ? 'Matching farmers...' : undefined,
-          dueDate: d.deadline ? `Due ${formattedMonth}` : 'In Progress',
-          deliveryMonth: formattedMonth,
-          progressPercentage:
-            d.status === 'fulfilled' ? 100 : d.status === 'active' ? 60 : 0,
-          status:
-            d.status === 'fulfilled'
-              ? 'Completed'
-              : d.status === 'active'
-                ? 'In Progress'
-                : 'Pending',
-          coverImageUrl: this.getCropCoverUrl(cropName),
-          notes: d.notes || undefined,
-          agreedPrice: Number(d.agreed_price) || undefined,
-        };
-      });
-    } catch {
-      return [];
-    }
-  }
-
-  private inferFarmingType(cropName: string, notes?: string): 'greenhouse' | 'open-field' {
-    const combined = `${cropName} ${notes || ''}`.toLowerCase();
-    if (combined.includes('greenhouse') || combined.includes('tomato') || combined.includes('pepper')) {
-      return 'greenhouse';
-    }
-    return 'open-field';
-  }
-
-  private getCropCoverUrl(cropName: string): string {
-    const lower = cropName.toLowerCase();
-    if (lower.includes('cabbage')) {
-      return 'https://images.unsplash.com/photo-1598030304671-5aa1d6f21128?auto=format&fit=crop&w=800&q=80';
-    }
-    if (lower.includes('tomato')) {
-      return 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=800&q=80';
-    }
-    if (lower.includes('broccoli')) {
-      return 'https://images.unsplash.com/photo-1459411621453-7b03977f4bfc?auto=format&fit=crop&w=800&q=80';
-    }
-    return 'https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=600&q=80';
-  }
-
-  // ── Helper mapping ──────────────────────────────────────────────
-
   private mapDbRowToProgram(row: any): BuybackProgram {
     return {
       id: row.id,
       programCode: row.program_code || `BB-${String(row.id || '').substring(0, 3).toUpperCase()}`,
       supplierId: row.supplier_id,
-      cropName: row.crop_name || 'Crop Program',
+      cropName: row.crop_name || 'Crop Project',
       buybackPrice: Number(row.buyback_price) || 0,
       unit: row.unit || 'kg',
       expectedVolumeKg: Number(row.expected_volume_kg) || 0,
@@ -1105,47 +450,10 @@ class ContractsService {
       farmerId: row.farmer_id,
       requestedQuantity: Number(row.requested_quantity) || 0,
       notes: row.notes || undefined,
-      status: (row.status as BuybackProjectApplicationStatus) || 'pending',
-      agreementId: row.agreement_id || undefined,
       createdAt: row.created_at,
     };
   }
 
-  private mapDbRowToBuyback(row: any, counterparty: 'farmer' | 'supplier'): BuybackAgreement {
-    const profile = row.profiles as any;
-    const qty = Number(row.target_quantity) || 0;
-    const price = Number(row.agreed_price) || 0;
-    const locationText = profile?.district || profile?.province || undefined;
-
-    return {
-      id: row.id,
-      agreementCode: row.agreement_code || `BB-${row.id.substring(0, 4).toUpperCase()}`,
-      programId: row.program_id || undefined,
-      supplierId: row.supplier_id,
-      supplierName:
-        counterparty === 'supplier'
-          ? profile?.farm_name || profile?.full_name || 'Verified Supplier'
-          : 'AgriSupply Co.',
-      supplierDistrict: counterparty === 'supplier' ? locationText : undefined,
-      supplierAvatar: counterparty === 'supplier' ? profile?.avatar_url : undefined,
-      farmerId: row.farmer_id,
-      farmerName:
-        counterparty === 'farmer'
-          ? profile?.full_name || profile?.farm_name || 'Registered Farmer'
-          : 'Farmer',
-      farmerAvatar: counterparty === 'farmer' ? profile?.avatar_url : undefined,
-      farmerDistrict: locationText || 'Sri Lanka',
-      cropName: row.crop_name,
-      targetQuantity: qty,
-      unit: row.unit || 'kg',
-      agreedPrice: price,
-      totalCommitment: Number(row.total_commitment) || qty * price,
-      deadline: row.deadline || undefined,
-      status: (row.status as BuybackAgreementStatus) || 'pending',
-      notes: row.notes || undefined,
-      createdAt: row.created_at,
-    };
-  }
 }
 
 export const contractsService = new ContractsService();
