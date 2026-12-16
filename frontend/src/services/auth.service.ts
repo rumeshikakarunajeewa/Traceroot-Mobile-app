@@ -11,16 +11,15 @@ import {
   BuyerProfileDetails,
   SupplierProfileDetails,
 } from '../types/auth.types';
-import {
-  isAdminCredentials,
-  isAdminIdentifier,
-  getAdminProfile,
-} from '../constants/adminConfig';
+import { ADMIN_CONFIG, isAdminIdentifier } from '../constants/adminConfig';
 import { validateRealEmail } from '../utils/emailValidation';
 import { isValidNewPassword, PASSWORD_REQUIREMENTS } from '../utils/passwordValidation';
 
 // Complete any pending browser auth sessions on startup
 WebBrowser.maybeCompleteAuthSession();
+
+/** Storage key of the old local-only admin session; now only ever cleared. */
+const LEGACY_ADMIN_SESSION_KEY = '@traceroot_admin_session';
 
 let authStateUpdater: ((updates: any) => void) | null = null;
 let activeCallbackPromise: Promise<AuthResponse> | null = null;
@@ -217,52 +216,56 @@ class AuthService {
    */
   async signIn({ email, password, selectedRole }: SignInParams): Promise<AuthResponse> {
     try {
-      // 1. Check fixed administrator authentication
-      if (isAdminCredentials(email, password)) {
-        const adminProfile = getAdminProfile();
-        const adminUser = {
-          id: adminProfile.id,
-          email: adminProfile.email,
-          user_metadata: {
-            full_name: adminProfile.full_name,
-            role: 'admin',
-          },
-        };
+      // 1. Administrator sign-in. The admin is a real Supabase account
+      //    (profiles.role = 'admin', see migration 040), so admin screens get a
+      //    genuine session and the admin-only database functions accept it.
+      //    The "admin" username is accepted as a shortcut for the admin email.
+      if (isAdminIdentifier(email)) {
+        // Clear any session left by the old local-only admin login.
+        await AsyncStorage.removeItem(LEGACY_ADMIN_SESSION_KEY).catch(() => {});
 
-        const adminSession = {
-          access_token: 'fixed-admin-access-token',
-          user: adminUser,
-        };
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: ADMIN_CONFIG.email,
+          password,
+        });
 
-        await AsyncStorage.setItem(
-          '@traceroot_admin_session',
-          JSON.stringify({
-            user: adminUser,
-            profile: adminProfile,
-            session: adminSession,
-            token: adminSession.access_token,
-          })
-        );
+        if (error || !data.user || !data.session) {
+          const lower = (error?.message || '').toLowerCase();
+          return {
+            user: null,
+            profile: null,
+            session: null,
+            token: null,
+            error: lower.includes('invalid login credentials')
+              ? 'Incorrect admin password, or the admin account has not been created in Supabase yet ' +
+                '(Authentication → Users → Add user, then run migration 040).'
+              : lower.includes('email not confirmed')
+                ? 'The admin account email is not confirmed. Confirm it in Supabase (Authentication → Users).'
+                : error?.message || 'Admin sign-in failed.',
+          };
+        }
+
+        const adminProfile = await this.getProfile(data.user.id);
+        if (adminProfile?.role !== 'admin') {
+          await supabase.auth.signOut();
+          return {
+            user: null,
+            profile: null,
+            session: null,
+            token: null,
+            error:
+              'This account is not marked as an administrator. Run migration 040 in Supabase to grant the admin role.',
+          };
+        }
 
         return {
-          user: adminUser,
+          user: data.user,
           profile: adminProfile,
-          session: adminSession,
-          token: adminSession.access_token,
+          session: data.session,
+          token: data.session.access_token,
           roleMismatch: false,
           actualRole: 'admin',
           error: null,
-        };
-      }
-
-      // If the admin username/email was entered but password did not match
-      if (isAdminIdentifier(email)) {
-        return {
-          user: null,
-          profile: null,
-          session: null,
-          token: null,
-          error: 'Incorrect admin password. Please verify your credentials.',
         };
       }
 
@@ -645,10 +648,6 @@ class AuthService {
    */
   async getProfile(userId: string): Promise<UserProfile | null> {
     try {
-      if (userId === 'admin-fixed-id') {
-        return getAdminProfile();
-      }
-
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
@@ -701,8 +700,6 @@ class AuthService {
    */
   async detectUserAccountRole(userId: string): Promise<UserRole | null> {
     try {
-      if (userId === 'admin-fixed-id') return 'admin';
-
       // 1. Query public.profiles
       const { data: profile } = await supabase
         .from('profiles')
@@ -765,7 +762,7 @@ class AuthService {
    */
   async signOut(): Promise<{ error: string | null }> {
     try {
-      await AsyncStorage.removeItem('@traceroot_admin_session');
+      await AsyncStorage.removeItem(LEGACY_ADMIN_SESSION_KEY);
       await AsyncStorage.removeItem('@traceroot_pending_google_role').catch(() => {});
       await AsyncStorage.multiRemove([
         '@traceroot_records_v1',
@@ -790,13 +787,9 @@ class AuthService {
    * Get current active session
    */
   async getSession() {
-    try {
-      const adminSessionStr = await AsyncStorage.getItem('@traceroot_admin_session');
-      if (adminSessionStr) {
-        const parsed = JSON.parse(adminSessionStr);
-        if (parsed.session) return parsed.session;
-      }
-    } catch {}
+    // The old local-only admin login stored a fake session here; it cannot
+    // authorize database calls, so drop it and rely on the real Supabase session.
+    await AsyncStorage.removeItem(LEGACY_ADMIN_SESSION_KEY).catch(() => {});
 
     const { data } = await supabase.auth.getSession();
     return data.session;

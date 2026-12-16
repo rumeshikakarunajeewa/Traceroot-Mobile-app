@@ -427,6 +427,42 @@ export default function SupplierProfileScreen() {
     >
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
+      <View style={styles.headerRow}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => router.back()}
+          style={[styles.backCircle, isDark && styles.backCircleDark]}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <MaterialCommunityIcons
+            name="chevron-left"
+            size={24}
+            color={isDark ? '#E5EFE7' : '#2C402E'}
+          />
+        </TouchableOpacity>
+
+        <View style={styles.titleBlock}>
+          <Text style={[styles.headerTagline, isDark && styles.headerTaglineDark]}>
+            {t('yourAccount')}
+          </Text>
+          <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>
+            {t('my')} {t('profile')}
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={handleOpenEdit}
+          style={[styles.editButton, isDark && styles.editButtonDark]}
+          accessibilityRole="button"
+          accessibilityLabel="Edit profile"
+        >
+          <MaterialCommunityIcons name="book-open-outline" size={15} color="#FFFFFF" />
+          <Text style={styles.editButtonText}>{t('edit')}</Text>
+        </TouchableOpacity>
+      </View>
+
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -440,79 +476,6 @@ export default function SupplierProfileScreen() {
           />
         }
       >
-        {/* 1. HEADER ROW */}
-        <View style={styles.headerRow}>
-          {/* Circular Back Button */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.back()}
-            style={[styles.backCircle, isDark && styles.backCircleDark]}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-          >
-            <MaterialCommunityIcons
-              name="chevron-left"
-              size={24}
-              color={isDark ? '#E5EFE7' : '#2C402E'}
-            />
-          </TouchableOpacity>
-
-          {/* Center Title Block */}
-          <View style={styles.titleBlock}>
-            <Text
-              style={[
-                styles.headerTagline,
-                isDark && styles.headerTaglineDark,
-              ]}
-            >
-              {t('yourAccount')}
-            </Text>
-
-            <View style={styles.headingRow}>
-              <Text
-                style={[
-                  styles.headingMyText,
-                  isDark && styles.headingMyTextDark,
-                ]}
-              >
-                {t('my')}{' '}
-              </Text>
-              <View
-                style={[
-                  styles.headingHighlight,
-                  isDark && styles.headingHighlightDark,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.headingProfileText,
-                    isDark && styles.headingProfileTextDark,
-                  ]}
-                >
-                  {t('profile')}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Right Action: Edit Button */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleOpenEdit}
-            style={[styles.editButton, isDark && styles.editButtonDark]}
-            accessibilityRole="button"
-            accessibilityLabel="Edit profile"
-          >
-            <MaterialCommunityIcons
-              name="book-open-outline"
-              size={15}
-              color="#FFFFFF"
-              style={{ marginRight: 5 }}
-            />
-            <Text style={styles.editButtonText}>{t('edit')}</Text>
-          </TouchableOpacity>
-        </View>
-
         {/* 2. HERO PROFILE CARD ("AgriSupply Co.") */}
         <View style={styles.heroProfileCard}>
           <Image
@@ -647,6 +610,52 @@ export default function SupplierProfileScreen() {
           </View>
         </View>
 
+        {/* 3. NAVIGATION TAB PILLS */}
+        <View style={styles.tabsRow}>
+          {[
+            { key: 'About' as ProfileTab, label: t('tabAbout') },
+            { key: 'Products' as ProfileTab, label: t('tabProducts') },
+            { key: 'Reviews' as ProfileTab, label: t('tabReviews') },
+            { key: 'Documents' as ProfileTab, label: t('tabDocuments') },
+          ].map((item) => {
+            const isActive = activeTab === item.key;
+            return (
+              <TouchableOpacity
+                key={item.key}
+                activeOpacity={0.8}
+                onPress={() => setActiveTab(item.key)}
+                style={[
+                  styles.tabPill,
+                  isActive
+                    ? isDark
+                      ? styles.tabPillActiveDark
+                      : styles.tabPillActive
+                    : isDark
+                      ? styles.tabPillInactiveDark
+                      : styles.tabPillInactive,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`Tab ${item.label}`}
+              >
+                <Text
+                  style={[
+                    styles.tabPillText,
+                    isActive
+                      ? styles.tabPillTextActive
+                      : isDark
+                        ? styles.tabPillTextInactiveDark
+                        : styles.tabPillTextInactive,
+                  ]}
+                >
+                  {item.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {activeTab === 'About' && (
+          <>
         {/* 3. DEEP FOREST GREEN LOCATION CARD WITH REAL SMALL MAP */}
         <TouchableOpacity
           activeOpacity={0.88}
@@ -740,50 +749,8 @@ export default function SupplierProfileScreen() {
             )}
           </TouchableOpacity>
         </View>
-
-        {/* 4. NAVIGATION TAB PILLS */}
-        <View style={styles.tabsRow}>
-          {[
-            { key: 'About' as ProfileTab, label: t('tabAbout') },
-            { key: 'Products' as ProfileTab, label: t('tabProducts') },
-            { key: 'Reviews' as ProfileTab, label: t('tabReviews') },
-            { key: 'Documents' as ProfileTab, label: t('tabDocuments') },
-          ].map((item) => {
-            const isActive = activeTab === item.key;
-            return (
-              <TouchableOpacity
-                key={item.key}
-                activeOpacity={0.8}
-                onPress={() => setActiveTab(item.key)}
-                style={[
-                  styles.tabPill,
-                  isActive
-                    ? isDark
-                      ? styles.tabPillActiveDark
-                      : styles.tabPillActive
-                    : isDark
-                    ? styles.tabPillInactiveDark
-                    : styles.tabPillInactive,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Tab ${item.label}`}
-              >
-                <Text
-                  style={[
-                    styles.tabPillText,
-                    isActive
-                      ? styles.tabPillTextActive
-                      : isDark
-                      ? styles.tabPillTextInactiveDark
-                      : styles.tabPillTextInactive,
-                  ]}
-                >
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+          </>
+        )}
 
         {/* 4b. REVIEWS TAB CONTENT */}
         {activeTab === 'Reviews' && (
@@ -835,6 +802,8 @@ export default function SupplierProfileScreen() {
           </View>
         )}
 
+        {activeTab === 'About' && (
+          <>
         {/* 5. CONTACT & BUSINESS DETAILS CARD */}
         <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
           {/* Phone */}
@@ -1184,6 +1153,56 @@ export default function SupplierProfileScreen() {
           />
           <Text style={styles.logOutButtonText}>{t('logOut')}</Text>
         </TouchableOpacity>
+          </>
+        )}
+
+        {activeTab === 'Products' && (
+          <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
+            <Text style={[styles.settingsSectionTitle, isDark && styles.settingsSectionTitleDark]}>
+              {t('products')}
+            </Text>
+            <View style={styles.detailsRow}>
+              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+                Listed products
+              </Text>
+              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                {profile.productsCount}
+              </Text>
+            </View>
+            <View style={styles.detailsRow}>
+              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+                Partner farmers
+              </Text>
+              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                {profile.farmersCount}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {activeTab === 'Documents' && (
+          <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
+            <Text style={[styles.settingsSectionTitle, isDark && styles.settingsSectionTitleDark]}>
+              {t('tabDocuments')}
+            </Text>
+            <View style={styles.detailsRow}>
+              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+                Business licence
+              </Text>
+              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                {profile.licence || 'Not provided'}
+              </Text>
+            </View>
+            <View style={styles.detailsRow}>
+              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+                Verification
+              </Text>
+              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                {profile.isVerified ? 'Verified' : 'Pending'}
+              </Text>
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       {/* LANGUAGE SELECTION MODAL */}
@@ -1748,7 +1767,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 8,
+    paddingTop: 4,
     paddingBottom: 130, // Clearance for bottom navigation tab bar
   },
 
@@ -1757,8 +1776,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
-    marginTop: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   backCircle: {
     width: 44,
@@ -1792,6 +1811,16 @@ const styles = StyleSheet.create({
   },
   headerTaglineDark: {
     color: '#9CB39F',
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    fontFamily: serifFont,
+    color: '#16351E',
+    letterSpacing: -0.3,
+  },
+  headerTitleDark: {
+    color: '#E5EFE7',
   },
   headingRow: {
     flexDirection: 'row',

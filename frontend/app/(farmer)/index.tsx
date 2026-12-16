@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,14 +12,15 @@ import {
   Animated,
   Easing,
   Alert,
+  AppState,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { FarmerWeatherCard } from '../../src/components/farmer/FarmerWeatherCard';
-import { getFarmerLocationAndWeather } from '../../src/services/weather.service';
+import { FarmerWeatherCard, WeatherStatus } from '../../src/components/farmer/FarmerWeatherCard';
+import { getWeatherForFarmerProfile, getFarmerProfileLocationLabel } from '../../src/services/weather.service';
 import { WeatherMetrics } from '../../src/types/farmer.types';
 import { FieldCard } from '../../src/components/farmer/FieldCard';
 import { ActiveJourneyCard } from '../../src/components/farmer/ActiveJourneyCard';
@@ -28,7 +29,6 @@ import { UpcomingCard } from '../../src/components/farmer/UpcomingCard';
 import { PhotoOptionsModal } from '../../src/components/farmer/PhotoOptionsModal';
 import { AddNewCropModal } from '../../src/components/farmer/AddNewCropModal';
 import {
-  mockWeatherMetrics,
   mockFarmerStats,
   mockQuickFeatures,
 } from '../../src/constants/farmerMockData';
@@ -46,6 +46,8 @@ import { useAuth } from '../../src/hooks/useAuth';
 import { useAuth as useAuthState } from '../../src/store/authStore';
 import { supabase } from '../../src/lib/supabase';
 import { BuybackAgreement, contractsService } from '../../src/services/contracts.service';
+
+const REGISTERED_CROP_ID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function FarmerHomeScreen() {
   const [isDark] = useDarkMode();
@@ -161,24 +163,95 @@ export default function FarmerHomeScreen() {
       }));
   }, [fields]);
 
-  // Live Weather State (falls back to mockWeatherMetrics if offline or permission denied)
-  const [weather, setWeather] = useState<WeatherMetrics>(mockWeatherMetrics);
-
+  // Live weather for the farm location saved on the farmer's profile
+  const [weather, setWeather] = useState<WeatherMetrics | null>(null);
+  const [weatherStatus, setWeatherStatus] = useState<WeatherStatus>('loading');
+  const weatherScreenActive = useRef(false);
+  const weatherRefreshing = useRef(false);
+  const weatherProfileRef = useRef(farmerProfile);
+  // Declared before the re-fetch effect below so the ref is current when it runs
   useEffect(() => {
-    let active = true;
-    getFarmerLocationAndWeather()
-      .then(({ weather: liveWeather }) => {
-        if (active && liveWeather) {
-          setWeather(liveWeather);
-        }
-      })
-      .catch((err) => {
-        console.warn('Weather fetch failed, using fallback:', err);
+    weatherProfileRef.current = farmerProfile;
+  }, [farmerProfile]);
+
+  const weatherRequestId = useRef(0);
+
+  // force = true starts a new request even if one is in flight (e.g. the saved location changed);
+  // only the latest request's result is applied.
+  const refreshWeather = useCallback(async (force = false) => {
+    if (weatherRefreshing.current && !force) return;
+    weatherRefreshing.current = true;
+    const requestId = ++weatherRequestId.current;
+    const isLatest = () => requestId === weatherRequestId.current;
+    try {
+      const p = weatherProfileRef.current;
+      const result = await getWeatherForFarmerProfile({
+        farmerType: p.farmerType,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        coordinates: p.coordinates,
+        location: p.location,
+        district: p.district,
+        province: p.province,
+        country: p.country,
       });
-    return () => {
-      active = false;
-    };
+      if (!weatherScreenActive.current || !isLatest()) return;
+      if (result.status === 'ok') {
+        setWeather(result.weather);
+        setWeatherStatus('ok');
+      } else {
+        setWeather(null);
+        setWeatherStatus('no-location');
+      }
+    } catch (err) {
+      console.warn('Weather fetch failed:', err);
+      // Keep showing the last successful reading if there is one
+      if (weatherScreenActive.current && isLatest()) {
+        setWeatherStatus((prev) => (prev === 'ok' ? 'ok' : 'error'));
+      }
+    } finally {
+      if (isLatest()) weatherRefreshing.current = false;
+    }
   }, []);
+
+  // Re-fetch when the farmer changes their saved farm location
+  const weatherLocationKey = [
+    farmerProfile.latitude,
+    farmerProfile.longitude,
+    farmerProfile.coordinates,
+    farmerProfile.district,
+    farmerProfile.location,
+    farmerProfile.province,
+    farmerProfile.country,
+    farmerProfile.farmerType,
+  ].join('|');
+  useEffect(() => {
+    if (weatherScreenActive.current) {
+      void refreshWeather(true);
+    }
+  }, [weatherLocationKey, refreshWeather]);
+
+  useFocusEffect(
+    useCallback(() => {
+      weatherScreenActive.current = true;
+      void refreshWeather();
+
+      const refreshInterval = setInterval(() => {
+        void refreshWeather();
+      }, 5 * 60 * 1000);
+      const appStateSubscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') {
+          void refreshWeather();
+        }
+      });
+
+      return () => {
+        weatherScreenActive.current = false;
+        clearInterval(refreshInterval);
+        appStateSubscription.remove();
+      };
+    }, [refreshWeather])
+  );
 
   // Staggered Entrance Animations
   const [headerFade] = useState(() => new Animated.Value(0));
@@ -321,6 +394,7 @@ export default function FarmerHomeScreen() {
         syncFarmerRecords(),
         refreshFarmerProfile(),
         loadFarmerBuybacks(),
+        refreshWeather(),
       ]);
     } catch (err) {
       console.warn('[Dashboard] Refresh error:', err);
@@ -440,6 +514,10 @@ export default function FarmerHomeScreen() {
             f.category?.toLowerCase() === selectedCategory.toLowerCase() ||
             f.cropName.toLowerCase().includes(selectedCategory.toLowerCase())
         );
+  const registeredCrops = useMemo(
+    () => fields.filter((field) => REGISTERED_CROP_ID_REGEX.test(field.id)),
+    [fields]
+  );
 
   // Active journeys filter: Crops that are actively growing/in progress (not harvested)
   // TODO: Fetch active cultivation cycles directly from Supabase query where status = 'active'
@@ -542,7 +620,14 @@ export default function FarmerHomeScreen() {
             },
           ]}
         >
-          <FarmerWeatherCard weather={weather} isFocused={isFocused} />
+          <FarmerWeatherCard
+            weather={weather}
+            status={weatherStatus}
+            farmerType={farmerProfile.farmerType}
+            locationLabel={getFarmerProfileLocationLabel(farmerProfile)}
+            isFocused={isFocused}
+            onSetLocation={() => router.push('/(farmer)/profile' as any)}
+          />
         </Animated.View>
 
         {/* 3. Three Summary Metrics Cards (Active crops, Records, Ready to harvest) */}
@@ -841,6 +926,92 @@ export default function FarmerHomeScreen() {
               <Text style={[styles.addFieldSubtitle, isDark && styles.addFieldSubtitleDark]}>Register a new crop plot</Text>
             </TouchableOpacity>
           </ScrollView>
+        </Animated.View>
+
+        {/* Products from registered crops can be listed directly for buyers */}
+        <Animated.View
+          style={[
+            styles.marketplaceSection,
+            {
+              opacity: actionsFade,
+              transform: [{ translateY: actionsSlide }],
+            },
+          ]}
+        >
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.marketplaceSectionHeading}>
+              <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
+                Sell registered crops
+              </Text>
+              <Text style={[styles.marketplaceSectionSubtitle, isDark && styles.marketplaceSectionSubtitleDark]}>
+                Add your produce to the buyer marketplace.
+              </Text>
+            </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Manage marketplace products"
+              style={[styles.seeAllBtn, isDark && styles.seeAllBtnDark]}
+              activeOpacity={0.7}
+              onPress={() => router.push('/marketplace/index')}
+            >
+              <Text style={[styles.seeAllText, isDark && styles.seeAllTextDark]}>Manage</Text>
+              <Feather name="chevron-right" size={14} color={isDark ? '#4ADE80' : '#5D7A65'} />
+            </TouchableOpacity>
+          </View>
+
+          {registeredCrops.length > 0 ? (
+            <View style={styles.marketplaceCropList}>
+              {registeredCrops.map((field) => (
+                <View
+                  key={field.id}
+                  style={[styles.marketplaceCropCard, isDark && styles.marketplaceCropCardDark]}
+                >
+                  <View style={[styles.marketplaceCropIcon, isDark && styles.marketplaceCropIconDark]}>
+                    <Feather name="shopping-bag" size={17} color={isDark ? '#4ADE80' : '#2D6B3C'} />
+                  </View>
+                  <View style={styles.marketplaceCropCopy}>
+                    <Text style={[styles.marketplaceCropName, isDark && styles.marketplaceCropNameDark]} numberOfLines={1}>
+                      {field.cropName}
+                    </Text>
+                    <Text style={[styles.marketplaceCropDetail, isDark && styles.marketplaceCropDetailDark]} numberOfLines={1}>
+                      {field.plotName || field.name}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add or update ${field.cropName} product listing`}
+                    accessibilityHint="Opens the marketplace form with this crop selected"
+                    activeOpacity={0.8}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/marketplace/index',
+                        params: { harvestId: field.id },
+                      })
+                    }
+                    style={[styles.marketplaceAddButton, isDark && styles.marketplaceAddButtonDark]}
+                  >
+                    <Feather name="plus" size={15} color="#FFFFFF" />
+                    <Text style={styles.marketplaceAddButtonText}>Add product</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={[styles.marketplaceEmptyCard, isDark && styles.marketplaceCropCardDark]}>
+              <Text style={[styles.marketplaceEmptyText, isDark && styles.marketplaceCropDetailDark]}>
+                Register a crop first to publish its products for buyers.
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                activeOpacity={0.8}
+                onPress={() => router.push('/(farmer)/crops')}
+                style={[styles.marketplaceAddButton, isDark && styles.marketplaceAddButtonDark]}
+              >
+                <Feather name="plus" size={15} color="#FFFFFF" />
+                <Text style={styles.marketplaceAddButtonText}>Register crop</Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </Animated.View>
 
         {/* 7. Section: "Active journey" */}
@@ -1323,6 +1494,87 @@ const styles = StyleSheet.create({
   myFieldsSection: {
     marginBottom: 16,
   },
+  marketplaceSection: {
+    marginBottom: 20,
+  },
+  marketplaceSectionHeading: {
+    flex: 1,
+  },
+  marketplaceSectionSubtitle: {
+    color: '#657E6B',
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 3,
+  },
+  marketplaceCropList: {
+    gap: 10,
+  },
+  marketplaceCropCard: {
+    minHeight: 70,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E8E5DC',
+  },
+  marketplaceCropIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EBF4ED',
+  },
+  marketplaceCropCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  marketplaceCropName: {
+    color: '#16351E',
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 3,
+  },
+  marketplaceCropDetail: {
+    color: '#657E6B',
+    fontSize: 11,
+  },
+  marketplaceAddButton: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: '#265934',
+  },
+  marketplaceAddButtonText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  marketplaceEmptyCard: {
+    minHeight: 68,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    padding: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#E8E5DC',
+  },
+  marketplaceEmptyText: {
+    flex: 1,
+    color: '#657E6B',
+    fontSize: 12,
+    lineHeight: 17,
+  },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1582,6 +1834,25 @@ const styles = StyleSheet.create({
   },
   sectionTitleDark: {
     color: '#F0F5F1',
+  },
+  marketplaceSectionSubtitleDark: {
+    color: '#9CB3A0',
+  },
+  marketplaceCropCardDark: {
+    backgroundColor: '#18271C',
+    borderColor: '#283D2C',
+  },
+  marketplaceCropIconDark: {
+    backgroundColor: '#233827',
+  },
+  marketplaceCropNameDark: {
+    color: '#F0F5F1',
+  },
+  marketplaceCropDetailDark: {
+    color: '#9CB3A0',
+  },
+  marketplaceAddButtonDark: {
+    backgroundColor: '#26542D',
   },
   seeAllBtnDark: {
     backgroundColor: '#18271C',

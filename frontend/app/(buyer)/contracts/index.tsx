@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -19,9 +19,36 @@ import { contractsService } from '../../../src/services/contracts.service';
 import { ActiveContractItem } from '../../../src/types/buyer.types';
 import { BuyerContractCard } from '../../../src/components/buyer/BuyerContractCard';
 
+type StatusFilter = 'all' | 'pending' | 'active' | 'completed' | 'closed';
+
+const FILTER_LABELS: Record<StatusFilter, string> = {
+  all: 'All',
+  pending: 'Awaiting farmer',
+  active: 'Accepted',
+  completed: 'Fulfilled',
+  closed: 'Declined / withdrawn',
+};
+
+function matchesFilter(c: ActiveContractItem, filter: StatusFilter): boolean {
+  const s = c.rawStatus ?? 'pending';
+  switch (filter) {
+    case 'pending':
+      return s === 'pending';
+    case 'active':
+      return s === 'active';
+    case 'completed':
+      return s === 'fulfilled';
+    case 'closed':
+      return s === 'rejected' || s === 'cancelled';
+    default:
+      return true;
+  }
+}
+
 export default function BuyerContractsScreen() {
   const [isDark] = useDarkMode();
   const { user } = useAuth();
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [contracts, setContracts] = useState<ActiveContractItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -87,11 +114,23 @@ export default function BuyerContractsScreen() {
   };
 
   const handleContractPress = (contract: ActiveContractItem) => {
-    // Navigate or view agreement details
     router.push({
-      pathname: '/(buyer)/explore',
+      pathname: '/(buyer)/contracts/[id]' as any,
+      params: { id: contract.id },
     });
   };
+
+  const openNewAgreement = () => router.push('/(buyer)/contracts/new' as any);
+
+  const counts = useMemo(() => {
+    const by = (s: StatusFilter) => contracts.filter((c) => matchesFilter(c, s)).length;
+    return { all: contracts.length, pending: by('pending'), active: by('active'), completed: by('completed'), closed: by('closed') };
+  }, [contracts]);
+
+  const visibleContracts = useMemo(
+    () => contracts.filter((c) => matchesFilter(c, statusFilter)),
+    [contracts, statusFilter]
+  );
 
   return (
     <SafeAreaView style={[styles.container, isDark && styles.containerDark]} edges={['top']}>
@@ -114,12 +153,48 @@ export default function BuyerContractsScreen() {
               color={isDark ? '#F0F5F1' : '#162C1A'}
             />
           </TouchableOpacity>
-          <Text style={[styles.title, isDark && styles.titleDark]}>Contracts</Text>
+          <Text style={[styles.title, isDark && styles.titleDark, { flex: 1 }]}>Agreements</Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={openNewAgreement}
+            style={[styles.newBtn, isDark && styles.exploreBtnDark]}
+            accessibilityRole="button"
+            accessibilityLabel="Create a new agreement with a farmer"
+          >
+            <MaterialCommunityIcons name="plus" size={16} color="#FFFFFF" />
+            <Text style={styles.newBtnText}>New</Text>
+          </TouchableOpacity>
         </View>
         <Text style={[styles.subtitle, isDark && styles.subtitleDark]}>
-          Active and upcoming cultivation agreements
+          Forward purchase agreements with farmers
         </Text>
       </View>
+
+      {contracts.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filterRow}
+        >
+          {(Object.keys(FILTER_LABELS) as StatusFilter[]).map((key) => {
+            const selected = statusFilter === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                onPress={() => setStatusFilter(key)}
+                style={[styles.filterChip, isDark && styles.filterChipDark, selected && styles.filterChipActive]}
+              >
+                <Text
+                  style={[styles.filterText, isDark && styles.subtitleDark, selected && styles.filterTextActive]}
+                >
+                  {FILTER_LABELS[key]} ({counts[key]})
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      ) : null}
 
       {/* Content */}
       <ScrollView
@@ -143,13 +218,15 @@ export default function BuyerContractsScreen() {
           </View>
         ) : contracts.length > 0 ? (
           <View style={styles.contractsList}>
-            {contracts.map((c) => (
-              <BuyerContractCard
-                key={c.id}
-                contract={c}
-                onPress={handleContractPress}
-              />
-            ))}
+            {visibleContracts.length > 0 ? (
+              visibleContracts.map((c) => (
+                <BuyerContractCard key={c.id} contract={c} onPress={handleContractPress} />
+              ))
+            ) : (
+              <Text style={[styles.loadingText, isDark && styles.loadingTextDark, { textAlign: 'center', marginTop: 32 }]}>
+                No agreements in this group.
+              </Text>
+            )}
           </View>
         ) : (
           <View style={styles.centerContainer}>
@@ -161,18 +238,28 @@ export default function BuyerContractsScreen() {
               />
             </View>
             <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
-              No contracts yet
+              No agreements yet
             </Text>
             <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
-              Form cultivation and buyback agreements with verified farmers through the marketplace.
+              Agree a price and quantity with a farmer before harvest. The agreement becomes active
+              when the farmer accepts it.
             </Text>
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={() => router.push('/(buyer)/explore')}
+              onPress={openNewAgreement}
               style={[styles.exploreBtn, isDark && styles.exploreBtnDark]}
             >
-              <MaterialCommunityIcons name="storefront-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.exploreBtnText}>Explore Marketplace</Text>
+              <MaterialCommunityIcons name="handshake-outline" size={18} color="#FFFFFF" />
+              <Text style={styles.exploreBtnText}>Create an agreement</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push('/(buyer)/explore')}
+              style={{ marginTop: 14 }}
+            >
+              <Text style={[styles.loadingText, isDark && styles.loadingTextDark, { marginTop: 0, fontWeight: '600' }]}>
+                Or browse the marketplace
+              </Text>
             </TouchableOpacity>
           </View>
         )}
@@ -288,4 +375,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
+  newBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#1D3724',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+  },
+  newBtnText: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
+  filterScroll: { flexGrow: 0, marginBottom: 6 },
+  filterRow: { paddingHorizontal: 20, gap: 8 },
+  filterChip: {
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E4DED1',
+  },
+  filterChipDark: { backgroundColor: '#17261B', borderColor: '#2A402F' },
+  filterChipActive: { backgroundColor: '#1D3724', borderColor: '#1D3724' },
+  filterText: { fontSize: 12.5, fontWeight: '600', color: '#4F6253' },
+  filterTextActive: { color: '#FFFFFF' },
 });

@@ -32,6 +32,8 @@ import { setAuthState, useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { BuyerProfile } from '../../../src/types/buyer.types';
 
+type BuyerProfileTab = 'about' | 'activity' | 'business';
+
 export default function BuyerProfileScreen() {
   const { user, profile: authProfile } = useAuth();
   const userName = authProfile?.full_name || user?.user_metadata?.full_name || 'Buyer';
@@ -76,6 +78,7 @@ export default function BuyerProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [darkMode, setDarkMode] = useDarkMode();
   const [notifications, setNotifications] = useState(true);
+  const [activeTab, setActiveTab] = useState<BuyerProfileTab>('about');
 
   useEffect(() => {
     let isMounted = true;
@@ -263,8 +266,43 @@ export default function BuyerProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, darkMode && styles.safeAreaDark]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.safeArea, darkMode && styles.safeAreaDark]}
+      edges={['top', 'left', 'right']}
+    >
       <StatusBar barStyle={darkMode ? 'light-content' : 'dark-content'} />
+
+      <View style={styles.headerRow}>
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => router.back()}
+          style={[styles.backButton, darkMode && styles.backButtonDark]}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="chevron-back" size={20} color={darkMode ? '#F0F5F1' : '#1F2937'} />
+        </TouchableOpacity>
+
+        <View style={styles.titleContainer}>
+          <Text style={[styles.subtitleText, darkMode && styles.subtitleTextDark]}>
+            Your account
+          </Text>
+          <Text style={[styles.headerTitle, darkMode && styles.headerTitleDark]}>
+            My Profile
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={handleEditPress}
+          style={styles.editButton}
+          accessibilityRole="button"
+          accessibilityLabel="Edit profile"
+        >
+          <MaterialCommunityIcons name="square-edit-outline" size={15} color="#FFFFFF" />
+          <Text style={styles.editButtonText}>Edit</Text>
+        </TouchableOpacity>
+      </View>
 
       <ScrollView
         style={styles.scrollView}
@@ -279,42 +317,6 @@ export default function BuyerProfileScreen() {
           />
         }
       >
-        {/* ========================================================
-            1. TOP HEADER WITH BACK BUTTON, TITLE & EDIT BUTTON
-           ======================================================== */}
-        <View style={styles.headerRow}>
-          {/* Back Button */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => router.back()}
-            style={[styles.backButton, darkMode && styles.backButtonDark]}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Ionicons name="chevron-back" size={20} color={darkMode ? '#F0F5F1' : '#1F2937'} />
-          </TouchableOpacity>
-
-          {/* Title & Subtitle */}
-          <View style={styles.titleContainer}>
-            <Text style={[styles.subtitleText, darkMode && styles.subtitleTextDark]}>Your account 🌿</Text>
-            <View style={styles.titleRow}>
-              <Text style={[styles.titleText, darkMode && styles.titleTextDark]}>My </Text>
-              <View style={[styles.highlightWrapper, darkMode && styles.highlightWrapperDark]}>
-                <Text style={[styles.titleHighlightText, darkMode && styles.titleHighlightTextDark]}>Profile</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Edit Button */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleEditPress}
-            style={styles.editButton}
-          >
-            <MaterialCommunityIcons name="square-edit-outline" size={15} color="#FFFFFF" />
-            <Text style={styles.editButtonText}>Edit</Text>
-          </TouchableOpacity>
-        </View>
-
         {/* ========================================================
             2. HERO PROFILE CARD WITH HARVEST PHOTO BACKGROUND
            ======================================================== */}
@@ -405,6 +407,48 @@ export default function BuyerProfileScreen() {
           </ImageBackground>
         </View>
 
+        <View style={styles.tabsRow}>
+          {([
+            ['about', 'About'],
+            ['activity', 'Activity'],
+            ['business', 'Business'],
+          ] as const).map(([tab, label]) => {
+            const isActive = activeTab === tab;
+            return (
+              <TouchableOpacity
+                key={tab}
+                style={[
+                  styles.tabPill,
+                  isActive
+                    ? darkMode
+                      ? styles.tabPillActiveDark
+                      : styles.tabPillActive
+                    : darkMode
+                      ? styles.tabPillInactiveDark
+                      : styles.tabPillInactive,
+                ]}
+                onPress={() => setActiveTab(tab)}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.tabPillText,
+                    isActive
+                      ? styles.tabPillTextActive
+                      : darkMode
+                        ? styles.tabPillTextInactiveDark
+                        : styles.tabPillTextInactive,
+                  ]}
+                >
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {activeTab === 'about' && (
+          <>
         {/* ========================================================
             3. DEEP FOREST GREEN LOCATION CARD WITH REAL SMALL MAP
            ======================================================== */}
@@ -498,10 +542,6 @@ export default function BuyerProfileScreen() {
               </>
             )}
           </TouchableOpacity>
-        </View>
-
-        <View style={styles.aboutBadge}>
-          <Text style={styles.aboutText}>About</Text>
         </View>
 
         {/* ========================================================
@@ -625,6 +665,62 @@ export default function BuyerProfileScreen() {
           <MaterialCommunityIcons name="chevron-left" size={17} color={darkMode ? '#F87171' : '#C06637'} />
           <Text style={[styles.logoutButtonText, darkMode && styles.logoutButtonTextDark]}>Log out</Text>
         </TouchableOpacity>
+          </>
+        )}
+
+        {activeTab === 'activity' && (
+          <View style={[styles.detailsCard, darkMode && styles.detailsCardDark]}>
+            <Text style={[styles.sectionHeader, darkMode && styles.sectionHeaderDark]}>
+              Buyer Activity
+            </Text>
+            {[
+              ['Orders', String(profile.ordersCount ?? 0)],
+              ['Contracts', String(profile.contractsCount ?? 0)],
+              ['Produce sourced', profile.kgSourced || '0 kg'],
+              ['Partner rating', formatRatingScore(profile.rating)],
+            ].map(([label, value], index) => (
+              <View
+                key={label}
+                style={[
+                  styles.detailRow,
+                  darkMode && styles.detailRowDark,
+                  index === 3 && { borderBottomWidth: 0 },
+                ]}
+              >
+                <Text style={[styles.detailLabel, darkMode && styles.detailLabelDark]}>
+                  {label}
+                </Text>
+                <Text style={[styles.detailValue, darkMode && styles.detailValueDark]}>
+                  {value}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {activeTab === 'business' && (
+          <View style={[styles.detailsCard, darkMode && styles.detailsCardDark]}>
+            <Text style={[styles.sectionHeader, darkMode && styles.sectionHeaderDark]}>
+              Business Details
+            </Text>
+            <View style={[styles.detailRow, darkMode && styles.detailRowDark]}>
+              <Text style={[styles.detailLabel, darkMode && styles.detailLabelDark]}>
+                Business type
+              </Text>
+              <Text style={[styles.detailValue, darkMode && styles.detailValueDark]}>
+                {profile.businessType || 'Not provided'}
+              </Text>
+            </View>
+            <View style={[styles.detailRow, { borderBottomWidth: 0 }]}>
+              <Text style={[styles.detailLabel, darkMode && styles.detailLabelDark]}>
+                Registration
+              </Text>
+              <Text style={[styles.detailValue, darkMode && styles.detailValueDark]}>
+                {profile.registrationId || profile.regId || 'Not provided'}
+              </Text>
+            </View>
+          </View>
+        )}
       </ScrollView>
 
       {/* Edit Profile Modal */}
@@ -649,8 +745,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingHorizontal: 16,
+    paddingTop: 4,
     paddingBottom: 115, // Space for the floating bottom navigation bar
   },
 
@@ -659,8 +755,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 6,
-    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
   },
   backButton: {
     width: 42,
@@ -679,13 +775,22 @@ const styles = StyleSheet.create({
   },
   titleContainer: {
     flex: 1,
-    marginLeft: 14,
+    alignItems: 'center',
   },
   subtitleText: {
     fontSize: 12,
     color: '#586E5B',
     fontWeight: '500',
     marginBottom: 2,
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#16351E',
+    letterSpacing: -0.3,
+  },
+  headerTitleDark: {
+    color: '#E5EFE7',
   },
   titleRow: {
     flexDirection: 'row',
@@ -1016,26 +1121,48 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
-  aboutBadge: {
-    alignSelf: 'flex-start',
-    marginBottom: 14,
-    paddingHorizontal: 16,
-    height: 38,
-    borderRadius: 19,
+  tabsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  tabPill: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#3E6142',
-    shadowColor: '#3E6142',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2,
   },
-  aboutText: {
+  tabPillActive: {
+    backgroundColor: '#26542D',
+  },
+  tabPillActiveDark: {
+    backgroundColor: '#2E7D32',
+  },
+  tabPillInactive: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DCE4DD',
+  },
+  tabPillInactiveDark: {
+    backgroundColor: '#1B2A1F',
+    borderWidth: 1,
+    borderColor: '#293E2E',
+  },
+  tabPillText: {
     fontSize: 13,
-    letterSpacing: 0.1,
+    fontWeight: '600',
+  },
+  tabPillTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+  tabPillTextInactive: {
+    color: '#46624C',
+  },
+  tabPillTextInactiveDark: {
+    color: '#A0B7A4',
   },
 
   /* 5. Contact & Business Details Card */

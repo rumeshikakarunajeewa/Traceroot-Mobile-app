@@ -292,7 +292,7 @@ export async function createNewCrop(payload: CreateCropPayload): Promise<FieldIt
       current_stage: 'planting',
       description: plotDesc,
       cover_image_url: coverImageUrl,
-      is_listed: true,
+      is_listed: false, // set by the DB when the farmer publishes a marketplace listing
     })
     .select()
     .single();

@@ -68,6 +68,15 @@ export interface ProduceListing {
   category?: 'Vegetables' | 'Fruits' | 'Spices' | 'Grains' | 'Tubers';
   farmerId?: string;
   isOrganic?: boolean;
+  /** harvest_listings.id — pass as listingId when ordering so stock is reserved */
+  listingId?: string;
+  /** harvests.id of the listed crop, for traceability */
+  harvestId?: string;
+  title?: string;
+  description?: string;
+  /** Selling unit; pricePerKg / quantityKg are per this unit */
+  unit?: string;
+  publishedAt?: string;
 }
 
 export interface ActiveContractItem {
@@ -81,10 +90,16 @@ export interface ActiveContractItem {
   dueDate: string; // e.g. "Due Dec 2026"
   deliveryMonth?: string; // e.g. "Dec 2026"
   progressPercentage: number; // e.g. 60
-  status: 'In Progress' | 'Completed' | 'Pending';
+  status: 'In Progress' | 'Completed' | 'Pending' | 'Declined' | 'Withdrawn';
+  /** Database status: pending | active | fulfilled | rejected | cancelled */
+  rawStatus?: 'pending' | 'active' | 'fulfilled' | 'rejected' | 'cancelled';
   coverImageUrl: string;
   notes?: string;
   agreedPrice?: number;
+  totalCommitment?: number;
+  unit?: string;
+  farmerId?: string;
+  createdAt?: string;
 }
 
 export type OrderStatus =

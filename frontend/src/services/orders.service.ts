@@ -30,13 +30,11 @@ export interface PlaceOrderParams {
 
 class OrdersService {
   /**
-   * Fetch all active produce listings for the Buyer Marketplace.
-   * Joins `harvest_listings` with `harvests` and `profiles`.
-   * Also includes listed harvests from `harvests` where `is_listed = true`.
+   * Fetch the produce farmers have published to the Buyer Marketplace:
+   * live rows of `harvest_listings` with stock, joined with the crop and farmer.
    */
   async fetchMarketplaceListings(): Promise<ProduceListing[]> {
     try {
-      // 1. Query dedicated harvest_listings table
       const { data: listingsData, error: listingsError } = await supabase
         .from('harvest_listings')
         .select(`
@@ -45,11 +43,11 @@ class OrdersService {
           farmer_id,
           title,
           description,
+          category,
           price_per_unit,
           unit,
           available_qty,
           images,
-          is_active,
           created_at,
           harvests (
             id,
@@ -57,8 +55,7 @@ class OrdersService {
             crop_emoji,
             farming_type,
             current_stage,
-            cover_image_url,
-            is_listed
+            cover_image_url
           ),
           profiles!harvest_listings_farmer_id_fkey (
             id,
@@ -66,15 +63,20 @@ class OrdersService {
             avatar_url,
             farm_name,
             district,
-            province,
-            is_verified
+            province
           )
         `)
         .eq('is_active', true)
+        .gt('available_qty', 0)
         .order('created_at', { ascending: false });
 
-      const mappedFromListings: ProduceListing[] = [];
+      if (listingsError) {
+        console.warn('[OrdersService] Error fetching marketplace listings:', listingsError.message);
+        return [];
+      }
+      const rows: any[] = Array.isArray(listingsData) ? listingsData : [];
 
+<<<<<<< HEAD
       if (!listingsError && Array.isArray(listingsData) && listingsData.length > 0) {
         for (const item of listingsData) {
           const harvest = item.harvests as any;
@@ -111,35 +113,24 @@ class OrdersService {
             isOrganic: true,
             imageUrl,
           });
+=======
+      // Real traceability record counts per listed crop
+      const harvestIds = Array.from(new Set(rows.map((r) => r.harvest_id).filter(Boolean)));
+      const recordCounts = new Map<string, number>();
+      if (harvestIds.length > 0) {
+        const { data: recordRows } = await supabase
+          .from('cultivation_records')
+          .select('harvest_id')
+          .in('harvest_id', harvestIds);
+        for (const r of recordRows ?? []) {
+          recordCounts.set(r.harvest_id, (recordCounts.get(r.harvest_id) ?? 0) + 1);
+>>>>>>> 7a0d1ef8e72ee88afd10cf0ebfc292ae09cee44d
         }
       }
 
-      // 2. Also query harvests where is_listed = true to capture any newly listed farmer crops
-      const { data: harvestsData } = await supabase
-        .from('harvests')
-        .select(`
-          id,
-          farmer_id,
-          crop_name,
-          crop_emoji,
-          farming_type,
-          current_stage,
-          cover_image_url,
-          is_listed,
-          created_at,
-          profiles!harvests_farmer_id_fkey (
-            id,
-            full_name,
-            avatar_url,
-            farm_name,
-            district,
-            province,
-            is_verified
-          )
-        `)
-        .or('is_listed.eq.true,status.eq.active')
-        .order('created_at', { ascending: false });
+      const categories = ['Vegetables', 'Fruits', 'Spices', 'Grains', 'Tubers'] as const;
 
+<<<<<<< HEAD
       const mappedFromHarvests: ProduceListing[] = [];
       if (Array.isArray(harvestsData)) {
         for (const h of harvestsData) {
@@ -151,36 +142,62 @@ class OrdersService {
             const profile = h.profiles as any;
             const farmingType: FarmingType =
               h.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
+=======
+      return rows.map((item): ProduceListing => {
+        const harvest = Array.isArray(item.harvests) ? item.harvests[0] : item.harvests;
+        const profile = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles;
+        const cropName = harvest?.crop_name || item.title || 'Produce';
+        const listingImage =
+          Array.isArray(item.images) && typeof item.images[0] === 'string' ? item.images[0] : undefined;
+        const farmingType: FarmingType =
+          harvest?.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
+        const category = (categories as readonly string[]).includes(item.category)
+          ? (item.category as ProduceListing['category'])
+          : 'Vegetables';
+>>>>>>> 7a0d1ef8e72ee88afd10cf0ebfc292ae09cee44d
 
-            mappedFromHarvests.push({
-              id: h.id,
-              cropName: h.crop_name,
-              cropEmoji: h.crop_emoji || this.getCropEmoji(h.crop_name),
-              category: 'Vegetables',
-              farmingType,
-              quantityKg: 100,
-              farmerName: profile?.full_name || profile?.farm_name || 'Verified Farmer',
-              farmerAvatarUrl: profile?.avatar_url || undefined,
-              farmerId: h.farmer_id,
-              location: profile?.district || profile?.province || 'Sri Lanka',
-              recordsCount: 8,
-              completedStages: this.stageToNumber(h.current_stage),
-              totalStages: 5,
-              pricePerKg: 180,
-              currency: 'LKR',
-              isOrganic: true,
-              imageUrl: getCropImageUrl(h.crop_name, h.cover_image_url),
-            });
-          }
-        }
-      }
-
-      const combined = [...mappedFromListings, ...mappedFromHarvests];
-      return combined;
+        return {
+          id: item.id,
+          listingId: item.id,
+          harvestId: item.harvest_id,
+          title: item.title || cropName,
+          description: item.description || undefined,
+          cropName,
+          cropEmoji: harvest?.crop_emoji || this.getCropEmoji(cropName),
+          category,
+          farmingType,
+          quantityKg: Number(item.available_qty) || 0,
+          unit: item.unit || 'kg',
+          farmerName: profile?.full_name || profile?.farm_name || 'Farmer',
+          farmerAvatarUrl: profile?.avatar_url || undefined,
+          farmerId: item.farmer_id,
+          location: profile?.district || profile?.province || 'Sri Lanka',
+          recordsCount: recordCounts.get(item.harvest_id) ?? 0,
+          completedStages: this.stageToNumber(harvest?.current_stage),
+          totalStages: 5,
+          pricePerKg: Number(item.price_per_unit) || 0,
+          currency: 'LKR',
+          imageUrl: getCropImageUrl(cropName, listingImage || harvest?.cover_image_url),
+          publishedAt: item.created_at,
+        };
+      });
     } catch (err) {
       console.warn('[OrdersService] Error fetching marketplace listings:', err);
       return [];
     }
+  }
+
+  /** Fires whenever a farmer publishes, edits, pauses or sells out a listing. */
+  subscribeToMarketplace(onChange: () => void): () => void {
+    const channel = supabase
+      .channel(uniqueChannelName('marketplace-listings'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'harvest_listings' }, () =>
+        onChange()
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }
 
   /**
@@ -226,6 +243,16 @@ class OrdersService {
 
       if (!rpcError && rpcData?.order_id) {
         return { success: true, orderId: rpcData.order_id };
+      }
+
+      // Marketplace listing orders must go through the RPC: it locks the listing,
+      // checks stock and uses the farmer's price. Never bypass it client-side.
+      if (listingId) {
+        return {
+          success: false,
+          orderId: '',
+          error: rpcError?.message || 'Could not place order for this listing.',
+        };
       }
 
       // 2. Direct transactional client fallback if RPC function is not yet pushed

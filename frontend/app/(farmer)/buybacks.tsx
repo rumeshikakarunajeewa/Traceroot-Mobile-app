@@ -7,12 +7,14 @@ import {
   Alert,
   FlatList,
   Image,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -23,9 +25,13 @@ import { supabase } from '../../src/lib/supabase';
 import {
   BuybackAgreement,
   BuybackAgreementStatus,
+  BuybackProgram,
+  BuybackProjectApplication,
   contractsService,
 } from '../../src/services/contracts.service';
 import { useDarkMode } from '../../src/store/uiStore';
+import { cancellationService, CancellationRequest } from '../../src/services/cancellation.service';
+import { CancellationControl } from '../../src/components/buyback/CancellationControl';
 
 type FarmerAgreementFilter = 'All' | 'Pending' | 'Active' | 'Fulfilled' | 'Rejected';
 
@@ -43,8 +49,13 @@ const SERIF_FONT = Platform.select({
   default: 'serif',
 });
 
-function BuybackProjects({ isDark }: { isDark: boolean }) {
-  const [projects, setProjects] = useState<Awaited<ReturnType<typeof contractsService.getActiveBuybackProjects>>>([]);
+function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: string }) {
+  const [projects, setProjects] = useState<BuybackProgram[]>([]);
+  const [applications, setApplications] = useState<BuybackProjectApplication[]>([]);
+  const [selectedProject, setSelectedProject] = useState<BuybackProgram | null>(null);
+  const [requestedQuantity, setRequestedQuantity] = useState('');
+  const [applicationNotes, setApplicationNotes] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const request = React.useRef(0);
@@ -52,68 +63,234 @@ function BuybackProjects({ isDark }: { isDark: boolean }) {
     const id = ++request.current;
     setLoading(true);
     try {
-      const rows = await contractsService.getActiveBuybackProjects();
+      const [rows, farmerApplications] = await Promise.all([
+        contractsService.getActiveBuybackProjects(),
+        contractsService.getFarmerBuybackProjectApplications(farmerId),
+      ]);
       if (id !== request.current) return;
       setProjects(rows);
+      setApplications(farmerApplications);
       setFailed(false);
     } catch {
       if (id === request.current) setFailed(true);
     } finally {
       if (id === request.current) setLoading(false);
     }
-  }, []);
+  }, [farmerId]);
   useFocusEffect(useCallback(() => {
     void refresh();
     return () => { request.current++; };
   }, [refresh]));
+  useEffect(() => {
+    if (!farmerId) return;
+    return contractsService.subscribeToProjectApplications(farmerId, () => {
+      void refresh();
+    });
+  }, [farmerId, refresh]);
+
+  const openSupplier = (project: BuybackProgram) => {
+    router.push({
+      pathname: '/(farmer)/suppliers/[supplierId]',
+      params: { supplierId: project.supplierId },
+    });
+  };
+
+  const submitApplication = async () => {
+    if (!selectedProject) return;
+    const quantity = Number(requestedQuantity);
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 100000) {
+      Alert.alert('Invalid quantity', 'Enter a requested quantity greater than zero and at most 100,000.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const result = await contractsService.applyToBuybackProject({
+        programId: selectedProject.id,
+        farmerId,
+        requestedQuantity: quantity,
+        notes: applicationNotes,
+      });
+      const application = result.application;
+      if (!result.success || !application) {
+        Alert.alert('Application failed', result.error || 'Could not apply to this project.');
+        return;
+      }
+
+      setApplications((current) => [application, ...current]);
+      setSelectedProject(null);
+      setRequestedQuantity('');
+      setApplicationNotes('');
+      Alert.alert(
+        'Application sent',
+        'The supplier can now review your request and send a formal agreement for you to accept or reject.'
+      );
+    } catch (error) {
+      console.warn('[FarmerBuybacks] Failed to apply to project:', error);
+      Alert.alert('Application failed', 'Could not apply to this project. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const title = [styles.headerTitle, isDark && styles.headerTitleDark];
   const detail = [styles.headerSubtitle, isDark && styles.headerSubtitleDark];
   return (
-    <FlatList
-      data={projects}
-      keyExtractor={(item) => item.id}
-      refreshing={loading}
-      onRefresh={refresh}
-      contentContainerStyle={styles.projectList}
-      ListHeaderComponent={failed && !loading ? (
-        <TouchableOpacity accessibilityRole="button" onPress={refresh} style={styles.card}>
-          <Text style={styles.filterText}>Could not load projects. Tap to retry.</Text>
-        </TouchableOpacity>
-      ) : undefined}
-      ListEmptyComponent={!loading && !failed ? (
-        <View style={[styles.card, isDark && styles.cardDark]}>
-          <Text style={title}>No active projects</Text>
-          <Text style={detail}>New supplier projects will appear here. Pull down to refresh.</Text>
-        </View>
-      ) : undefined}
-      renderItem={({ item }) => {
-        const remaining = Math.max(0, item.maxFarmers - item.enrolledFarmers);
-        return (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityHint="View supplier details"
-            style={[styles.card, isDark && styles.cardDark, styles.projectCard]}
-            onPress={() => router.push({
-              pathname: '/(farmer)/suppliers/[supplierId]',
-              params: { supplierId: item.supplierId },
-            })}
-          >
-            <Text style={detail}>{item.supplierName} · {item.programCode}</Text>
-            <Text style={title}>{item.cropName}</Text>
-            <Text style={[styles.projectPrice, isDark && styles.headerTitleDark]}>
-              LKR {item.buybackPrice.toLocaleString()}/{item.unit}
-            </Text>
-            {item.expectedVolumeKg > 0 && <Text style={detail}>Target volume · {item.expectedVolumeKg.toLocaleString()} kg</Text>}
-            {item.includedInputs.length > 0 && <Text style={detail}>Supplied inputs · {item.includedInputs.join(', ')}</Text>}
-            <View style={styles.projectFooter}>
-              <Text style={detail}>{remaining ? `${remaining} of ${item.maxFarmers} slots open` : 'Full'}</Text>
-              <Text style={[styles.filterText, isDark && styles.headerTitleDark]}>View supplier →</Text>
-            </View>
+    <>
+      <FlatList
+        data={projects}
+        keyExtractor={(item) => item.id}
+        refreshing={loading}
+        onRefresh={refresh}
+        contentContainerStyle={styles.projectList}
+        ListHeaderComponent={failed && !loading ? (
+          <TouchableOpacity accessibilityRole="button" onPress={refresh} style={styles.card}>
+            <Text style={styles.filterText}>Could not load projects. Tap to retry.</Text>
           </TouchableOpacity>
-        );
-      }}
-    />
+        ) : undefined}
+        ListEmptyComponent={!loading && !failed ? (
+          <View style={[styles.card, isDark && styles.cardDark]}>
+            <Text style={title}>No active projects</Text>
+            <Text style={detail}>New supplier projects will appear here. Pull down to refresh.</Text>
+          </View>
+        ) : undefined}
+        renderItem={({ item }) => {
+          const remaining = Math.max(0, item.maxFarmers - item.reservedFarmers);
+          const application = applications.find((entry) => entry.programId === item.id);
+          return (
+            <View style={[styles.card, isDark && styles.cardDark, styles.projectCard]}>
+              <View style={styles.projectSupplierRow}>
+                {item.supplierAvatar ? (
+                  <Image source={{ uri: item.supplierAvatar }} style={styles.projectSupplierAvatar} />
+                ) : (
+                  <View style={[styles.projectSupplierAvatar, styles.projectSupplierAvatarFallback]}>
+                    <MaterialCommunityIcons name="storefront-outline" size={17} color="#255D35" />
+                  </View>
+                )}
+                <View style={styles.projectSupplierInfo}>
+                  <Text style={title}>{item.supplierCompany || item.supplierName}</Text>
+                  <Text style={detail}>
+                    {item.supplierName}
+                    {item.supplierDistrict ? ` · ${item.supplierDistrict}` : ''}
+                    {item.supplierProvince ? `, ${item.supplierProvince}` : ''}
+                  </Text>
+                  {item.supplierPhone ? <Text style={detail}>Contact · {item.supplierPhone}</Text> : null}
+                </View>
+              </View>
+
+              <Text style={styles.projectProgramCode}>{item.programCode}</Text>
+              <Text style={title}>{item.cropName}</Text>
+              <Text style={[styles.projectPrice, isDark && styles.headerTitleDark]}>
+                LKR {item.buybackPrice.toLocaleString()}/{item.unit}
+              </Text>
+              {item.expectedVolumeKg > 0 && (
+                <Text style={detail}>Project target · {item.expectedVolumeKg.toLocaleString()} kg</Text>
+              )}
+              {item.includedInputs.length > 0 && (
+                <Text style={detail}>Supplied inputs · {item.includedInputs.join(', ')}</Text>
+              )}
+              {!!item.notes && <Text style={detail}>{item.notes}</Text>}
+
+              <View style={styles.projectFooter}>
+                <Text style={detail}>
+                  {remaining ? `${remaining} of ${item.maxFarmers} slots open` : 'Full'}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${item.supplierName} supplier details`}
+                  onPress={() => openSupplier(item)}
+                >
+                  <Text style={[styles.filterText, isDark && styles.headerTitleDark]}>
+                    View supplier
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {application ? (
+                <View style={[styles.projectApplicationStatus, isDark && styles.cardDark]}>
+                  <Text style={detail}>
+                    {application.status === 'agreement_sent'
+                      ? 'Agreement sent · Review it in Agreements'
+                      : `Application sent · ${application.requestedQuantity} ${item.unit} requested`}
+                  </Text>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={remaining === 0}
+                  onPress={() => setSelectedProject(item)}
+                  style={[styles.projectApplyButton, remaining === 0 && styles.projectApplyButtonDisabled]}
+                >
+                  <Text style={styles.projectApplyButtonText}>
+                    {remaining > 0 ? 'Apply to Project' : 'Project Full'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          );
+        }}
+      />
+
+      <Modal
+        visible={selectedProject !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (!isSubmitting) setSelectedProject(null);
+        }}
+      >
+        <View style={styles.projectModalOverlay}>
+          <View style={[styles.projectModalCard, isDark && styles.cardDark]}>
+            <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>
+              Apply to {selectedProject?.cropName}
+            </Text>
+            <Text style={detail}>
+              {selectedProject?.supplierCompany || selectedProject?.supplierName} · Project price
+              {' '}LKR {selectedProject?.buybackPrice}/{selectedProject?.unit}
+            </Text>
+            <TextInput
+              value={requestedQuantity}
+              onChangeText={setRequestedQuantity}
+              placeholder={`Your requested quantity (${selectedProject?.unit || 'kg'})`}
+              placeholderTextColor={isDark ? '#9AB19D' : '#718676'}
+              keyboardType="decimal-pad"
+              editable={!isSubmitting}
+              style={[styles.projectInput, isDark && styles.projectInputDark]}
+            />
+            <TextInput
+              value={applicationNotes}
+              onChangeText={setApplicationNotes}
+              placeholder="Message to supplier (optional)"
+              placeholderTextColor={isDark ? '#9AB19D' : '#718676'}
+              multiline
+              maxLength={400}
+              editable={!isSubmitting}
+              style={[styles.projectInput, styles.projectNotesInput, isDark && styles.projectInputDark]}
+            />
+            <View style={styles.projectModalActions}>
+              <TouchableOpacity
+                disabled={isSubmitting}
+                onPress={() => setSelectedProject(null)}
+                style={[styles.projectModalButton, styles.projectModalCancel]}
+              >
+                <Text style={styles.projectModalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={isSubmitting}
+                onPress={() => void submitApplication()}
+                style={[styles.projectModalButton, styles.projectApplyButton]}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.projectApplyButtonText}>Send Application</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -137,6 +314,7 @@ export default function FarmerBuybacksScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<FarmerAgreementFilter>(initialFilter);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [cancelRequests, setCancelRequests] = useState<Record<string, CancellationRequest>>({});
 
   const loadAgreements = useCallback(
     async (isRefresh = false) => {
@@ -168,6 +346,12 @@ export default function FarmerBuybacksScreen() {
           setLoadError(error);
         }
         setAgreements(rows);
+        setCancelRequests(
+          await cancellationService.getLatestRequests(
+            'agreement',
+            rows.filter((a) => a.status === 'active' || a.status === 'cancelled').map((a) => a.id)
+          )
+        );
       } catch (err: any) {
         console.warn('[FarmerBuybacks] Error loading buyback agreements:', err);
         setLoadError(err?.message || 'Unable to load buyback agreements.');
@@ -191,8 +375,13 @@ export default function FarmerBuybacksScreen() {
     const unsubscribe = contractsService.subscribeToBuybacks(resolvedFarmerId, () => {
       void loadAgreements(true);
     });
+    // Cancellation requests and the admin's decision update the list live.
+    const unsubscribeRequests = cancellationService.subscribe(() => {
+      void loadAgreements(true);
+    });
     return () => {
       unsubscribe();
+      unsubscribeRequests();
     };
   }, [resolvedFarmerId, loadAgreements]);
 
@@ -228,7 +417,25 @@ export default function FarmerBuybacksScreen() {
     );
   }, [agreements, activeFilter]);
 
+  const openOfferChat = (agreement: BuybackAgreement) => {
+    router.push({
+      pathname: '/(farmer)/messages/[userId]',
+      params: {
+        userId: agreement.supplierId,
+        name: agreement.supplierName,
+        category: 'Request',
+        role: agreement.initiatorRole,
+        avatar: agreement.supplierAvatar || '',
+      },
+    } as any);
+  };
+
   const handleOpenSupplierView = (agreement: BuybackAgreement) => {
+    // Buyers have no supplier page: open a chat with them instead
+    if (agreement.initiatorRole === 'buyer') {
+      openOfferChat(agreement);
+      return;
+    }
     if (!agreement.supplierId) {
       Alert.alert(
         'Supplier Unavailable',
@@ -424,7 +631,7 @@ export default function FarmerBuybacksScreen() {
           );
         })}
       </View>
-      {showProjects ? <BuybackProjects isDark={isDark} /> : <>
+      {showProjects ? <BuybackProjects isDark={isDark} farmerId={resolvedFarmerId} /> : <>
       {/* Filter Chips */}
       <View style={styles.filtersWrapper}>
         <ScrollView
@@ -512,6 +719,7 @@ export default function FarmerBuybacksScreen() {
             const isAccepted =
               agreement.status === 'active' || agreement.status === 'fulfilled';
             const isBusy = updatingId === agreement.id;
+            const isBuyerOffer = agreement.initiatorRole === 'buyer';
 
             const webKeyProps: Record<string, any> =
               Platform.OS === 'web'
@@ -530,8 +738,12 @@ export default function FarmerBuybacksScreen() {
                 key={agreement.id}
                 accessible
                 accessibilityRole="button"
-                accessibilityLabel={`${agreement.agreementCode}, ${agreement.cropName}, Supplier ${agreement.supplierName}, status ${badge.label}`}
-                accessibilityHint="Opens the supplier page for the issuer of this agreement"
+                accessibilityLabel={`${agreement.agreementCode}, ${agreement.cropName}, ${isBuyerOffer ? 'Buyer' : 'Supplier'} ${agreement.supplierName}, status ${badge.label}`}
+                accessibilityHint={
+                  isBuyerOffer
+                    ? 'Opens a chat with the buyer who sent this agreement'
+                    : 'Opens the supplier page for the issuer of this agreement'
+                }
                 onPress={() => handleOpenSupplierView(agreement)}
                 {...webKeyProps}
                 style={({ pressed }) => [
@@ -574,7 +786,7 @@ export default function FarmerBuybacksScreen() {
                       ]}
                     >
                       <MaterialCommunityIcons
-                        name="storefront-outline"
+                        name={isBuyerOffer ? 'cart-outline' : 'storefront-outline'}
                         size={16}
                         color={isDark ? '#4ADE80' : '#255D35'}
                       />
@@ -586,11 +798,13 @@ export default function FarmerBuybacksScreen() {
                       style={[styles.supplierName, isDark && styles.supplierNameDark]}
                       numberOfLines={1}
                     >
-                      Supplier: {agreement.supplierName}
+                      {isBuyerOffer ? 'Buyer' : 'Supplier'}: {agreement.supplierName}
                       {agreement.supplierDistrict ? ` (${agreement.supplierDistrict})` : ''}
                     </Text>
                     <Text style={[styles.supplierSub, isDark && styles.supplierSubDark]}>
-                      Tap card to view supplier & terms
+                      {isBuyerOffer
+                        ? 'Purchase offer from a buyer · tap to chat'
+                        : 'Tap card to view supplier & terms'}
                     </Text>
                   </View>
 
@@ -600,16 +814,7 @@ export default function FarmerBuybacksScreen() {
                     accessibilityLabel={`Chat with ${agreement.supplierName}`}
                     onPress={(e) => {
                       e.stopPropagation?.();
-                      router.push({
-                        pathname: '/(farmer)/messages/[userId]',
-                        params: {
-                          userId: agreement.supplierId,
-                          name: agreement.supplierName,
-                          category: 'Request',
-                          role: 'supplier',
-                          avatar: agreement.supplierAvatar || '',
-                        },
-                      } as any);
+                      openOfferChat(agreement);
                     }}
                     style={[styles.chatBtn, isDark && styles.chatBtnDark]}
                   >
@@ -664,7 +869,7 @@ export default function FarmerBuybacksScreen() {
                   )}
                   <View style={styles.viewSupplierLink}>
                     <Text style={[styles.viewSupplierText, isDark && styles.viewSupplierTextDark]}>
-                      View Supplier
+                      {isBuyerOffer ? 'Chat with buyer' : 'View Supplier'}
                     </Text>
                     <Feather
                       name="chevron-right"
@@ -733,9 +938,26 @@ export default function FarmerBuybacksScreen() {
                       color={isDark ? '#4ADE80' : '#15803D'}
                     />
                     <Text style={[styles.lockedText, isDark && styles.lockedTextDark]}>
-                      Accepted • Cannot be rejected once confirmed
+                      {agreement.status === 'active'
+                        ? 'Accepted • Cancelling needs admin approval'
+                        : 'Accepted • Cannot be rejected once confirmed'}
                     </Text>
                   </View>
+                )}
+
+                {(agreement.status === 'active' ||
+                  (agreement.status === 'cancelled' &&
+                    cancelRequests[agreement.id]?.status === 'approved')) && (
+                  <CancellationControl
+                    targetType="agreement"
+                    targetId={agreement.id}
+                    targetLabel={`agreement ${agreement.agreementCode} with ${agreement.supplierName}`}
+                    request={cancelRequests[agreement.id]}
+                    currentUserId={resolvedFarmerId}
+                    isDark={isDark}
+                    compact
+                    onChanged={() => void loadAgreements(true)}
+                  />
                 )}
               </Pressable>
             );
@@ -767,9 +989,72 @@ const styles = StyleSheet.create({
   sectionTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
   sectionTab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   projectList: { padding: 16, paddingBottom: 100 },
-  projectCard: { gap: 6 },
+  projectCard: { gap: 8 },
   projectPrice: { fontWeight: '700', color: '#21623D', fontSize: 16 },
   projectFooter: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 8 },
+  projectSupplierRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  projectSupplierInfo: { flex: 1, gap: 2 },
+  projectSupplierAvatar: { width: 42, height: 42, borderRadius: 21 },
+  projectSupplierAvatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E8F0E9',
+  },
+  projectProgramCode: { fontSize: 11, fontWeight: '700', color: '#708474' },
+  projectApplicationStatus: {
+    padding: 10,
+    borderRadius: 12,
+    backgroundColor: '#F0F5F0',
+    marginTop: 2,
+  },
+  projectApplyButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 42,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: '#1E462C',
+  },
+  projectApplyButtonDisabled: { opacity: 0.55 },
+  projectApplyButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  projectModalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 20,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  projectModalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 20,
+    gap: 12,
+  },
+  projectInput: {
+    minHeight: 46,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#DCE4DD',
+    color: '#1E3524',
+    backgroundColor: '#FFFFFF',
+  },
+  projectInputDark: {
+    color: '#E8F5E9',
+    backgroundColor: '#18271C',
+    borderColor: '#334A37',
+  },
+  projectNotesInput: { minHeight: 82, textAlignVertical: 'top' },
+  projectModalActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  projectModalButton: { flex: 1 },
+  projectModalCancel: {
+    minHeight: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    backgroundColor: '#F0F2EF',
+  },
+  projectModalCancelText: { color: '#415746', fontWeight: '700' },
   safeArea: {
     flex: 1,
     backgroundColor: '#F5F2EB',

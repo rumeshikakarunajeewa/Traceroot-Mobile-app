@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -19,6 +19,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BuybackProgram, contractsService } from '../../../src/services/contracts.service';
+import { cancellationService, CancellationRequest } from '../../../src/services/cancellation.service';
+import { CancellationControl } from '../../../src/components/buyback/CancellationControl';
 import { useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import {
@@ -86,6 +88,39 @@ export default function CreateBuybackProgramScreen() {
   const [farmerSlots, setFarmerSlots] = useState('');
   const [formErrors, setFormErrors] = useState<ProgramFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // A published program with an accepted agreement can only be cancelled with admin approval.
+  const [programStarted, setProgramStarted] = useState(false);
+  const [programRequest, setProgramRequest] = useState<CancellationRequest | undefined>();
+
+  const editingProgramId = editingProgram?.id;
+  const editingProgramStatus = editingProgram?.status;
+
+  const loadCancellationState = useCallback(async () => {
+    if (!editingProgramId || editingProgramStatus === 'draft') {
+      setProgramStarted(false);
+      setProgramRequest(undefined);
+      return;
+    }
+    const [started, requests] = await Promise.all([
+      cancellationService.hasProgramStarted(editingProgramId),
+      cancellationService.getLatestRequests('program', [editingProgramId]),
+    ]);
+    setProgramStarted(started);
+    setProgramRequest(requests[editingProgramId]);
+  }, [editingProgramId, editingProgramStatus]);
+
+  useEffect(() => {
+    const t = setTimeout(() => void loadCancellationState(), 0);
+    const unsubscribeRequests = cancellationService.subscribe(() => void loadCancellationState());
+    const unsubscribeAgreements = userId
+      ? contractsService.subscribeToBuybacks(userId, () => void loadCancellationState())
+      : () => {};
+    return () => {
+      clearTimeout(t);
+      unsubscribeRequests();
+      unsubscribeAgreements();
+    };
+  }, [loadCancellationState, userId]);
 
   const coverPreviewSource = useMemo(
     () => SUPPLIED_CATEGORY_IMAGES[primarySuppliedKey] || SUPPLIED_CATEGORY_IMAGES.seeds,
@@ -214,9 +249,9 @@ export default function CreateBuybackProgramScreen() {
       errors.farmerSlots = 'Enter a whole number between 1 and 9,999 farmer slots.';
     } else if (
       editingProgram &&
-      parseInt(trimmedSlots, 10) < (editingProgram.enrolledFarmers || 0)
+      parseInt(trimmedSlots, 10) < (editingProgram.reservedFarmers || 0)
     ) {
-      errors.farmerSlots = `Cannot be less than ${editingProgram.enrolledFarmers} enrolled farmer(s).`;
+      errors.farmerSlots = `Cannot be less than ${editingProgram.reservedFarmers} reserved farmer slot(s).`;
     }
 
     setFormErrors(errors);
@@ -251,7 +286,6 @@ export default function CreateBuybackProgramScreen() {
           cropName: crop,
           buybackPrice: price,
           maxFarmers: slots,
-          enrolledFarmers: Math.min(slots, editingProgram.enrolledFarmers || 0),
           expectedVolumeKg: editingProgram.expectedVolumeKg || slots * 50,
           includedInputs: inputsList,
           coverImageKey: coverKey,
@@ -274,7 +308,6 @@ export default function CreateBuybackProgramScreen() {
           unit: 'kg',
           expectedVolumeKg: slots * 50,
           maxFarmers: slots,
-          enrolledFarmers: 0,
           includedInputs: inputsList,
           coverImageKey: coverKey,
           status: 'active',
@@ -622,7 +655,22 @@ export default function CreateBuybackProgramScreen() {
                 )}
               </TouchableOpacity>
 
-              {editingProgram && (
+              {editingProgram &&
+                (programStarted ||
+                  (editingProgram.status === 'closed' && programRequest?.status === 'approved')) && (
+                  <CancellationControl
+                    targetType="program"
+                    targetId={editingProgram.id}
+                    targetLabel={`program ${editingProgram.programCode} (${editingProgram.cropName})`}
+                    request={programRequest}
+                    currentUserId={userId}
+                    isDark={isDark}
+                    approvalNote="If approved, the program is closed and every open agreement under it is cancelled."
+                    onChanged={() => void loadCancellationState()}
+                  />
+                )}
+
+              {editingProgram && !programStarted && (
                 <View style={styles.editSecondaryActions}>
                   {editingProgram.status === 'active' && (
                     <TouchableOpacity

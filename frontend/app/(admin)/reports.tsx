@@ -7,51 +7,117 @@ import {
   ImageBackground,
   TouchableOpacity,
   Alert,
+  RefreshControl,
+  ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDarkMode } from '@/store/uiStore';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
+import { useAdminReports } from '@/hooks/useAdminReports';
+import { COMPLIANCE_FOLLOW_UP, ReportPeriod } from '@/services/adminReports.service';
+import { GeneratedSystemReport, systemReportService } from '@/services/systemReport.service';
 
-type PeriodFilterOption = 'This week' | 'This month' | 'This season';
+const PERIOD_OPTIONS: { key: ReportPeriod; label: string }[] = [
+  { key: 'week', label: 'This week' },
+  { key: 'month', label: 'This month' },
+  { key: 'season', label: 'This season' },
+];
 
-const PERIOD_OPTIONS: PeriodFilterOption[] = ['This week', 'This month', 'This season'];
-
-// Maximum value in shared scale for bar heights
-const MAX_BAR_VALUE = 234;
 const CHART_MAX_HEIGHT = 105;
 
-const WEEKLY_DATA = [
-  { label: 'W1', value: 190, isHighlight: false },
-  { label: 'W2', value: 224, isHighlight: false },
-  { label: 'W3', value: 214, isHighlight: false },
-  { label: 'W4', value: 234, isHighlight: true },
-];
+/** Crop mix colours, in order of share; "Other" always uses the last one. */
+const CROP_COLORS = ['#D96528', '#52734D', '#9BB796', '#8D6238'];
+const OTHER_CROP_COLOR = '#1E3523';
+
+function formatLkr(value: number): string {
+  if (value >= 1_000_000) return `LKR ${(value / 1_000_000).toFixed(1)}M`;
+  if (value >= 1_000) return `LKR ${(value / 1_000).toFixed(1)}K`;
+  return `LKR ${Math.round(value).toLocaleString()}`;
+}
+
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
 
 export default function AdminReportsScreen() {
   const [isDark] = useDarkMode();
   const insets = useSafeAreaInsets();
   const theme = isDark ? darkColors : colors;
 
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilterOption>('This month');
+  const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriod>('month');
+  const [busyAction, setBusyAction] = useState<'generate' | 'share' | 'download' | null>(null);
+  const [generatedReport, setGeneratedReport] = useState<GeneratedSystemReport | null>(null);
+  const { data, isLoading, isRefreshing, isLive, error, refresh } = useAdminReports(selectedPeriod);
 
-  const handleExport = (reportName: string) => {
-    Alert.alert(
-      'Export Report',
-      `Design preview: report export for "${reportName}" is not connected yet. Real exports will be enabled once backend generation is configured.`,
-      [{ text: 'OK' }]
-    );
+  const textMain = isDark ? '#F0F5F1' : '#16301A';
+  const textMuted = isDark ? '#A2BBA6' : '#738275';
+  const cardBg = isDark ? '#18271C' : '#FFFFFF';
+
+  const periodLabel = data?.periodLabel ?? '';
+  const maxBucket = Math.max(1, ...(data?.activity.map((b) => b.records) ?? [0]));
+  const busiest = data?.activity.reduce(
+    (best, b) => (b.records > best.records ? b : best),
+    { label: '', records: 0, corrections: 0 }
+  );
+
+  const changeText =
+    data?.changePercent === null || data?.changePercent === undefined
+      ? data && data.records > 0
+        ? 'first activity vs previous period'
+        : 'no records yet this period'
+      : `${data.changePercent >= 0 ? '+' : ''}${data.changePercent}% vs previous period`;
+
+  const isBusy = busyAction !== null;
+
+  const handleGenerateSystemReport = async () => {
+    if (isBusy) return;
+    setBusyAction('generate');
+    try {
+      const report = await systemReportService.generate(selectedPeriod);
+      setGeneratedReport(report);
+    } catch (err: any) {
+      console.warn('[AdminReports] system report failed:', err);
+      Alert.alert(
+        'Report not generated',
+        err?.message || 'Could not generate the full system report. Check your connection and try again.'
+      );
+    } finally {
+      setBusyAction(null);
+    }
   };
 
-  const handleGenerateCustomReport = () => {
-    Alert.alert(
-      'Generate Custom Report',
-      'Design preview: custom report generation is not connected yet. Filtering and export options will appear here once reporting services are configured.',
-      [{ text: 'OK' }]
-    );
+  const handleShareReport = async () => {
+    if (!generatedReport || isBusy) return;
+    setBusyAction('share');
+    try {
+      await systemReportService.share(generatedReport);
+    } catch (err: any) {
+      console.warn('[AdminReports] share failed:', err);
+      Alert.alert('Could not share report', err?.message || 'Please try again.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleDownloadReport = async () => {
+    if (!generatedReport || isBusy) return;
+    setBusyAction('download');
+    try {
+      const saved = await systemReportService.download(generatedReport);
+      if (saved && Platform.OS !== 'ios') {
+        Alert.alert('Report downloaded', `${generatedReport.fileName} was saved to ${saved.location}.`);
+      }
+    } catch (err: any) {
+      console.warn('[AdminReports] download failed:', err);
+      Alert.alert('Could not download report', err?.message || 'Please try again.');
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   return (
@@ -67,58 +133,49 @@ export default function AdminReportsScreen() {
           },
         ]}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor={theme.primary} />
+        }
       >
         {/* Header Row */}
         <View style={styles.headerRow}>
           <View style={styles.headerLeft}>
             <View style={styles.subHeaderRow}>
-              <MaterialCommunityIcons
-                name="leaf"
-                size={14}
-                color={isDark ? '#A2BBA6' : '#6B7E6C'}
-              />
-              <Text style={[styles.subHeaderSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                Platform insights
-              </Text>
+              <MaterialCommunityIcons name="leaf" size={14} color={textMuted} />
+              <Text style={[styles.subHeaderSubtitle, { color: textMuted }]}>Platform insights</Text>
             </View>
-            <Text style={[styles.headerTitle, { color: isDark ? '#F0F5F1' : '#114B25' }]}>
-              Reports
-            </Text>
+            <Text style={[styles.headerTitle, { color: isDark ? '#F0F5F1' : '#114B25' }]}>Reports</Text>
           </View>
 
-          {/* Top-Right Circular Chart Icon Button (Disabled preview) */}
           <TouchableOpacity
-            style={[styles.chartCircleButton, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
+            style={[styles.chartCircleButton, { backgroundColor: cardBg }]}
             activeOpacity={0.7}
-            disabled={true}
-            accessibilityLabel="Reports analytics chart"
+            onPress={refresh}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh reports"
           >
-            <MaterialCommunityIcons
-              name="chart-box-outline"
-              size={18}
-              color={theme.primary}
-            />
+            <MaterialCommunityIcons name="chart-box-outline" size={18} color={theme.primary} />
           </TouchableOpacity>
         </View>
 
         {/* Period Buttons Row */}
         <View style={styles.periodRowContainer}>
           {PERIOD_OPTIONS.map((period) => {
-            const isSelected = selectedPeriod === period;
+            const isSelected = selectedPeriod === period.key;
             return (
               <TouchableOpacity
-                key={period}
+                key={period.key}
                 activeOpacity={0.8}
-                onPress={() => setSelectedPeriod(period)}
+                onPress={() => setSelectedPeriod(period.key)}
                 style={[
                   styles.periodChip,
                   isSelected
                     ? styles.periodChipSelected
-                    : [styles.periodChipUnselected, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }],
+                    : [styles.periodChipUnselected, { backgroundColor: cardBg }],
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={`Select period: ${period}`}
+                accessibilityLabel={`Select period: ${period.label}`}
               >
                 <Text
                   style={[
@@ -128,23 +185,50 @@ export default function AdminReportsScreen() {
                       : [styles.periodChipTextUnselected, { color: isDark ? '#A2BBA6' : '#5C6E60' }],
                   ]}
                 >
-                  {period}
+                  {period.label}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* Design Preview Notice Banner */}
-        <View style={styles.previewNoticeBadge}>
-          <MaterialCommunityIcons name="information-outline" size={14} color="#E68A28" />
-          <Text style={styles.previewNoticeText}>Design preview — sample data</Text>
+        {/* Live status */}
+        <View style={[styles.liveBadge, { backgroundColor: isDark ? '#1C3122' : '#E8F5E9' }]}>
+          <View style={[styles.liveDot, isLive && styles.liveDotConnected]} />
+          <Text style={[styles.liveBadgeText, { color: isDark ? '#A2BBA6' : '#2E5E3A' }]}>
+            {isLive ? 'Live' : 'Connecting…'}
+            {periodLabel ? ` · ${periodLabel}` : ''}
+            {data ? ` · updated ${formatTime(data.generatedAt)}` : ''}
+          </Text>
         </View>
 
-        {/* If 'This month' is selected: show sample statistics & detailed breakdown */}
-        {selectedPeriod === 'This month' ? (
+        {error && (
+          <View style={styles.errorBanner}>
+            <MaterialCommunityIcons name="alert-circle-outline" size={14} color="#C45A1A" />
+            <Text style={styles.errorText}>
+              {data ? 'Could not refresh: ' : 'Could not load report: '}
+              {error}
+            </Text>
+          </View>
+        )}
+
+        {!data ? (
+          <View style={[styles.unavailablePeriodCard, { backgroundColor: cardBg }]}>
+            {isLoading ? (
+              <ActivityIndicator color={theme.primary} />
+            ) : (
+              <MaterialCommunityIcons name="cloud-alert-outline" size={36} color="#C45A1A" />
+            )}
+            <Text style={[styles.unavailableTitle, { color: textMain }]}>
+              {isLoading ? 'Loading live report…' : 'Report unavailable'}
+            </Text>
+            <Text style={[styles.unavailableSubtitle, { color: textMuted }]}>
+              {isLoading ? 'Gathering records, crops and regions.' : 'Pull down to try again.'}
+            </Text>
+          </View>
+        ) : (
           <>
-            {/* 1. Farm-Image Summary Hero Card */}
+            {/* 1. Summary Hero Card */}
             <View style={styles.heroCardContainer}>
               <ImageBackground
                 source={require('@/assets/images/auth_sprouts.jpg')}
@@ -155,35 +239,30 @@ export default function AdminReportsScreen() {
                   colors={['rgba(16, 40, 22, 0.45)', 'rgba(10, 25, 14, 0.88)']}
                   style={styles.heroGradient}
                 >
-                  {/* Metric Row */}
                   <View style={styles.heroTopRow}>
-                    <Text style={styles.summaryMetricLabel}>Records captured</Text>
+                    <Text style={styles.summaryMetricLabel}>Records captured · {periodLabel}</Text>
                     <View style={styles.summaryMetricRow}>
-                      <Text style={styles.summaryCountNumber}>862</Text>
-                      <Text style={styles.summaryCountSubtext}>+8% vs last month</Text>
+                      <Text style={styles.summaryCountNumber}>{data.records.toLocaleString()}</Text>
+                      <Text style={styles.summaryCountSubtext}>{changeText}</Text>
                     </View>
                   </View>
 
-                  {/* Stats Shelf */}
                   <View style={styles.summaryShelf}>
-                    {/* Trade value */}
                     <View style={styles.shelfStatCol}>
                       <MaterialCommunityIcons name="basket-outline" size={15} color="#A6C0A1" />
-                      <Text style={styles.shelfStatNumber}>LKR 3.4M</Text>
+                      <Text style={styles.shelfStatNumber}>{formatLkr(data.tradeValue)}</Text>
                       <Text style={styles.shelfStatLabel}>Trade value</Text>
                     </View>
-
-                    {/* Active farms */}
                     <View style={styles.shelfStatCol}>
                       <MaterialCommunityIcons name="sprout" size={15} color="#A6C0A1" />
-                      <Text style={styles.shelfStatNumber}>48</Text>
+                      <Text style={styles.shelfStatNumber}>{data.activeFarms.toLocaleString()}</Text>
                       <Text style={styles.shelfStatLabel}>Active farms</Text>
                     </View>
-
-                    {/* Compliance */}
                     <View style={styles.shelfStatCol}>
                       <MaterialCommunityIcons name="shield-check-outline" size={15} color="#A6C0A1" />
-                      <Text style={styles.shelfStatNumber}>96%</Text>
+                      <Text style={styles.shelfStatNumber}>
+                        {data.compliance === null ? '—' : `${data.compliance}%`}
+                      </Text>
                       <Text style={styles.shelfStatLabel}>Compliance</Text>
                     </View>
                   </View>
@@ -191,469 +270,332 @@ export default function AdminReportsScreen() {
               </ImageBackground>
             </View>
 
-            {/* 2. "Record activity" Bar Chart Card */}
-            <View
-              style={[
-                styles.activityCard,
-                { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-              ]}
-            >
-              {/* Card Top Row */}
+            {/* 2. Record activity */}
+            <View style={[styles.activityCard, { backgroundColor: cardBg }]}>
               <View style={styles.activityTopRow}>
-                <Text style={[styles.activityTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                  Record activity
-                </Text>
-                <View style={styles.growthBadgePill}>
-                  <MaterialCommunityIcons name="leaf" size={12} color="#2E7D32" />
-                  <Text style={styles.growthBadgeText}>+8%</Text>
-                </View>
+                <Text style={[styles.activityTitle, { color: textMain }]}>Record activity</Text>
+                {data.changePercent !== null && (
+                  <View
+                    style={[
+                      styles.growthBadgePill,
+                      data.changePercent < 0 && styles.declineBadgePill,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name={data.changePercent < 0 ? 'trending-down' : 'leaf'}
+                      size={12}
+                      color={data.changePercent < 0 ? '#C45A1A' : '#2E7D32'}
+                    />
+                    <Text
+                      style={[styles.growthBadgeText, data.changePercent < 0 && styles.declineBadgeText]}
+                    >
+                      {data.changePercent >= 0 ? '+' : ''}
+                      {data.changePercent}%
+                    </Text>
+                  </View>
+                )}
               </View>
 
-              {/* Subtitle with dotted underline on highlight */}
               <View style={styles.busiestRow}>
-                <Text style={[styles.busiestPrefix, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                  Busiest:{' '}
+                <Text style={[styles.busiestPrefix, { color: textMuted }]}>
+                  {busiest && busiest.records > 0 ? 'Busiest: ' : ''}
                 </Text>
-                <View style={styles.busiestUnderlineWrap}>
-                  <Text style={[styles.busiestHighlight, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                    W4 · 234 records
+                <View style={busiest && busiest.records > 0 ? styles.busiestUnderlineWrap : undefined}>
+                  <Text style={[styles.busiestHighlight, { color: textMain }]}>
+                    {busiest && busiest.records > 0
+                      ? `${busiest.label} · ${busiest.records} record${busiest.records === 1 ? '' : 's'}`
+                      : 'No records captured in this period yet'}
                   </Text>
                 </View>
               </View>
 
-              {/* Bar Chart View */}
               <View style={styles.chartContainer}>
-                {WEEKLY_DATA.map((item) => {
-                  const barHeight = Math.round((item.value / MAX_BAR_VALUE) * CHART_MAX_HEIGHT);
+                {data.activity.map((item) => {
+                  const isHighlight = !!busiest && busiest.records > 0 && item.label === busiest.label;
+                  const barHeight =
+                    item.records === 0 ? 3 : Math.max(6, Math.round((item.records / maxBucket) * CHART_MAX_HEIGHT));
+                  const correctionHeight =
+                    item.records === 0 ? 0 : Math.round((item.corrections / item.records) * barHeight);
 
                   return (
-                    <View key={item.label} style={styles.barColumn}>
-                      {/* Value on top of bar */}
+                    <View
+                      key={item.label}
+                      style={styles.barColumn}
+                      accessible
+                      accessibilityLabel={`${item.label}: ${item.records} records, ${item.corrections} corrections`}
+                    >
                       <Text
                         style={[
                           styles.barValueText,
-                          item.isHighlight ? styles.barValueHighlight : { color: isDark ? '#A2BBA6' : '#738275' },
+                          isHighlight ? styles.barValueHighlight : { color: textMuted },
                         ]}
                       >
-                        {item.value}
+                        {item.records}
                       </Text>
-
-                      {/* Bar Graphic */}
                       <View style={styles.barTrack}>
                         <View
                           style={[
                             styles.barFill,
                             { height: barHeight },
-                            item.isHighlight ? styles.barFillHighlight : styles.barFillNormal,
+                            isHighlight ? styles.barFillHighlight : styles.barFillNormal,
+                            item.records === 0 && { backgroundColor: isDark ? '#283D2C' : '#E5EAE3' },
                           ]}
-                        />
+                        >
+                          {correctionHeight > 0 && (
+                            <View style={[styles.barCorrection, { height: correctionHeight }]} />
+                          )}
+                        </View>
                       </View>
-
-                      {/* Week Label */}
-                      <Text style={[styles.barWeekLabel, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        {item.label}
-                      </Text>
+                      <Text style={[styles.barWeekLabel, { color: textMuted }]}>{item.label}</Text>
                     </View>
                   );
                 })}
               </View>
+
+              <Text style={[styles.cardFootnote, { color: textMuted }]}>
+                {data.corrections > 0
+                  ? `${data.corrections} correction${data.corrections === 1 ? '' : 's'} (darker top of bar) · `
+                  : ''}
+                {data.previousRecords.toLocaleString()} records in the previous period
+              </Text>
             </View>
 
-            {/* 3. "Crop mix" Section with Stacked Bar & Two-Column Legend */}
+            {/* 3. Crop mix */}
             <View style={styles.sectionContainer}>
-              <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                Crop mix
-              </Text>
+              <Text style={[styles.sectionTitle, { color: textMain }]}>Crop mix</Text>
 
-              <View
-                style={[
-                  styles.cropMixCard,
-                  { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                ]}
-              >
-                {/* Horizontal Stacked Bar */}
-                <View style={styles.stackedBarTrack}>
-                  {/* Tomato: 34% (Orange) */}
-                  <View style={[styles.stackedSegment, { flex: 34, backgroundColor: '#D96528' }]} />
-                  <View style={styles.segmentGap} />
-                  {/* Cabbage: 26% (Olive Green) */}
-                  <View style={[styles.stackedSegment, { flex: 26, backgroundColor: '#52734D' }]} />
-                  <View style={styles.segmentGap} />
-                  {/* Broccoli: 18% (Light Sage Green) */}
-                  <View style={[styles.stackedSegment, { flex: 18, backgroundColor: '#9BB796' }]} />
-                  <View style={styles.segmentGap} />
-                  {/* Carrot: 13% (Brown) */}
-                  <View style={[styles.stackedSegment, { flex: 13, backgroundColor: '#8D6238' }]} />
-                  <View style={styles.segmentGap} />
-                  {/* Other: 9% (Dark Green) */}
-                  <View style={[styles.stackedSegment, { flex: 9, backgroundColor: '#1E3523' }]} />
-                </View>
-
-                {/* Two-Column Legend */}
-                <View style={styles.legendContainer}>
-                  {/* Column 1: Tomato, Broccoli, Other */}
-                  <View style={styles.legendColumn}>
-                    {/* Tomato */}
-                    <View style={styles.legendItemRow}>
-                      <View style={styles.legendLabelWrap}>
-                        <View style={[styles.legendDot, { backgroundColor: '#D96528' }]} />
-                        <Text style={[styles.legendCropName, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                          Tomato
-                        </Text>
-                      </View>
-                      <Text style={[styles.legendPercentage, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        34%
-                      </Text>
+              <View style={[styles.cropMixCard, { backgroundColor: cardBg }]}>
+                {data.cropMix.length === 0 ? (
+                  <Text style={[styles.emptyText, { color: textMuted }]}>
+                    No crop journeys in the field during this period.
+                  </Text>
+                ) : (
+                  <>
+                    <View style={styles.stackedBarTrack}>
+                      {data.cropMix.map((item, i) => (
+                        <React.Fragment key={item.crop}>
+                          {i > 0 && <View style={styles.segmentGap} />}
+                          <View
+                            style={[
+                              styles.stackedSegment,
+                              {
+                                flex: item.journeys,
+                                backgroundColor:
+                                  item.crop === 'Other' ? OTHER_CROP_COLOR : CROP_COLORS[i % CROP_COLORS.length],
+                              },
+                            ]}
+                          />
+                        </React.Fragment>
+                      ))}
                     </View>
 
-                    {/* Broccoli */}
-                    <View style={styles.legendItemRow}>
-                      <View style={styles.legendLabelWrap}>
-                        <View style={[styles.legendDot, { backgroundColor: '#9BB796' }]} />
-                        <Text style={[styles.legendCropName, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                          Broccoli
-                        </Text>
-                      </View>
-                      <Text style={[styles.legendPercentage, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        18%
-                      </Text>
+                    <View style={styles.legendGrid}>
+                      {data.cropMix.map((item, i) => (
+                        <View key={item.crop} style={styles.legendGridItem}>
+                          <View style={styles.legendLabelWrap}>
+                            <View
+                              style={[
+                                styles.legendDot,
+                                {
+                                  backgroundColor:
+                                    item.crop === 'Other' ? OTHER_CROP_COLOR : CROP_COLORS[i % CROP_COLORS.length],
+                                },
+                              ]}
+                            />
+                            <Text style={[styles.legendCropName, { color: textMain }]} numberOfLines={1}>
+                              {item.crop}
+                            </Text>
+                          </View>
+                          <Text style={[styles.legendPercentage, { color: textMuted }]}>
+                            {item.percent}% · {item.journeys}
+                          </Text>
+                        </View>
+                      ))}
                     </View>
 
-                    {/* Other */}
-                    <View style={styles.legendItemRow}>
-                      <View style={styles.legendLabelWrap}>
-                        <View style={[styles.legendDot, { backgroundColor: '#1E3523' }]} />
-                        <Text style={[styles.legendCropName, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                          Other
-                        </Text>
-                      </View>
-                      <Text style={[styles.legendPercentage, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        9%
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Column 2: Cabbage, Carrot */}
-                  <View style={styles.legendColumn}>
-                    {/* Cabbage */}
-                    <View style={styles.legendItemRow}>
-                      <View style={styles.legendLabelWrap}>
-                        <View style={[styles.legendDot, { backgroundColor: '#52734D' }]} />
-                        <Text style={[styles.legendCropName, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                          Cabbage
-                        </Text>
-                      </View>
-                      <Text style={[styles.legendPercentage, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        26%
-                      </Text>
-                    </View>
-
-                    {/* Carrot */}
-                    <View style={styles.legendItemRow}>
-                      <View style={styles.legendLabelWrap}>
-                        <View style={[styles.legendDot, { backgroundColor: '#8D6238' }]} />
-                        <Text style={[styles.legendCropName, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                          Carrot
-                        </Text>
-                      </View>
-                      <Text style={[styles.legendPercentage, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        13%
-                      </Text>
-                    </View>
-                  </View>
-                </View>
+                    <Text style={[styles.cardFootnote, { color: textMuted }]}>
+                      Share of {data.cropJourneys} crop journey{data.cropJourneys === 1 ? '' : 's'} in the field
+                    </Text>
+                  </>
+                )}
               </View>
             </View>
 
-            {/* 4. "Compliance by region" Section */}
+            {/* 4. Compliance by region */}
             <View style={styles.sectionContainer}>
-              <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                Compliance by region
+              <Text style={[styles.sectionTitle, { color: textMain }]}>Compliance by region</Text>
+              <Text style={[styles.sectionSubtitle, { color: textMuted }]}>
+                Records with photo evidence and a valid integrity seal
               </Text>
 
               <View style={styles.regionCardsList}>
-                {/* Region Card 1: Kandy (98%, 18 farms) */}
-                <View
-                  style={[
-                    styles.regionCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={[styles.regionIconCircle, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={18} color="#2E7D32" />
-                  </View>
-
-                  <View style={styles.regionInfoCol}>
-                    <View style={styles.regionHeaderRow}>
-                      <Text style={[styles.regionNameText, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                        Kandy
-                      </Text>
-                      <Text style={[styles.regionPercentageText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        98%
-                      </Text>
-                    </View>
-
-                    <View style={[styles.progressTrack, { backgroundColor: isDark ? '#283D2C' : '#E5EAE3' }]}>
-                      <View style={[styles.progressFill, { width: '98%', backgroundColor: '#5D7C49' }]} />
-                    </View>
-
-                    <Text style={[styles.regionFarmsText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                      18 farms
+                {data.regions.length === 0 ? (
+                  <View style={[styles.regionCard, { backgroundColor: cardBg }]}>
+                    <Text style={[styles.emptyText, { color: textMuted }]}>
+                      No farms with crops or records in this period.
                     </Text>
                   </View>
-                </View>
+                ) : (
+                  data.regions.map((region) => {
+                    const needsFollowUp =
+                      region.compliance !== null && region.compliance < COMPLIANCE_FOLLOW_UP;
+                    const accent = needsFollowUp ? '#E66926' : '#5D7C49';
+                    return (
+                      <View key={region.region} style={[styles.regionCard, { backgroundColor: cardBg }]}>
+                        <View
+                          style={[
+                            styles.regionIconCircle,
+                            { backgroundColor: needsFollowUp ? (isDark ? '#3A251B' : '#FCEFE9') : isDark ? '#233827' : '#E8F5E9' },
+                          ]}
+                        >
+                          <MaterialCommunityIcons
+                            name="map-marker-outline"
+                            size={18}
+                            color={needsFollowUp ? '#E66926' : '#2E7D32'}
+                          />
+                        </View>
 
-                {/* Region Card 2: Nuwara Eliya (95%, 14 farms) */}
-                <View
-                  style={[
-                    styles.regionCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={[styles.regionIconCircle, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={18} color="#2E7D32" />
-                  </View>
+                        <View style={styles.regionInfoCol}>
+                          <View style={styles.regionHeaderRow}>
+                            <Text style={[styles.regionNameText, { color: textMain }]} numberOfLines={1}>
+                              {region.region}
+                            </Text>
+                            <Text
+                              style={[
+                                styles.regionPercentageText,
+                                { color: needsFollowUp ? '#E66926' : textMuted },
+                              ]}
+                            >
+                              {region.compliance === null ? 'No records' : `${region.compliance}%`}
+                            </Text>
+                          </View>
 
-                  <View style={styles.regionInfoCol}>
-                    <View style={styles.regionHeaderRow}>
-                      <Text style={[styles.regionNameText, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                        Nuwara Eliya
-                      </Text>
-                      <Text style={[styles.regionPercentageText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        95%
-                      </Text>
-                    </View>
+                          <View style={[styles.progressTrack, { backgroundColor: isDark ? '#283D2C' : '#E5EAE3' }]}>
+                            <View
+                              style={[
+                                styles.progressFill,
+                                { width: `${region.compliance ?? 0}%`, backgroundColor: accent },
+                              ]}
+                            />
+                          </View>
 
-                    <View style={[styles.progressTrack, { backgroundColor: isDark ? '#283D2C' : '#E5EAE3' }]}>
-                      <View style={[styles.progressFill, { width: '95%', backgroundColor: '#5D7C49' }]} />
-                    </View>
-
-                    <Text style={[styles.regionFarmsText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                      14 farms
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Region Card 3: Matale (91%, 9 farms) */}
-                <View
-                  style={[
-                    styles.regionCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={[styles.regionIconCircle, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={18} color="#2E7D32" />
-                  </View>
-
-                  <View style={styles.regionInfoCol}>
-                    <View style={styles.regionHeaderRow}>
-                      <Text style={[styles.regionNameText, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                        Matale
-                      </Text>
-                      <Text style={[styles.regionPercentageText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        91%
-                      </Text>
-                    </View>
-
-                    <View style={[styles.progressTrack, { backgroundColor: isDark ? '#283D2C' : '#E5EAE3' }]}>
-                      <View style={[styles.progressFill, { width: '91%', backgroundColor: '#5D7C49' }]} />
-                    </View>
-
-                    <Text style={[styles.regionFarmsText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                      9 farms
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Region Card 4: Polonnaruwa (84%, 7 farms, needs follow-up) */}
-                <View
-                  style={[
-                    styles.regionCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={[styles.regionIconCircle, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
-                    <MaterialCommunityIcons name="map-marker-outline" size={18} color="#2E7D32" />
-                  </View>
-
-                  <View style={styles.regionInfoCol}>
-                    <View style={styles.regionHeaderRow}>
-                      <Text style={[styles.regionNameText, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                        Polonnaruwa
-                      </Text>
-                      {/* Orange percentage */}
-                      <Text style={[styles.regionPercentageText, { color: '#E66926' }]}>
-                        84%
-                      </Text>
-                    </View>
-
-                    {/* Orange progress bar */}
-                    <View style={[styles.progressTrack, { backgroundColor: isDark ? '#283D2C' : '#E5EAE3' }]}>
-                      <View style={[styles.progressFill, { width: '84%', backgroundColor: '#E66926' }]} />
-                    </View>
-
-                    {/* Subtext with orange 'needs follow-up' */}
-                    <View style={styles.regionFollowUpRow}>
-                      <Text style={[styles.regionFarmsText, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                        7 farms
-                      </Text>
-                      <Text style={styles.needsFollowUpText}>
-                        needs follow-up
-                      </Text>
-                    </View>
-                  </View>
-                </View>
+                          <View style={styles.regionFollowUpRow}>
+                            <Text style={[styles.regionFarmsText, { color: textMuted }]}>
+                              {region.farms} farm{region.farms === 1 ? '' : 's'} · {region.records} record
+                              {region.records === 1 ? '' : 's'}
+                            </Text>
+                            {needsFollowUp && (
+                              <Text style={styles.needsFollowUpText}>
+                                needs follow-up · {region.missingEvidence} missing evidence
+                              </Text>
+                            )}
+                          </View>
+                        </View>
+                      </View>
+                    );
+                  })
+                )}
               </View>
             </View>
 
-            {/* 5. "Ready to export" Section */}
-            <View style={styles.sectionContainer}>
-              <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                Ready to export
-              </Text>
-
-              <View style={styles.exportCardsList}>
-                {/* Export Card 1: Traceability compliance */}
-                <View
-                  style={[
-                    styles.exportCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={styles.exportIconSquare}>
-                    <MaterialCommunityIcons name="shield-check-outline" size={20} color="#FFFFFF" />
-                  </View>
-
-                  <View style={styles.exportInfoCol}>
-                    <Text
-                      style={[styles.exportTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                      numberOfLines={1}
-                    >
-                      Traceability compliance
-                    </Text>
-                    <Text style={[styles.exportSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                      PDF • Sep 2026
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    style={styles.exportButton}
-                    activeOpacity={0.8}
-                    onPress={() => handleExport('Traceability compliance (PDF)')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Export Traceability compliance report"
-                  >
-                    <Feather name="arrow-down-left" size={13} color="#FFFFFF" />
-                    <Text style={styles.exportButtonText}>Export</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Export Card 2: Harvest & trade summary */}
-                <View
-                  style={[
-                    styles.exportCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={styles.exportIconSquare}>
-                    <MaterialCommunityIcons name="basket-outline" size={20} color="#FFFFFF" />
-                  </View>
-
-                  <View style={styles.exportInfoCol}>
-                    <Text
-                      style={[styles.exportTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                      numberOfLines={1}
-                    >
-                      Harvest & trade summary
-                    </Text>
-                    <Text style={[styles.exportSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                      CSV • Q3 2026
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    style={styles.exportButton}
-                    activeOpacity={0.8}
-                    onPress={() => handleExport('Harvest & trade summary (CSV)')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Export Harvest & trade summary report"
-                  >
-                    <Feather name="arrow-down-left" size={13} color="#FFFFFF" />
-                    <Text style={styles.exportButtonText}>Export</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Export Card 3: User growth report */}
-                <View
-                  style={[
-                    styles.exportCard,
-                    { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-                  ]}
-                >
-                  <View style={styles.exportIconSquare}>
-                    <MaterialCommunityIcons name="account-group-outline" size={20} color="#FFFFFF" />
-                  </View>
-
-                  <View style={styles.exportInfoCol}>
-                    <Text
-                      style={[styles.exportTitleText, { color: isDark ? '#F0F5F1' : '#16301A' }]}
-                      numberOfLines={1}
-                    >
-                      User growth report
-                    </Text>
-                    <Text style={[styles.exportSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]}>
-                      PDF • Sep 2026
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    style={styles.exportButton}
-                    activeOpacity={0.8}
-                    onPress={() => handleExport('User growth report (PDF)')}
-                    accessibilityRole="button"
-                    accessibilityLabel="Export User growth report"
-                  >
-                    <Feather name="arrow-down-left" size={13} color="#FFFFFF" />
-                    <Text style={styles.exportButtonText}>Export</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-
-            {/* 6. "Generate custom report" Full-Width Action Button */}
+            {/* 6. Generate full system report (PDF) */}
             <TouchableOpacity
-              style={styles.customReportButton}
+              style={[styles.customReportButton, isBusy && styles.customReportButtonBusy]}
               activeOpacity={0.85}
-              onPress={handleGenerateCustomReport}
+              onPress={handleGenerateSystemReport}
+              disabled={isBusy}
               accessibilityRole="button"
-              accessibilityLabel="Generate custom report"
+              accessibilityState={{ busy: busyAction === 'generate', disabled: isBusy }}
+              accessibilityLabel={`Generate full system report for ${periodLabel || 'the selected period'}`}
             >
-              <MaterialCommunityIcons name="file-document-edit-outline" size={18} color="#FFFFFF" />
+              {busyAction === 'generate' ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <MaterialCommunityIcons name="file-document-outline" size={18} color="#FFFFFF" />
+              )}
               <Text style={styles.customReportButtonText}>
-                Generate custom report
+                {busyAction === 'generate'
+                  ? 'Generating report…'
+                  : generatedReport
+                    ? 'Generate new full system report'
+                    : 'Generate full system report'}
               </Text>
             </TouchableOpacity>
+            <Text style={[styles.reportButtonHint, { color: textMuted }]}>
+              {Platform.OS === 'web' ? 'Report' : 'PDF'} with platform overview, {periodLabel || 'period'} activity,
+              crop mix, regional compliance, role pipelines, contracts and governance.
+            </Text>
+
+            {generatedReport && (
+              <View style={[styles.readyCard, { backgroundColor: cardBg }]}>
+                <View style={styles.readyHeader}>
+                  <View style={[styles.readyIcon, { backgroundColor: isDark ? '#233827' : '#E8F5E9' }]}>
+                    <MaterialCommunityIcons
+                      name={Platform.OS === 'web' ? 'file-document-outline' : 'file-pdf-box'}
+                      size={22}
+                      color="#2E7D32"
+                    />
+                  </View>
+                  <View style={styles.readyInfo}>
+                    <Text style={[styles.readyTitle, { color: textMain }]}>Report ready</Text>
+                    <Text style={[styles.readySub, { color: textMuted }]} numberOfLines={1}>
+                      {generatedReport.fileName}
+                    </Text>
+                    <Text style={[styles.readySub, { color: textMuted }]}>
+                      {generatedReport.periodLabel} · {formatTime(generatedReport.generatedAt)}
+                      {generatedReport.pages ? ` · ${generatedReport.pages} page${generatedReport.pages === 1 ? '' : 's'}` : ''}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.readyActions}>
+                  <TouchableOpacity
+                    style={[styles.readyButton, styles.readyButtonPrimary, isBusy && styles.customReportButtonBusy]}
+                    activeOpacity={0.85}
+                    onPress={handleShareReport}
+                    disabled={isBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Share report"
+                  >
+                    {busyAction === 'share' ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <MaterialCommunityIcons name="share-variant-outline" size={17} color="#FFFFFF" />
+                    )}
+                    <Text style={styles.readyButtonPrimaryText}>Share</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.readyButton,
+                      { borderColor: isDark ? '#3A5A40' : '#2E5E3A' },
+                      isBusy && styles.customReportButtonBusy,
+                    ]}
+                    activeOpacity={0.85}
+                    onPress={handleDownloadReport}
+                    disabled={isBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Download report"
+                  >
+                    {busyAction === 'download' ? (
+                      <ActivityIndicator size="small" color={isDark ? '#A2BBA6' : '#2E5E3A'} />
+                    ) : (
+                      <MaterialCommunityIcons name="download-outline" size={17} color={isDark ? '#A2BBA6' : '#2E5E3A'} />
+                    )}
+                    <Text style={[styles.readyButtonText, { color: isDark ? '#CFE3D2' : '#2E5E3A' }]}>Download</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {Platform.OS !== 'web' && (
+                  <Text style={[styles.readyHint, { color: textMuted }]}>
+                    {Platform.OS === 'android'
+                      ? 'Download asks for a folder (e.g. Downloads) and saves the PDF there.'
+                      : 'Download opens the share sheet — choose “Save to Files”.'}
+                  </Text>
+                )}
+              </View>
+            )}
           </>
-        ) : (
-          /* Honest Unavailable Preview State when another period is selected */
-          <View
-            style={[
-              styles.unavailablePeriodCard,
-              { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-            ]}
-          >
-            <MaterialCommunityIcons
-              name="calendar-clock-outline"
-              size={36}
-              color={isDark ? '#A2BBA6' : '#88A38E'}
-            />
-            <Text style={[styles.unavailableTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-              {selectedPeriod} Preview Unavailable
-            </Text>
-            <Text style={[styles.unavailableSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-              Sample report metrics are currently configured only for &quot;This month&quot;. Live data aggregation for &quot;{selectedPeriod}&quot; will be available once backend reporting services are connected.
-            </Text>
-          </View>
         )}
       </ScrollView>
 
@@ -738,22 +680,6 @@ const styles = StyleSheet.create({
   },
   periodChipTextUnselected: {
     fontWeight: '600',
-  },
-  previewNoticeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(230, 138, 40, 0.12)',
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: radius.full,
-    marginVertical: spacing.xs,
-    alignSelf: 'flex-start',
-  },
-  previewNoticeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#D97706',
   },
   heroCardContainer: {
     borderRadius: 22,
@@ -955,20 +881,6 @@ const styles = StyleSheet.create({
   segmentGap: {
     width: 2,
   },
-  legendContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  legendColumn: {
-    flex: 1,
-    gap: 10,
-  },
-  legendItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingRight: spacing.sm,
-  },
   legendLabelWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1059,64 +971,6 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
 
-  // Ready to Export Section
-  exportCardsList: {
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  exportCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  exportIconSquare: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: '#1E3523',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  exportInfoCol: {
-    flex: 1,
-  },
-  exportTitleText: {
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-    marginBottom: 2,
-  },
-  exportSubtext: {
-    fontSize: 11,
-    fontWeight: '500',
-  },
-  exportButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#1E3523',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: radius.full,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  exportButtonText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-
   // Custom Report Action Button
   customReportButton: {
     flexDirection: 'row',
@@ -1133,6 +987,84 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.12,
     shadowRadius: 6,
     elevation: 3,
+  },
+  customReportButtonBusy: {
+    opacity: 0.75,
+  },
+  reportButtonHint: {
+    fontSize: 11,
+    fontWeight: '500',
+    textAlign: 'center',
+    lineHeight: 16,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
+  },
+  readyCard: {
+    borderRadius: 20,
+    padding: 14,
+    marginBottom: spacing.sm,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  readyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  readyIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  readyInfo: {
+    flex: 1,
+  },
+  readyTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  readySub: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  readyActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  readyButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+  },
+  readyButtonPrimary: {
+    backgroundColor: '#1E3523',
+    borderColor: '#1E3523',
+  },
+  readyButtonPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  readyButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  readyHint: {
+    fontSize: 11,
+    marginTop: 10,
+    textAlign: 'center',
   },
   customReportButtonText: {
     color: '#FFFFFF',
@@ -1173,5 +1105,83 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.3,
     marginBottom: spacing.xs,
+  },
+  liveBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+    borderRadius: radius.full,
+    marginVertical: spacing.xs,
+    alignSelf: 'flex-start',
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#A6C0A1',
+  },
+  liveDotConnected: {
+    backgroundColor: '#2E7D32',
+  },
+  liveBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(196, 90, 26, 0.1)',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    marginVertical: spacing.xs,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#C45A1A',
+  },
+  declineBadgePill: {
+    backgroundColor: '#FCEFE9',
+  },
+  declineBadgeText: {
+    color: '#C45A1A',
+  },
+  barCorrection: {
+    width: '100%',
+    backgroundColor: '#8D4F1E',
+    opacity: 0.85,
+  },
+  cardFootnote: {
+    fontSize: 11,
+    fontWeight: '500',
+    marginTop: spacing.sm,
+  },
+  legendGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 10,
+  },
+  legendGridItem: {
+    width: '50%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingRight: spacing.sm,
+  },
+  sectionSubtitle: {
+    fontSize: 11,
+    fontWeight: '500',
+    marginBottom: spacing.xs,
+  },
+  emptyText: {
+    flex: 1,
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 18,
   },
 });
