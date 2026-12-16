@@ -518,11 +518,14 @@ export default function FarmerHomeScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.circleIconBtn, isDark && styles.circleIconBtnDark]}
+              style={[styles.circleIconBtn, styles.notificationButton, isDark && styles.circleIconBtnDark]}
               activeOpacity={0.7}
               onPress={handleNotificationPress}
+              hitSlop={7}
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
             >
-              <Feather name="bell" size={18} color={isDark ? '#E5EFE7' : '#203E26'} />
+              <Feather name="bell" size={16} color={isDark ? '#E5EFE7' : '#203E26'} />
               {/* Notification orange indicator dot */}
               <View style={styles.notifDot} />
             </TouchableOpacity>
@@ -1138,10 +1141,15 @@ const styles = StyleSheet.create({
     elevation: 2,
     position: 'relative',
   },
+  notificationButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
   notifDot: {
     position: 'absolute',
-    top: 9,
-    right: 9,
+    top: 6,
+    right: 6,
     width: 7,
     height: 7,
     borderRadius: 3.5,

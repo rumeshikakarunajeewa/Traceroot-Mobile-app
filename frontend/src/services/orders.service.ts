@@ -79,12 +79,12 @@ class OrdersService {
         for (const item of listingsData) {
           const harvest = item.harvests as any;
           const profile = item.profiles as any;
-          const cropName = harvest?.crop_name || item.title || 'Produce';
+          const cropName = item.title?.trim() || harvest?.crop_name || 'Produce';
           const suppliedImageUrl =
             Array.isArray(item.images) && item.images.length > 0 && typeof item.images[0] === 'string'
               ? item.images[0]
               : harvest?.cover_image_url;
-          const imageUrl = getCropImageUrl(cropName, suppliedImageUrl);
+          const imageUrl = getCropImageUrl(harvest?.crop_name || cropName, suppliedImageUrl);
 
           const farmingType: FarmingType =
             harvest?.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
@@ -93,6 +93,7 @@ class OrdersService {
 
           mappedFromListings.push({
             id: item.id,
+            harvestId: item.harvest_id,
             cropName,
             cropEmoji: harvest?.crop_emoji || this.getCropEmoji(cropName),
             category: 'Vegetables',
@@ -144,7 +145,7 @@ class OrdersService {
         for (const h of harvestsData) {
           // Avoid duplicate if already covered in harvest_listings
           const alreadyMapped = mappedFromListings.some(
-            (l) => (l as any).harvest_id === h.id || l.id === h.id
+            (l) => l.harvestId === h.id || l.id === h.id
           );
           if (!alreadyMapped) {
             const profile = h.profiles as any;
