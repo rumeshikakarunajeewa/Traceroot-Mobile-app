@@ -11,14 +11,7 @@ import {
   BuyerProfileDetails,
   SupplierProfileDetails,
 } from '../types/auth.types';
-<<<<<<< HEAD
-import {
-  isAdminIdentifier,
-  getAdminProfile,
-} from '../constants/adminConfig';
-=======
 import { ADMIN_CONFIG, isAdminIdentifier } from '../constants/adminConfig';
->>>>>>> origin/main
 import { validateRealEmail } from '../utils/emailValidation';
 import { isValidNewPassword, PASSWORD_REQUIREMENTS } from '../utils/passwordValidation';
 
@@ -223,8 +216,6 @@ class AuthService {
    */
   async signIn({ email, password, selectedRole }: SignInParams): Promise<AuthResponse> {
     try {
-<<<<<<< HEAD
-=======
       // 1. Administrator sign-in. The admin is a real Supabase account
       //    (profiles.role = 'admin', see migration 040), so admin screens get a
       //    genuine session and the admin-only database functions accept it.
@@ -278,7 +269,6 @@ class AuthService {
         };
       }
 
->>>>>>> origin/main
       const emailValidation = await validateRealEmail(email);
       if (!emailValidation.valid) {
         return {
