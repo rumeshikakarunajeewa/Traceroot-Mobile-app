@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
   Platform,
   RefreshControl,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -23,7 +24,9 @@ import { useCropsStore } from '../../../src/store/cropStore';
 import { authService } from '../../../src/services/auth.service';
 import { setAuthState } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
+import { FarmerEditProfileModal, FarmerProfileEditData } from '../../../src/components/farmer/FarmerEditProfileModal';
 import { getCurrentGpsLocation } from '../../../src/services/location.service';
+import { supabase } from '../../../src/lib/supabase';
 import {
   ratingsService,
   formatRatingScore,
@@ -116,6 +119,61 @@ export default function FarmerProfileScreen() {
     };
   }, [profile.id, loadRatings, refresh]);
 
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  const handleSaveProfile = async (
+    updated: Partial<FarmerProfileEditData>
+  ) => {
+    if (!profile?.id) return;
+    try {
+      setIsSavingProfile(true);
+      const { error: profileErr } = await supabase
+        .from('profiles')
+        .update({
+          full_name: updated.full_name,
+          phone: updated.phone,
+          email: updated.email,
+        })
+        .eq('id', profile.id);
+
+      if (profileErr) {
+        Alert.alert('Update Failed', profileErr.message);
+        return;
+      }
+
+      const farmLocation =
+        [updated.district, updated.province].filter(Boolean).join(', ') ||
+        updated.address ||
+        null;
+
+      const { error: farmerErr } = await supabase
+        .from('farmer_profiles')
+        .update({
+          farmer_name: updated.full_name,
+          farm_name: updated.farm_name,
+          farm_location: farmLocation,
+          farm_lat: updated.latitude,
+          farm_lng: updated.longitude,
+          description: updated.bio,
+        })
+        .eq('id', profile.id);
+
+      if (farmerErr) {
+        Alert.alert('Update Failed', farmerErr.message);
+        return;
+      }
+
+      await refresh();
+      setEditModalVisible(false);
+      Alert.alert('Profile Updated', 'Your farmer profile has been saved.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not update profile.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
   // Toggle handlers for Settings
   const handleToggleDarkMode = (val: boolean) => {
     setDarkMode(val);
@@ -192,7 +250,7 @@ export default function FarmerProfileScreen() {
         {/* Edit Profile Pill Button matching screenshot */}
         <TouchableOpacity
           style={styles.editBtn}
-          onPress={() => router.push('/(farmer)/profile/edit')}
+          onPress={() => setEditModalVisible(true)}
           activeOpacity={0.85}
         >
           <Feather name="edit-3" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
@@ -380,56 +438,80 @@ export default function FarmerProfileScreen() {
             </View>
 
             {/* Card 2: Location Card (Dark Forest Green) */}
-            <View style={[styles.locationCard, darkMode && styles.locationCardDark]}>
+            <TouchableOpacity
+              activeOpacity={0.9}
+              onPress={() => {
+                const coords = profile.coordinates?.trim();
+                const query = coords
+                  ? coords.replace(/[°NE]/g, '').replace(/\s+/g, '')
+                  : encodeURIComponent(
+                      profile.district || (profile as any).farm_location || profile.province || 'Sri Lanka'
+                    );
+                Linking.openURL(`https://maps.google.com/?q=${query}`);
+              }}
+              style={[styles.locationCard, darkMode && styles.locationCardDark]}
+            >
               <View style={styles.locationLeft}>
                 <View style={styles.locationHeaderRow}>
                   <Ionicons name="location-outline" size={14} color="#A7CCA9" style={{ marginRight: 4 }} />
-                  <Text style={styles.locationHeaderLabel}>Location</Text>
+                  <Text style={styles.locationHeaderLabel}>REAL LOCATION</Text>
                 </View>
                 <Text style={styles.locationDistrictTitle}>
-                  {profile.district?.trim() || 'No location added'}
+                  {[profile.district, profile.province].filter((s) => s && s.trim()).join(', ') ||
+                    (profile as any).farm_location ||
+                    'No location added'}
                 </Text>
                 <Text style={styles.locationProvinceTitle}>
-                  {[profile.province, profile.country]
-                    .filter((s) => s && s.trim())
-                    .join(', ') || 'Tap Edit to add your farm location'}
+                  {profile.farmName || 'Verified Organic Farm'}
                 </Text>
                 {profile.coordinates?.trim() ? (
                   <Text style={styles.locationCoordsText}>{profile.coordinates.trim()}</Text>
                 ) : null}
-                <TouchableOpacity
-                  style={[styles.gpsLocationButton, darkMode && styles.gpsLocationButtonDark]}
-                  onPress={handleUpdateGpsLocation}
-                  disabled={isLocating}
-                  activeOpacity={0.8}
-                >
-                  {isLocating ? (
-                    <ActivityIndicator size="small" color={darkMode ? '#4ADE80' : '#24542B'} />
-                  ) : (
-                    <>
-                      <MaterialCommunityIcons
-                        name="crosshairs-gps"
-                        size={14}
-                        color={darkMode ? '#4ADE80' : '#24542B'}
-                      />
-                      <Text style={[styles.gpsLocationButtonText, darkMode && styles.gpsLocationButtonTextDark]}>
-                        Use Current GPS
-                      </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+                <Text style={{ color: '#A7CCA9', fontSize: 12, fontWeight: '600', marginTop: 8 }}>
+                  Open in Maps ›
+                </Text>
               </View>
-
-              {/* Graphic Radar Circle with Orange Pin dot */}
-              <View style={styles.radarWrapper}>
-                <View style={styles.radarOuterRing}>
-                  <View style={styles.radarInnerRing}>
-                    <View style={styles.radarCenterDot} />
-                  </View>
+              <View
+                style={{
+                  width: 96,
+                  height: 96,
+                  borderRadius: 16,
+                  backgroundColor: '#0E2414',
+                  borderWidth: 1,
+                  borderColor: 'rgba(167,204,169,0.25)',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <View
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: 'rgba(249,115,22,0.18)',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Ionicons name="location" size={20} color="#F97316" />
+                </View>
+                <View
+                  style={{
+                    position: 'absolute',
+                    bottom: 8,
+                    right: 8,
+                    backgroundColor: 'rgba(0,0,0,0.6)',
+                    paddingHorizontal: 6,
+                    paddingVertical: 2,
+                    borderRadius: 6,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '700' }}>MAP</Text>
                 </View>
               </View>
-            </View>
+            </TouchableOpacity>
 
+              {/* Graphic Radar Circle with Orange Pin dot */}
             {/* Card 3: Settings Section */}
             <View style={styles.settingsSection}>
               <Text style={[styles.settingsSectionTitle, darkMode && styles.settingsSectionTitleDark]}>Settings</Text>
@@ -587,6 +669,30 @@ export default function FarmerProfileScreen() {
           </View>
         )}
       </ScrollView>
+      {/* Edit Farmer Profile Modal */}
+      {profile ? (
+        <FarmerEditProfileModal
+          visible={editModalVisible}
+          profile={{
+            full_name: profile.fullName || '',
+            farm_name: (profile as any).farm_name || '',
+            farm_size_acres: (profile as any).farm_size_acres?.toString() || '',
+            phone: profile.phone || '',
+            email: profile.email || '',
+            district: (profile as any).district || '',
+            province: (profile as any).province || '',
+            address: (profile as any).address || '',
+            latitude: (profile as any).latitude ?? null,
+            longitude: (profile as any).longitude ?? null,
+            bio: (profile as any).bio || '',
+            avatar_url: profile.avatarUrl || undefined,
+          }}
+          isDark={false}
+          isSaving={isSavingProfile}
+          onClose={() => setEditModalVisible(false)}
+          onSave={handleSaveProfile}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
