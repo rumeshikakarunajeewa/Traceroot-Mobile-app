@@ -44,8 +44,6 @@ import { useFarmerProfile, refreshFarmerProfile, watchFarmerName } from '../../s
 import { useDarkMode } from '../../src/store/uiStore';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useAuth as useAuthState } from '../../src/store/authStore';
-import { supabase } from '../../src/lib/supabase';
-import { BuybackAgreement, contractsService } from '../../src/services/contracts.service';
 
 export default function FarmerHomeScreen() {
   const [isDark] = useDarkMode();
@@ -87,58 +85,6 @@ export default function FarmerHomeScreen() {
     if (!farmerId || farmerId !== farmerProfile.id) return;
     return watchFarmerName(farmerId);
   }, [farmerId, farmerProfile.id]));
-  const [resolvedFarmerId, setResolvedFarmerId] = useState<string>('');
-  const [buybacks, setBuybacks] = useState<BuybackAgreement[]>([]);
-
-  const loadFarmerBuybacks = useCallback(async () => {
-    try {
-      let uid = farmerId;
-      if (!uid || uid === 'farmer-1') {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        if (session?.user?.id) {
-          uid = session.user.id;
-        }
-      }
-      if (!uid || uid === 'farmer-1') return;
-      setResolvedFarmerId(uid);
-      const rows = await contractsService.getFarmerBuybacks(uid);
-      setBuybacks(rows);
-    } catch (err) {
-      console.warn('[Dashboard] Error fetching farmer buybacks:', err);
-    }
-  }, [farmerId]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void loadFarmerBuybacks();
-    }, [loadFarmerBuybacks])
-  );
-
-  useEffect(() => {
-    const uid =
-      resolvedFarmerId ||
-      (farmerId && farmerId !== 'farmer-1' ? farmerId : undefined);
-    if (!uid) return;
-    const unsub = contractsService.subscribeToBuybacks(uid, () => {
-      void loadFarmerBuybacks();
-    });
-    return () => {
-      unsub();
-    };
-  }, [resolvedFarmerId, farmerId, loadFarmerBuybacks]);
-
-  const pendingBuybacksCount = useMemo(
-    () => buybacks.filter((b) => b.status === 'pending').length,
-    [buybacks]
-  );
-
-  const acceptedBuybacksCount = useMemo(
-    () => buybacks.filter((b) => b.status === 'active').length,
-    [buybacks]
-  );
-
   const categories = ['All', 'Carrots', 'Vegetable', 'Fruit'];
 
   // Dynamic upcoming tasks derived from active fields
@@ -391,7 +337,6 @@ export default function FarmerHomeScreen() {
         syncFarmerHarvests(),
         syncFarmerRecords(),
         refreshFarmerProfile(),
-        loadFarmerBuybacks(),
         refreshWeather(),
       ]);
     } catch (err) {
@@ -590,11 +535,14 @@ export default function FarmerHomeScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.circleIconBtn, isDark && styles.circleIconBtnDark]}
+              style={[styles.circleIconBtn, styles.notificationButton, isDark && styles.circleIconBtnDark]}
               activeOpacity={0.7}
               onPress={handleNotificationPress}
+              hitSlop={7}
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
             >
-              <Feather name="bell" size={18} color={isDark ? '#E5EFE7' : '#203E26'} />
+              <Feather name="bell" size={16} color={isDark ? '#E5EFE7' : '#203E26'} />
               {/* Notification orange indicator dot */}
               <View style={styles.notifDot} />
             </TouchableOpacity>
@@ -685,67 +633,6 @@ export default function FarmerHomeScreen() {
             </TouchableOpacity>
           </Animated.View>
         </Animated.View>
-
-        {/* 4b. Live Supplier Buyback Agreements Banner */}
-        {buybacks.length > 0 && (
-          <TouchableOpacity
-            activeOpacity={0.88}
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={
-              pendingBuybacksCount > 0
-                ? `${pendingBuybacksCount} New Buyback Agreement${pendingBuybacksCount > 1 ? 's' : ''} from Supplier`
-                : `Buyback Agreements from Supplier, ${buybacks.length} received`
-            }
-            accessibilityHint="Opens your received supplier buyback agreements summary"
-            onPress={() => router.push('/(farmer)/buybacks?tab=agreements')}
-            style={[
-              styles.buybackBanner,
-              isDark && styles.buybackBannerDark,
-              pendingBuybacksCount > 0 && styles.buybackBannerPending,
-              pendingBuybacksCount > 0 && isDark && styles.buybackBannerPendingDark,
-            ]}
-          >
-            <View
-              style={[
-                styles.buybackIconCircle,
-                isDark && styles.buybackIconCircleDark,
-                pendingBuybacksCount > 0 && styles.buybackIconCirclePending,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="handshake-outline"
-                size={20}
-                color={
-                  pendingBuybacksCount > 0
-                    ? '#D97706'
-                    : isDark
-                      ? '#4ADE80'
-                      : '#1E4D2B'
-                }
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.buybackBannerTitle, isDark && styles.buybackBannerTitleDark]}>
-                {pendingBuybacksCount > 0
-                  ? `${pendingBuybacksCount} New Buyback Agreement${pendingBuybacksCount > 1 ? 's' : ''} from Supplier`
-                  : 'Buyback Agreements from Supplier'}
-              </Text>
-              <Text style={[styles.buybackBannerSub, isDark && styles.buybackBannerSubDark]}>
-                {pendingBuybacksCount > 0
-                  ? 'Tap to review terms and accept or reject'
-                  : acceptedBuybacksCount > 0
-                    ? `${acceptedBuybacksCount} active · ${buybacks.length} received agreement${buybacks.length === 1 ? '' : 's'}`
-                    : `${buybacks.length} received agreement${buybacks.length === 1 ? '' : 's'}`}
-              </Text>
-            </View>
-            <Feather
-              name="chevron-right"
-              size={18}
-              color={isDark ? '#9CB3A0' : '#4A634E'}
-            />
-          </TouchableOpacity>
-        )}
 
         {/* Dashboard shortcuts */}
         <Animated.View
@@ -1217,10 +1104,15 @@ const styles = StyleSheet.create({
     elevation: 2,
     position: 'relative',
   },
+  notificationButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
   notifDot: {
     position: 'absolute',
-    top: 9,
-    right: 9,
+    top: 6,
+    right: 6,
     width: 7,
     height: 7,
     borderRadius: 3.5,
@@ -1714,59 +1606,5 @@ const styles = StyleSheet.create({
   },
   emptyJourneySubDark: {
     color: '#9CB3A0',
-  },
-  buybackBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#E5DFD2',
-  },
-  buybackBannerDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#283D2C',
-  },
-  buybackBannerPending: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-  },
-  buybackBannerPendingDark: {
-    backgroundColor: '#292211',
-    borderColor: '#5C4414',
-  },
-  buybackIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#EAF4EC',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buybackIconCircleDark: {
-    backgroundColor: '#223626',
-  },
-  buybackIconCirclePending: {
-    backgroundColor: '#FEF3C7',
-  },
-  buybackBannerTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#16351E',
-  },
-  buybackBannerTitleDark: {
-    color: '#F0F5F1',
-  },
-  buybackBannerSub: {
-    fontSize: 12,
-    color: '#5B6F5F',
-    marginTop: 1,
-  },
-  buybackBannerSubDark: {
-    color: '#A5BBA8',
   },
 });

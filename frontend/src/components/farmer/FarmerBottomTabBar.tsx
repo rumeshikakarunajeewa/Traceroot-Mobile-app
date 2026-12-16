@@ -99,7 +99,9 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
     currentRouteName === 'harvests/[id]' ||
     currentRouteName === 'harvests/[id]/stage';
   const isCropsFocused = currentRouteName === 'crops';
-  const isMarketplaceFocused = currentRouteName === 'suppliers';
+
+  const isMarketplaceFocused =
+    currentRouteName === 'marketplace' || currentRouteName === 'marketplace/index';
   const isOrdersFocused = currentRouteName === 'orders';
   const isMessagesFocused =
     currentRouteName === 'messages' || currentRouteName === 'messages/index';
@@ -109,6 +111,9 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
     'index',
     'crops',
     'suppliers',
+    'suppliers/index',
+    'marketplace/index',
+    'marketplace',
     'orders',
     'messages',
     'messages/index',
@@ -186,7 +191,7 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
         {/* Tab 3: Marketplace */}
         <TouchableOpacity
           style={styles.tabItem}
-          onPress={() => navigateTab('suppliers')}
+          onPress={() => navigateTab('marketplace/index')}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Marketplace"

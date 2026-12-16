@@ -88,7 +88,7 @@ export default function CreateBuybackProgramScreen() {
   const [farmerSlots, setFarmerSlots] = useState('');
   const [formErrors, setFormErrors] = useState<ProgramFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // A published program with an accepted agreement can only be cancelled with admin approval.
+  // A published project with farmer applications can only be cancelled with admin approval.
   const [programStarted, setProgramStarted] = useState(false);
   const [programRequest, setProgramRequest] = useState<CancellationRequest | undefined>();
 
@@ -112,13 +112,13 @@ export default function CreateBuybackProgramScreen() {
   useEffect(() => {
     const t = setTimeout(() => void loadCancellationState(), 0);
     const unsubscribeRequests = cancellationService.subscribe(() => void loadCancellationState());
-    const unsubscribeAgreements = userId
-      ? contractsService.subscribeToBuybacks(userId, () => void loadCancellationState())
+    const unsubscribeProgramActivity = userId
+      ? contractsService.subscribeToProjectApplications(userId, () => void loadCancellationState())
       : () => {};
     return () => {
       clearTimeout(t);
       unsubscribeRequests();
-      unsubscribeAgreements();
+      unsubscribeProgramActivity();
     };
   }, [loadCancellationState, userId]);
 
@@ -261,7 +261,7 @@ export default function CreateBuybackProgramScreen() {
   const handlePublishOrUpdate = async (overrideStatus?: 'active' | 'draft') => {
     if (!validateProgramForm()) {
       Alert.alert(
-        'Check Program Inputs',
+        'Check Project Inputs',
         'Please fix the highlighted fields before continuing.'
       );
       return;
@@ -298,7 +298,7 @@ export default function CreateBuybackProgramScreen() {
         if (res.success) {
           navigateBackToPrograms();
         } else {
-          Alert.alert('Update Failed', res.error || 'Could not update buy-back program.');
+          Alert.alert('Update Failed', res.error || 'Could not update buyback project.');
         }
       } else {
         const res = await contractsService.createBuybackProgram({
@@ -316,7 +316,7 @@ export default function CreateBuybackProgramScreen() {
         if (res.success) {
           navigateBackToPrograms();
         } else {
-          Alert.alert('Publish Failed', res.error || 'Could not publish buy-back program.');
+          Alert.alert('Publish Failed', res.error || 'Could not publish buyback project.');
         }
       }
     } catch (err: any) {
@@ -329,8 +329,8 @@ export default function CreateBuybackProgramScreen() {
   const handleDeleteProgram = () => {
     if (!editingProgram || !userId) return;
     Alert.alert(
-      'Delete Program',
-      `Remove ${editingProgram.cropName} (${editingProgram.programCode}) from your Buy-Back Programs?`,
+      'Delete Project',
+      `Remove ${editingProgram.cropName} (${editingProgram.programCode}) from your Buy-Back Projects?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -346,7 +346,7 @@ export default function CreateBuybackProgramScreen() {
               if (res.success) {
                 navigateBackToPrograms();
               } else {
-                Alert.alert('Error', res.error || 'Could not delete program.');
+                Alert.alert('Error', res.error || 'Could not delete project.');
               }
             } finally {
               setIsSubmitting(false);
@@ -379,7 +379,7 @@ export default function CreateBuybackProgramScreen() {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={navigateBackToPrograms}
-              accessibilityLabel="Back to Buy-Back Programs"
+              accessibilityLabel="Back to Buy-Back Projects"
               style={[styles.circleBackBtn, isDark && styles.circleBackBtnDark]}
             >
               <MaterialCommunityIcons
@@ -391,7 +391,7 @@ export default function CreateBuybackProgramScreen() {
 
             <View style={styles.headerTitleBlock}>
               <Text style={[styles.eyebrowText, isDark && styles.eyebrowTextDark]}>
-                {editingProgram ? `Editing ${editingProgram.programCode}` : 'New contract'}
+                {editingProgram ? `Editing ${editingProgram.programCode}` : 'New Buy-Back Project'}
               </Text>
               <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
                 {editingProgram ? 'Edit Buy-Back' : 'Create Buy-Back'}
@@ -539,7 +539,7 @@ export default function CreateBuybackProgramScreen() {
                         </Text>
                       </View>
                       <Text style={styles.coverPreviewTitle} numberOfLines={1}>
-                        {targetCrop.trim() || `${SUPPLIED_CATEGORY_LABELS[primarySuppliedKey]} Program`}
+                        {targetCrop.trim() || `${SUPPLIED_CATEGORY_LABELS[primarySuppliedKey]} Project`}
                       </Text>
                     </LinearGradient>
                   </ImageBackground>
@@ -647,9 +647,9 @@ export default function CreateBuybackProgramScreen() {
                     <Text style={styles.publishBtnText}>
                       {editingProgram
                         ? editingProgram.status === 'draft'
-                          ? 'Publish Program'
+                          ? 'Publish Project'
                           : 'Save Changes'
-                        : 'Publish Program'}
+                        : 'Publish Project'}
                     </Text>
                   </>
                 )}
@@ -661,11 +661,11 @@ export default function CreateBuybackProgramScreen() {
                   <CancellationControl
                     targetType="program"
                     targetId={editingProgram.id}
-                    targetLabel={`program ${editingProgram.programCode} (${editingProgram.cropName})`}
+                    targetLabel={`project ${editingProgram.programCode} (${editingProgram.cropName})`}
                     request={programRequest}
                     currentUserId={userId}
                     isDark={isDark}
-                    approvalNote="If approved, the program is closed and every open agreement under it is cancelled."
+                    approvalNote="If approved, the project is closed and active farmer applications are ended."
                     onChanged={() => void loadCancellationState()}
                   />
                 )}
@@ -693,7 +693,7 @@ export default function CreateBuybackProgramScreen() {
                     onPress={handleDeleteProgram}
                     style={styles.secondaryLinkBtn}
                   >
-                    <Text style={styles.deleteLinkText}>Delete Program</Text>
+                    <Text style={styles.deleteLinkText}>Delete Project</Text>
                   </TouchableOpacity>
                 </View>
               )}

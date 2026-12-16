@@ -318,41 +318,9 @@ export default function FarmerSupplierMarketplaceScreen() {
         >
           <Feather name="arrow-left" size={20} color={isDark ? '#E8F5E9' : '#1C3723'} />
         </TouchableOpacity>
-
-        <View style={styles.headerTitleContainer}>
-          <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>Agri Supplies</Text>
-          <Text style={[styles.headerSubtitle, isDark && styles.headerSubtitleDark]}>
-            Seeds, Fertilizers & Farming Inputs
-          </Text>
-        </View>
-
-        <View style={styles.headerActionsRow}>
-          <TouchableOpacity
-            onPress={() => router.push('/(farmer)/buybacks?tab=agreements')}
-            style={[styles.myOrdersButton, isDark && styles.myOrdersButtonDark]}
-            activeOpacity={0.8}
-          >
-            <MaterialCommunityIcons
-              name="handshake-outline"
-              size={16}
-              color={isDark ? '#4ADE80' : '#255D35'}
-            />
-            <Text style={[styles.myOrdersText, isDark && styles.myOrdersTextDark]}>
-              Buybacks
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => router.push('/(farmer)/suppliers/orders')}
-            style={[styles.myOrdersButton, isDark && styles.myOrdersButtonDark]}
-            activeOpacity={0.8}
-          >
-            <Feather name="package" size={16} color={isDark ? '#4ADE80' : '#255D35'} />
-            <Text style={[styles.myOrdersText, isDark && styles.myOrdersTextDark]}>
-              Orders
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>
+          Supplier Catalogue
+        </Text>
       </View>
 
       {/* Search Input */}
@@ -702,50 +670,15 @@ const styles = StyleSheet.create({
   backButtonDark: {
     backgroundColor: '#203324',
   },
-  headerTitleContainer: {
+  headerTitle: {
     flex: 1,
     marginLeft: 12,
-  },
-  headerTitle: {
+    color: '#1C3723',
     fontSize: 18,
     fontWeight: '700',
-    color: '#1C3723',
   },
   headerTitleDark: {
     color: '#E8F5E9',
-  },
-  headerSubtitle: {
-    fontSize: 11,
-    color: '#666',
-    marginTop: 2,
-  },
-  headerSubtitleDark: {
-    color: '#9CB3A0',
-  },
-  headerActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  myOrdersButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 18,
-    backgroundColor: '#E8F5EA',
-  },
-  myOrdersButtonDark: {
-    backgroundColor: '#1C3322',
-  },
-  myOrdersText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#255D35',
-  },
-  myOrdersTextDark: {
-    color: '#4ADE80',
   },
   searchContainer: {
     flexDirection: 'row',
@@ -810,7 +743,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 16,
-    paddingBottom: 40,
+    paddingBottom: 112,
     gap: 14,
   },
   productCard: {

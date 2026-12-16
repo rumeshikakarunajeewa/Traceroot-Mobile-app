@@ -102,20 +102,6 @@ export const BuyerHeroBanner: React.FC<BuyerHeroBannerProps> = ({
 
             <View style={styles.statDivider} />
 
-            {/* Stat 2: Contracts */}
-            <View style={styles.statCol}>
-              <MaterialCommunityIcons
-                name="file-document-outline"
-                size={16}
-                color="#E0EBE1"
-                style={styles.statIcon}
-              />
-              <Text style={styles.statNumber}>{stats.contractsCount}</Text>
-              <Text style={styles.statLabel}>Contracts</Text>
-            </View>
-
-            <View style={styles.statDivider} />
-
             {/* Stat 3: Verified Farms */}
             <View style={styles.statCol}>
               <MaterialCommunityIcons

@@ -59,7 +59,6 @@ export default function BuyerProfileScreen() {
     address: '',
     bio: '',
     ordersCount: 0,
-    contractsCount: 0,
     kgSourced: '0 kg',
     trustScore: 85,
     trustScoreLabel: 'Verified Buyer',
@@ -382,13 +381,6 @@ export default function BuyerProfileScreen() {
                   <Text style={styles.statLabel}>Orders</Text>
                 </View>
 
-                {/* Contracts */}
-                <View style={styles.statColumn}>
-                  <MaterialCommunityIcons name="file-document-outline" size={15} color="#D4E2D8" />
-                  <Text style={styles.statNumber}>{profile.contractsCount}</Text>
-                  <Text style={styles.statLabel}>Contracts</Text>
-                </View>
-
                 {/* kg sourced */}
                 <View style={styles.statColumn}>
                   <MaterialCommunityIcons name="scale-balance" size={15} color="#D4E2D8" />
@@ -625,7 +617,7 @@ export default function BuyerProfileScreen() {
               </View>
               <View>
                 <Text style={[styles.settingTitle, darkMode && styles.settingTitleDark]}>Notifications</Text>
-                <Text style={[styles.settingSubtitle, darkMode && styles.settingSubtitleDark]}>Orders, contracts & alerts</Text>
+                <Text style={[styles.settingSubtitle, darkMode && styles.settingSubtitleDark]}>Orders and alerts</Text>
               </View>
             </View>
             <Switch
@@ -675,7 +667,6 @@ export default function BuyerProfileScreen() {
             </Text>
             {[
               ['Orders', String(profile.ordersCount ?? 0)],
-              ['Contracts', String(profile.contractsCount ?? 0)],
               ['Produce sourced', profile.kgSourced || '0 kg'],
               ['Partner rating', formatRatingScore(profile.rating)],
             ].map(([label, value], index) => (

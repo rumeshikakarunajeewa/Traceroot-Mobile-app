@@ -7,72 +7,25 @@ import {
   ActivityIndicator,
   Alert,
   ImageBackground,
-  Modal,
   Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DeadlineCalendarPicker } from '../../../src/components/supplier/DeadlineCalendarPicker';
-import { SupplierActiveBuybacks } from '../../../src/components/supplier/SupplierActiveBuybacks';
+import { SupplierProjectApplications } from '../../../src/components/supplier/SupplierProjectApplications';
 import {
-  BuybackAgreement,
   BuybackProgram,
+  BuybackProjectApplication,
   contractsService,
-  FarmerOption,
 } from '../../../src/services/contracts.service';
 import { useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { getBuybackProgramImageSource } from '../../../src/utils/buybackCoverImages';
-
-type MainSegment = 'programs' | 'active' | 'agreements';
-type AgreementFilter = 'All' | 'Pending' | 'Accepted' | 'Fulfilled' | 'Rejected';
-
-type AgreementFormField =
-  | 'farmerId'
-  | 'cropName'
-  | 'targetQuantity'
-  | 'agreedPrice'
-  | 'deadline'
-  | 'notes';
-
-type AgreementFormErrors = Partial<Record<AgreementFormField, string>>;
-
-const AGREEMENT_REGEX = {
-  farmerId: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-  cropName: /^[A-Za-z][A-Za-z0-9\s\-().]{1,59}$/,
-  decimalAmount: /^\d+(\.\d{1,2})?$/,
-  isoDate: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/,
-  notes: /^[A-Za-z0-9\s.,;:'"()\/\-+%&\n\r]{0,400}$/,
-};
-
-function sanitizeDecimalInput(text: string): string {
-  const cleaned = text.replace(/[^0-9.]/g, '');
-  const parts = cleaned.split('.');
-  if (parts.length <= 1) return cleaned;
-  return `${parts[0]}.${parts.slice(1).join('').slice(0, 2)}`;
-}
-
-function isTodayOrFutureIso(iso: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]) - 1;
-  const day = Number(match[3]);
-  const dt = new Date(year, month, day);
-  if (dt.getFullYear() !== year || dt.getMonth() !== month || dt.getDate() !== day) {
-    return false;
-  }
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return dt.getTime() >= today.getTime();
-}
 
 const SERIF_FONT = Platform.select({
   ios: 'Georgia',
@@ -105,61 +58,17 @@ export default function SupplierBuybackScreen() {
   const navigation = useNavigation<any>();
   const userId = user?.id;
 
-  const [segment, setSegment] = useState<MainSegment>('programs');
   const [programs, setPrograms] = useState<BuybackProgram[]>([]);
-  const [agreements, setAgreements] = useState<BuybackAgreement[]>([]);
-  const [farmers, setFarmers] = useState<FarmerOption[]>([]);
+  const [projectApplications, setProjectApplications] = useState<BuybackProjectApplication[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  // Agreements filter
-  const [agreementFilter, setAgreementFilter] = useState<AgreementFilter>('All');
-
-  // Create Agreement Modal State
-  const [agreementModalVisible, setAgreementModalVisible] = useState(false);
-  const [cropName, setCropName] = useState('');
-  const [targetQuantity, setTargetQuantity] = useState('');
-  const [agreedPrice, setAgreedPrice] = useState('');
-  const [selectedProgramId, setSelectedProgramId] = useState('');
-  const [programDropdownOpen, setProgramDropdownOpen] = useState(false);
-  const [selectedFarmerId, setSelectedFarmerId] = useState('');
-  const [farmerDropdownOpen, setFarmerDropdownOpen] = useState(false);
-  const [farmerSearchQuery, setFarmerSearchQuery] = useState('');
-  const [deadline, setDeadline] = useState('');
-  const [notes, setNotes] = useState('');
-  const [formErrors, setFormErrors] = useState<AgreementFormErrors>({});
-  const [isCreatingAgreement, setIsCreatingAgreement] = useState(false);
-
-  const selectedFarmer = useMemo(
-    () => farmers.find((f) => f.id === selectedFarmerId) || null,
-    [farmers, selectedFarmerId]
-  );
-  const selectedProgram = useMemo(
-    () => programs.find((program) => program.id === selectedProgramId) || null,
-    [programs, selectedProgramId]
-  );
-  const availablePrograms = useMemo(
-    () => programs.filter((program) => program.status === 'active'),
-    [programs]
-  );
-
-  const filteredFarmers = useMemo(() => {
-    const q = farmerSearchQuery.toLowerCase().trim();
-    if (!q) return farmers;
-    return farmers.filter(
-      (f) =>
-        f.fullName.toLowerCase().includes(q) ||
-        (f.farmName && f.farmName.toLowerCase().includes(q)) ||
-        (f.district && f.district.toLowerCase().includes(q))
-    );
-  }, [farmers, farmerSearchQuery]);
 
   const loadData = useCallback(
     async (isRefresh = false) => {
       if (!userId) {
         setPrograms([]);
-        setAgreements([]);
+        setProjectApplications([]);
         setIsLoading(false);
         setRefreshing(false);
         return;
@@ -170,15 +79,13 @@ export default function SupplierBuybackScreen() {
         else setIsLoading(true);
         setLoadError(null);
 
-        const [programRows, agreementRows, farmerRows] = await Promise.all([
+        const [programRows, applicationRows] = await Promise.all([
           contractsService.getSupplierPrograms(userId),
-          contractsService.getSupplierBuybacks(userId),
-          contractsService.getAvailableFarmers(),
+          contractsService.getSupplierBuybackProjectApplications(userId),
         ]);
 
         setPrograms(programRows);
-        setAgreements(agreementRows);
-        setFarmers(farmerRows);
+        setProjectApplications(applicationRows);
       } catch (err) {
         console.warn('[SupplierBuyback] Error loading buyback data:', err);
         setLoadError(err instanceof Error ? err.message : 'Unable to load buy-back data.');
@@ -202,13 +109,13 @@ export default function SupplierBuybackScreen() {
     const unsubPrograms = contractsService.subscribeToPrograms(userId, () => {
       void loadData(true);
     });
-    const unsubAgreements = contractsService.subscribeToBuybacks(userId, () => {
+    const unsubApplications = contractsService.subscribeToProjectApplications(userId, () => {
       void loadData(true);
     });
 
     return () => {
       unsubPrograms();
-      unsubAgreements();
+      unsubApplications();
     };
   }, [userId, loadData]);
 
@@ -216,67 +123,22 @@ export default function SupplierBuybackScreen() {
     void loadData(true);
   };
 
-  // Hero Stats combining live Programs and Agreements
+  // Hero stats summarize live projects and farmer applications.
   const heroStats = useMemo(() => {
     const activePrograms = programs.filter((p) => p.status === 'active');
-    const activeAgreements = agreements.filter((a) => a.status === 'active');
-
-    const activeCount =
-      programs.length > 0 ? activePrograms.length : activeAgreements.length;
-
-    const programFarmers = programs.reduce((sum, p) => sum + (p.enrolledFarmers || 0), 0);
-    const agreementFarmers = new Set(
-      agreements.filter((a) => a.status !== 'cancelled').map((a) => a.farmerId)
-    ).size;
-    const totalFarmers = programFarmers > 0 ? programFarmers : agreementFarmers;
-
-    const programExpectedKg = programs
+    const totalFarmers = new Set(projectApplications.map((application) => application.farmerId)).size;
+    const expectedKg = programs
       .filter((p) => p.status !== 'closed')
       .reduce((sum, p) => sum + (p.expectedVolumeKg || 0), 0);
-    const agreementExpectedKg = agreements
-      .filter((a) => a.status !== 'cancelled')
-      .reduce((sum, a) => sum + (a.targetQuantity || 0), 0);
-    const expectedKg = programExpectedKg > 0 ? programExpectedKg : agreementExpectedKg;
 
     return {
-      activeCount,
+      activeCount: activePrograms.length,
       totalFarmers,
       expectedLabel: formatExpectedWeight(expectedKg),
     };
-  }, [programs, agreements]);
+  }, [programs, projectApplications]);
 
-  const filteredAgreements = useMemo(() => {
-    if (agreementFilter === 'All') return agreements;
-    if (agreementFilter === 'Rejected') {
-      return agreements.filter(
-        (a) => a.status === 'rejected' || a.status === 'cancelled'
-      );
-    }
-    if (agreementFilter === 'Accepted') {
-      return agreements.filter((a) => a.status === 'active' || a.status === 'fulfilled');
-    }
-    return agreements.filter(
-      (a) => a.status.toLowerCase() === agreementFilter.toLowerCase()
-    );
-  }, [agreements, agreementFilter]);
-
-  const activeAgreementCount = useMemo(
-    () => agreements.filter((a) => a.status === 'active').length,
-    [agreements]
-  );
-
-  const openAgreementDetail = (agreementId: string) => {
-    try {
-      navigation.navigate('buyback/[id]', { id: agreementId });
-    } catch {
-      router.push({
-        pathname: '/buyback/[id]' as any,
-        params: { id: agreementId },
-      });
-    }
-  };
-
-  // ── Program Navigation & Publish Actions ─────────────────────────
+  // ── Project Navigation & Publish Actions ─────────────────────────
 
   const openCreateProgramScreen = () => {
     try {
@@ -315,151 +177,11 @@ export default function SupplierBuybackScreen() {
         prev.map((p) => (p.id === res.program!.id ? res.program! : p))
       );
       Alert.alert(
-        'Program Published',
-        `${program.cropName} (${program.programCode}) is now visible to farmers. You can send linked agreements from the project card.`
+        'Project Published',
+        `${program.cropName} (${program.programCode}) is now visible to farmers. Farmers can select this project.`
       );
     } else {
-      Alert.alert('Publish Failed', res.error || 'Could not publish this draft program.');
-    }
-  };
-
-  // ── Agreement Modal Helpers ──────────────────────────────────────
-
-  const openCreateAgreementModal = (program?: BuybackProgram) => {
-    setSelectedProgramId(program?.id || '');
-    setProgramDropdownOpen(false);
-    setCropName(program?.cropName || '');
-    setTargetQuantity('');
-    setAgreedPrice(program ? String(program.buybackPrice) : '');
-    setSelectedFarmerId('');
-    setFarmerDropdownOpen(false);
-    setFarmerSearchQuery('');
-    setDeadline('');
-    setNotes('');
-    setFormErrors({});
-    setAgreementModalVisible(true);
-  };
-
-  const clearFieldError = (field: AgreementFormField) => {
-    setFormErrors((prev) => {
-      if (!prev[field]) return prev;
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
-  };
-
-  const validateAgreementForm = (): boolean => {
-    const errors: AgreementFormErrors = {};
-    const trimmedFarmer = selectedFarmerId.trim();
-    const trimmedCrop = cropName.trim();
-    const trimmedQty = targetQuantity.trim();
-    const trimmedPrice = agreedPrice.trim();
-    const trimmedDeadline = deadline.trim();
-
-    if (!trimmedFarmer || !AGREEMENT_REGEX.farmerId.test(trimmedFarmer)) {
-      errors.farmerId = 'Please select a valid partner farmer from the dropdown.';
-    }
-
-    if (!trimmedCrop) {
-      errors.cropName = 'Crop name is required.';
-    } else if (!AGREEMENT_REGEX.cropName.test(trimmedCrop)) {
-      errors.cropName =
-        'Start with a letter (2-60 chars: letters, numbers, spaces, -, (), .).';
-    }
-
-    if (!trimmedQty || !AGREEMENT_REGEX.decimalAmount.test(trimmedQty)) {
-      errors.targetQuantity = 'Enter a valid numeric volume (up to 2 decimals).';
-    } else {
-      const qtyNum = parseFloat(trimmedQty);
-      if (qtyNum <= 0 || qtyNum > 100000) {
-        errors.targetQuantity = 'Volume must be between 0.01 and 100,000 kg.';
-      }
-    }
-
-    if (!trimmedPrice || !AGREEMENT_REGEX.decimalAmount.test(trimmedPrice)) {
-      errors.agreedPrice = 'Enter a valid price (up to 2 decimals).';
-    } else {
-      const priceNum = parseFloat(trimmedPrice);
-      if (priceNum <= 0 || priceNum > 1000000) {
-        errors.agreedPrice = 'Price must be between 0.01 and 1,000,000 LKR.';
-      }
-    }
-
-    if (!trimmedDeadline) {
-      errors.deadline = 'Please select a target harvest date from the calendar.';
-    } else if (
-      !AGREEMENT_REGEX.isoDate.test(trimmedDeadline) ||
-      !isTodayOrFutureIso(trimmedDeadline)
-    ) {
-      errors.deadline = 'Select a valid calendar date (today or upcoming).';
-    }
-
-    if (notes && !AGREEMENT_REGEX.notes.test(notes)) {
-      errors.notes = 'Only standard letters, numbers, and punctuation (max 400 chars).';
-    }
-
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  const handleCreateAgreement = async () => {
-    if (!userId) return;
-    if (!validateAgreementForm()) {
-      Alert.alert(
-        'Check Form Inputs',
-        'Please fix the highlighted fields before submitting.'
-      );
-      return;
-    }
-
-    const qty = parseFloat(targetQuantity.trim());
-    const price = parseFloat(agreedPrice.trim());
-
-    setIsCreatingAgreement(true);
-    try {
-      const res = await contractsService.createBuybackAgreement({
-        supplierId: userId,
-        farmerId: selectedFarmerId.trim(),
-        programId: selectedProgramId || undefined,
-        cropName: cropName.trim(),
-        targetQuantity: qty,
-        unit: selectedProgram?.unit || 'kg',
-        agreedPrice: price,
-        deadline: deadline.trim() || undefined,
-        notes: notes.trim() || undefined,
-      });
-
-      if (res.success && res.agreement) {
-        setAgreements((prev) => [res.agreement!, ...prev]);
-        setAgreementModalVisible(false);
-        Alert.alert(
-          'Agreement Created',
-          `Forward buyback agreement ${res.agreement.agreementCode} has been registered.`
-        );
-      } else {
-        Alert.alert('Creation Failed', res.error || 'Could not save buyback agreement.');
-      }
-    } catch (e: any) {
-      Alert.alert('Error', e.message || 'An unexpected error occurred.');
-    } finally {
-      setIsCreatingAgreement(false);
-    }
-  };
-
-  const getAgreementStatusBadge = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'active':
-        return { bg: '#DCFCE7', text: '#15803D', label: 'Accepted' };
-      case 'fulfilled':
-        return { bg: '#DBEAFE', text: '#1E40AF', label: 'Fulfilled' };
-      case 'rejected':
-        return { bg: '#FEE2E2', text: '#B91C1C', label: 'Rejected' };
-      case 'cancelled':
-        return { bg: '#FEE2E2', text: '#B91C1C', label: 'Cancelled' };
-      case 'pending':
-      default:
-        return { bg: '#FEF3C7', text: '#B45309', label: 'Pending' };
+      Alert.alert('Publish Failed', res.error || 'Could not publish this draft project.');
     }
   };
 
@@ -501,7 +223,7 @@ export default function SupplierBuybackScreen() {
           <View style={styles.headerTitleBlock}>
             <View style={styles.eyebrowRow}>
               <Text style={[styles.eyebrowText, isDark && styles.eyebrowTextDark]}>
-                Seed-to-harvest contracts
+                Seed-to-harvest projects
               </Text>
               <MaterialCommunityIcons
                 name="sprout"
@@ -524,7 +246,7 @@ export default function SupplierBuybackScreen() {
               </View>
               <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
                 {' '}
-                Programs
+                Projects
               </Text>
             </View>
           </View>
@@ -600,71 +322,6 @@ export default function SupplierBuybackScreen() {
           </LinearGradient>
         </ImageBackground>
 
-        {/* ── 3. Programs | Agreements | Active Segmented Toggle ─── */}
-        <View style={[styles.segmentTrack, isDark && styles.segmentTrackDark]}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setSegment('programs')}
-            style={[
-              styles.segmentPill,
-              segment === 'programs' && styles.segmentPillActive,
-              segment === 'programs' && isDark && styles.segmentPillActiveDark,
-            ]}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                isDark && styles.segmentTextDark,
-                segment === 'programs' && styles.segmentTextActive,
-              ]}
-            >
-              Programs
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setSegment('agreements')}
-            style={[
-              styles.segmentPill,
-              segment === 'agreements' && styles.segmentPillActive,
-              segment === 'agreements' && isDark && styles.segmentPillActiveDark,
-            ]}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                isDark && styles.segmentTextDark,
-                segment === 'agreements' && styles.segmentTextActive,
-              ]}
-            >
-              Agreements
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setSegment('active')}
-            style={[
-              styles.segmentPill,
-              segment === 'active' && styles.segmentPillActive,
-              segment === 'active' && isDark && styles.segmentPillActiveDark,
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[
-                styles.segmentText,
-                isDark && styles.segmentTextDark,
-                segment === 'active' && styles.segmentTextActive,
-              ]}
-            >
-              Active{activeAgreementCount > 0 ? ` (${activeAgreementCount})` : ''}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
         {loadError && (
           <TouchableOpacity
             activeOpacity={0.85}
@@ -683,31 +340,23 @@ export default function SupplierBuybackScreen() {
         {/* ── 4. Section Header ───────────────────────────────────── */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
-            {segment === 'programs'
-              ? 'Your Programs'
-              : segment === 'active'
-                ? 'Accepted Projects'
-                : 'Your Agreements'}
+            Your Projects
           </Text>
 
-          {segment !== 'active' && (
-            <TouchableOpacity
-              activeOpacity={0.82}
-              onPress={
-                segment === 'programs' ? openCreateProgramScreen : () => openCreateAgreementModal()
-              }
-              style={[styles.newPillBtn, isDark && styles.newPillBtnDark]}
-            >
-              <Text style={[styles.newPillText, isDark && styles.newPillTextDark]}>
-                {segment === 'agreements' ? 'New Agreement' : 'New'}
-              </Text>
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={15}
-                color={isDark ? '#E8F3EA' : '#2E3F31'}
-              />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={openCreateProgramScreen}
+            style={[styles.newPillBtn, isDark && styles.newPillBtnDark]}
+          >
+            <Text style={[styles.newPillText, isDark && styles.newPillTextDark]}>
+              New
+            </Text>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={15}
+              color={isDark ? '#E8F3EA' : '#2E3F31'}
+            />
+          </TouchableOpacity>
         </View>
 
         {/* ── 5. Content List ─────────────────────────────────────── */}
@@ -715,7 +364,7 @@ export default function SupplierBuybackScreen() {
           <View style={styles.loadingState}>
             <ActivityIndicator color={isDark ? '#4ADE80' : '#1E462C'} size="large" />
           </View>
-        ) : segment === 'programs' ? (
+        ) : (
           programs.length > 0 ? (
             programs.map((program) => {
               const isDraft = program.status === 'draft';
@@ -725,8 +374,6 @@ export default function SupplierBuybackScreen() {
                 100,
                 Math.round(((program.reservedFarmers || 0) / maxFarmers) * 100)
               );
-              const hasOpenSlots = (program.reservedFarmers || 0) < maxFarmers;
-
               return (
                 <TouchableOpacity
                   key={program.id}
@@ -837,18 +484,16 @@ export default function SupplierBuybackScreen() {
 
                       <TouchableOpacity
                         activeOpacity={0.82}
-                        disabled={!isDraft && !isClosed && !hasOpenSlots}
                         onPress={() => {
                           if (isDraft) void handlePublishDraftProgram(program);
-                          else if (isClosed) openEditProgramScreen(program);
-                          else openCreateAgreementModal(program);
+                          else openEditProgramScreen(program);
                         }}
                         style={[styles.cardActionBtn, isDark && styles.cardActionBtnDark]}
                       >
                         <Text
                           style={[styles.cardActionText, isDark && styles.cardActionTextDark]}
                         >
-                          {isDraft ? 'Publish' : isClosed ? 'Edit' : hasOpenSlots ? 'Offer' : 'Full'}
+                          {isDraft ? 'Publish' : 'Edit'}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -864,10 +509,10 @@ export default function SupplierBuybackScreen() {
                 color={isDark ? '#4ADE80' : '#2D5E3A'}
               />
               <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
-                No buy-back programs yet
+                No buyback projects yet
               </Text>
               <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
-                Launch a seed-to-harvest buy-back program with guaranteed pricing and input
+                Launch a seed-to-harvest buyback project with guaranteed pricing and input
                 packages for partner farmers.
               </Text>
               <TouchableOpacity
@@ -875,602 +520,28 @@ export default function SupplierBuybackScreen() {
                 onPress={openCreateProgramScreen}
                 style={styles.emptyPrimaryBtn}
               >
-                <Text style={styles.emptyPrimaryBtnText}>Create Buy-Back Program</Text>
+                <Text style={styles.emptyPrimaryBtnText}>Create Buy-Back Project</Text>
               </TouchableOpacity>
             </View>
           )
-        ) : segment === 'active' ? (
-          /* ── Active Tab: farmer-accepted projects & agreements ── */
-          <SupplierActiveBuybacks
-            programs={programs}
-            agreements={agreements}
-            isDark={isDark}
-            onOpenAgreement={openAgreementDetail}
-            onViewPrograms={() => setSegment('programs')}
-          />
-          ) : (
-          /* ── Agreements Tab ────────────────────────────────────── */
+        )}
+
+        {!isLoading && (
           <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
-              <View style={styles.tabsRow}>
-                {(['All', 'Pending', 'Accepted', 'Fulfilled', 'Rejected'] as AgreementFilter[]).map((tab) => {
-                  const isSelected = agreementFilter === tab;
-                  return (
-                    <TouchableOpacity
-                      key={tab}
-                      onPress={() => setAgreementFilter(tab)}
-                      style={[
-                        styles.tabChip,
-                        isDark && styles.tabChipDark,
-                        isSelected && styles.tabChipActive,
-                        isSelected && isDark && styles.tabChipActiveDark,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.tabChipText,
-                          isDark && styles.tabChipTextDark,
-                          isSelected && styles.tabChipTextActive,
-                        ]}
-                      >
-                        {tab}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </ScrollView>
-
-            {filteredAgreements.length > 0 ? (
-              filteredAgreements.map((agreement) => {
-                const badge = getAgreementStatusBadge(agreement.status);
-                return (
-                  <TouchableOpacity
-                    key={agreement.id}
-                    activeOpacity={0.88}
-                    onPress={() => openAgreementDetail(agreement.id)}
-                    style={[styles.agreementCard, isDark && styles.agreementCardDark]}
-                  >
-                    <View style={styles.agreementCardHeader}>
-                      <View style={{ flex: 1 }}>
-                        <Text
-                          style={[styles.agreementCode, isDark && styles.agreementCodeDark]}
-                        >
-                          {agreement.agreementCode}
-                        </Text>
-                        <Text style={[styles.cropTitle, isDark && styles.cropTitleDark]}>
-                          {agreement.cropName}
-                        </Text>
-                      </View>
-                      <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-                        <Text style={[styles.badgeText, { color: badge.text }]}>
-                          {badge.label}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.farmerMetaRow}>
-                      <MaterialCommunityIcons
-                        name="account-check-outline"
-                        size={16}
-                        color={isDark ? '#98B39B' : '#5A6E5D'}
-                      />
-                      <Text
-                        style={[styles.farmerMetaText, isDark && styles.farmerMetaTextDark]}
-                      >
-                        Farmer: {agreement.farmerName}{' '}
-                        {agreement.farmerDistrict ? `(${agreement.farmerDistrict})` : ''}
-                      </Text>
-                    </View>
-
-                    <View style={[styles.metricsGrid, isDark && styles.metricsGridDark]}>
-                      <View style={styles.metricItem}>
-                        <Text style={[styles.metricLabel, isDark && styles.metricLabelDark]}>
-                          Target Volume
-                        </Text>
-                        <Text style={[styles.metricVal, isDark && styles.metricValDark]}>
-                          {agreement.targetQuantity} {agreement.unit}
-                        </Text>
-                      </View>
-                      <View style={styles.metricItem}>
-                        <Text style={[styles.metricLabel, isDark && styles.metricLabelDark]}>
-                          Agreed Price
-                        </Text>
-                        <Text style={[styles.metricVal, isDark && styles.metricValDark]}>
-                          LKR {agreement.agreedPrice}/{agreement.unit}
-                        </Text>
-                      </View>
-                      <View style={styles.metricItem}>
-                        <Text style={[styles.metricLabel, isDark && styles.metricLabelDark]}>
-                          Commitment
-                        </Text>
-                        <Text
-                          style={[
-                            styles.metricValHighlight,
-                            isDark && styles.metricValHighlightDark,
-                          ]}
-                        >
-                          LKR {agreement.totalCommitment.toLocaleString()}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {agreement.deadline && (
-                      <Text style={[styles.deadlineText, isDark && styles.deadlineTextDark]}>
-                        Harvest Target: {agreement.deadline}
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                );
-              })
-            ) : (
-              <View style={[styles.emptyCard, isDark && styles.emptyCardDark]}>
-                <MaterialCommunityIcons
-                  name="handshake-outline"
-                  size={44}
-                  color={isDark ? '#4ADE80' : '#8A9E8D'}
-                />
-                <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>
-                  No buyback agreements
-                </Text>
-                <Text style={[styles.emptySubtitle, isDark && styles.emptySubtitleDark]}>
-                  Create forward buyback agreements to contract harvest supplies directly with
-                  partner farmers.
-                </Text>
-                <TouchableOpacity
-                  onPress={() => openCreateAgreementModal()}
-                  style={styles.emptyPrimaryBtn}
-                >
-                  <Text style={styles.emptyPrimaryBtnText}>Create Buyback Agreement</Text>
-                </TouchableOpacity>
-              </View>
-            )}
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
+                Farmer-Selected Projects
+              </Text>
+            </View>
+            <SupplierProjectApplications
+              programs={programs}
+              applications={projectApplications}
+              isDark={isDark}
+            />
           </>
         )}
       </ScrollView>
 
-      {/* ── Create Individual Agreement Modal ───────────────────── */}
-      <Modal
-        visible={agreementModalVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
-          if (!isCreatingAgreement) setAgreementModalVisible(false);
-        }}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, isDark && styles.modalCardDark]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, isDark && styles.modalTitleDark]}>
-                New Buyback Agreement
-              </Text>
-              <TouchableOpacity
-                disabled={isCreatingAgreement}
-                onPress={() => setAgreementModalVisible(false)}
-              >
-                <MaterialCommunityIcons
-                  name="close"
-                  size={22}
-                  color={isDark ? '#FFF' : '#333'}
-                />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                Published Project (Optional)
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.82}
-                onPress={() => setProgramDropdownOpen((open) => !open)}
-                style={[styles.dropdownTrigger, isDark && styles.inputDark]}
-              >
-                <View style={styles.dropdownTriggerContent}>
-                  <MaterialCommunityIcons
-                    name="sprout-outline"
-                    size={18}
-                    color={isDark ? '#8AB891' : '#3E5E43'}
-                  />
-                  <Text
-                    style={[
-                      styles.dropdownTriggerText,
-                      isDark && styles.dropdownTriggerTextDark,
-                      !selectedProgram && styles.dropdownPlaceholderText,
-                      !selectedProgram && isDark && styles.dropdownPlaceholderTextDark,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {selectedProgram
-                      ? `${selectedProgram.programCode} · ${selectedProgram.cropName}`
-                      : 'Choose an active project...'}
-                  </Text>
-                </View>
-                <MaterialCommunityIcons
-                  name={programDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                  size={20}
-                  color={isDark ? '#8AB891' : '#586A5A'}
-                />
-              </TouchableOpacity>
-
-              {programDropdownOpen && (
-                <View style={[styles.dropdownMenu, isDark && styles.dropdownMenuDark]}>
-                  <TouchableOpacity
-                    activeOpacity={0.78}
-                    onPress={() => {
-                      setSelectedProgramId('');
-                      setCropName('');
-                      setAgreedPrice('');
-                      setNotes('');
-                      setProgramDropdownOpen(false);
-                    }}
-                    style={[styles.dropdownOption, isDark && styles.dropdownOptionDark]}
-                  >
-                    <Text style={[styles.dropdownOptionTitle, isDark && styles.dropdownOptionTitleDark]}>
-                      No project link
-                    </Text>
-                  </TouchableOpacity>
-                  {availablePrograms.map((program) => {
-                    const slotsRemaining = Math.max(
-                      0,
-                      program.maxFarmers - program.reservedFarmers
-                    );
-                    return (
-                      <TouchableOpacity
-                        key={program.id}
-                        activeOpacity={0.78}
-                        disabled={slotsRemaining === 0}
-                        onPress={() => {
-                          setSelectedProgramId(program.id);
-                          setCropName(program.cropName);
-                          setAgreedPrice(String(program.buybackPrice));
-                          setNotes('');
-                          setProgramDropdownOpen(false);
-                          setFormErrors((prev) => {
-                            const next = { ...prev };
-                            delete next.cropName;
-                            delete next.agreedPrice;
-                            return next;
-                          });
-                        }}
-                        style={[
-                          styles.dropdownOption,
-                          isDark && styles.dropdownOptionDark,
-                          slotsRemaining === 0 && { opacity: 0.5 },
-                        ]}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.dropdownOptionTitle, isDark && styles.dropdownOptionTitleDark]}>
-                            {program.programCode} · {program.cropName}
-                          </Text>
-                          <Text style={[styles.dropdownOptionSub, isDark && styles.dropdownOptionSubDark]}>
-                            LKR {program.buybackPrice}/{program.unit} · {slotsRemaining} slots open
-                          </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  {availablePrograms.length === 0 && (
-                    <Text style={[styles.dropdownEmptyText, isDark && styles.dropdownEmptyTextDark]}>
-                      No active projects available.
-                    </Text>
-                  )}
-                </View>
-              )}
-
-              <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                Select Partner Farmer
-              </Text>
-              <TouchableOpacity
-                activeOpacity={0.82}
-                onPress={() => setFarmerDropdownOpen((prev) => !prev)}
-                style={[
-                  styles.dropdownTrigger,
-                  isDark && styles.inputDark,
-                  formErrors.farmerId && styles.inputError,
-                ]}
-              >
-                <View style={styles.dropdownTriggerContent}>
-                  <MaterialCommunityIcons
-                    name="account-outline"
-                    size={18}
-                    color={isDark ? '#8AB891' : '#3E5E43'}
-                  />
-                  <Text
-                    style={[
-                      styles.dropdownTriggerText,
-                      isDark && styles.dropdownTriggerTextDark,
-                      !selectedFarmer && styles.dropdownPlaceholderText,
-                      !selectedFarmer && isDark && styles.dropdownPlaceholderTextDark,
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {selectedFarmer
-                      ? `${selectedFarmer.fullName}${selectedFarmer.district ? ` (${selectedFarmer.district})` : ''}`
-                      : 'Select a partner farmer...'}
-                  </Text>
-                </View>
-                <MaterialCommunityIcons
-                  name={farmerDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                  size={20}
-                  color={isDark ? '#8AB891' : '#586A5A'}
-                />
-              </TouchableOpacity>
-
-              {farmerDropdownOpen && (
-                <View style={[styles.dropdownMenu, isDark && styles.dropdownMenuDark]}>
-                  <View
-                    style={[styles.dropdownSearchBox, isDark && styles.dropdownSearchBoxDark]}
-                  >
-                    <MaterialCommunityIcons
-                      name="magnify"
-                      size={17}
-                      color={isDark ? '#7E9983' : '#6B7E6F'}
-                    />
-                    <TextInput
-                      style={[
-                        styles.dropdownSearchInput,
-                        isDark && styles.dropdownSearchInputDark,
-                      ]}
-                      placeholder="Search farmers by name, farm, or district..."
-                      placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                      value={farmerSearchQuery}
-                      onChangeText={setFarmerSearchQuery}
-                      autoCapitalize="none"
-                    />
-                    {farmerSearchQuery.length > 0 && (
-                      <TouchableOpacity onPress={() => setFarmerSearchQuery('')}>
-                        <MaterialCommunityIcons
-                          name="close-circle"
-                          size={16}
-                          color={isDark ? '#7E9983' : '#8A998E'}
-                        />
-                      </TouchableOpacity>
-                    )}
-                  </View>
-
-                  <ScrollView
-                    style={styles.dropdownList}
-                    nestedScrollEnabled
-                    keyboardShouldPersistTaps="handled"
-                    showsVerticalScrollIndicator
-                  >
-                    {filteredFarmers.length > 0 ? (
-                      filteredFarmers.map((f) => {
-                        const isSelected = selectedFarmerId === f.id;
-                        const sublabel = [f.farmName, f.district]
-                          .filter(Boolean)
-                          .join(' • ');
-                        return (
-                          <TouchableOpacity
-                            key={f.id}
-                            activeOpacity={0.78}
-                            onPress={() => {
-                              setSelectedFarmerId(f.id);
-                              setFarmerDropdownOpen(false);
-                              setFarmerSearchQuery('');
-                              clearFieldError('farmerId');
-                            }}
-                            style={[
-                              styles.dropdownOption,
-                              isDark && styles.dropdownOptionDark,
-                              isSelected && styles.dropdownOptionActive,
-                              isSelected && isDark && styles.dropdownOptionActiveDark,
-                            ]}
-                          >
-                            <View
-                              style={[
-                                styles.dropdownAvatar,
-                                isDark && styles.dropdownAvatarDark,
-                              ]}
-                            >
-                              <Text style={styles.dropdownAvatarText}>
-                                {f.fullName.charAt(0).toUpperCase()}
-                              </Text>
-                            </View>
-                            <View style={{ flex: 1 }}>
-                              <Text
-                                style={[
-                                  styles.dropdownOptionTitle,
-                                  isDark && styles.dropdownOptionTitleDark,
-                                ]}
-                                numberOfLines={1}
-                              >
-                                {f.fullName}
-                              </Text>
-                              {!!sublabel && (
-                                <Text
-                                  style={[
-                                    styles.dropdownOptionSub,
-                                    isDark && styles.dropdownOptionSubDark,
-                                  ]}
-                                  numberOfLines={1}
-                                >
-                                  {sublabel}
-                                </Text>
-                              )}
-                            </View>
-                            {isSelected && (
-                              <MaterialCommunityIcons
-                                name="check-circle"
-                                size={18}
-                                color={isDark ? '#4ADE80' : '#1E462C'}
-                              />
-                            )}
-                          </TouchableOpacity>
-                        );
-                      })
-                    ) : (
-                      <Text
-                        style={[
-                          styles.dropdownEmptyText,
-                          isDark && styles.dropdownEmptyTextDark,
-                        ]}
-                      >
-                        {farmers.length === 0
-                          ? 'No registered farmers found yet.'
-                          : `No farmers matching "${farmerSearchQuery}".`}
-                      </Text>
-                    )}
-                  </ScrollView>
-                </View>
-              )}
-
-              {!!formErrors.farmerId && (
-                <Text style={styles.fieldErrorText}>{formErrors.farmerId}</Text>
-              )}
-
-              <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                {selectedProgram ? 'Project Crop' : 'Crop Required'}
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  isDark && styles.inputDark,
-                  formErrors.cropName && styles.inputError,
-                ]}
-                placeholder="e.g. Tomato F1, Big Onion"
-                placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                value={cropName}
-                editable={!selectedProgram}
-                maxLength={60}
-                onChangeText={(val) => {
-                  setCropName(val);
-                  if (val.trim() && AGREEMENT_REGEX.cropName.test(val.trim())) {
-                    clearFieldError('cropName');
-                  }
-                }}
-              />
-              {!!formErrors.cropName && (
-                <Text style={styles.fieldErrorText}>{formErrors.cropName}</Text>
-              )}
-
-              <View style={styles.inputRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                    Target Volume ({selectedProgram?.unit || 'kg'})
-                  </Text>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      isDark && styles.inputDark,
-                      formErrors.targetQuantity && styles.inputError,
-                    ]}
-                    placeholder="500"
-                    placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                    keyboardType="decimal-pad"
-                    value={targetQuantity}
-                    onChangeText={(val) => {
-                      const sanitized = sanitizeDecimalInput(val);
-                      setTargetQuantity(sanitized);
-                      if (
-                        sanitized &&
-                        AGREEMENT_REGEX.decimalAmount.test(sanitized) &&
-                        parseFloat(sanitized) > 0
-                      ) {
-                        clearFieldError('targetQuantity');
-                      }
-                    }}
-                  />
-                  {!!formErrors.targetQuantity && (
-                    <Text style={styles.fieldErrorText}>{formErrors.targetQuantity}</Text>
-                  )}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                    Agreed Price (LKR/{selectedProgram?.unit || 'kg'}){selectedProgram ? ' · Project fixed' : ''}
-                  </Text>
-                  <TextInput
-                    style={[
-                      styles.input,
-                      isDark && styles.inputDark,
-                      formErrors.agreedPrice && styles.inputError,
-                    ]}
-                    placeholder="185"
-                    placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                    keyboardType="decimal-pad"
-                    value={agreedPrice}
-                    editable={!selectedProgram}
-                    onChangeText={(val) => {
-                      const sanitized = sanitizeDecimalInput(val);
-                      setAgreedPrice(sanitized);
-                      if (
-                        sanitized &&
-                        AGREEMENT_REGEX.decimalAmount.test(sanitized) &&
-                        parseFloat(sanitized) > 0
-                      ) {
-                        clearFieldError('agreedPrice');
-                      }
-                    }}
-                  />
-                  {!!formErrors.agreedPrice && (
-                    <Text style={styles.fieldErrorText}>{formErrors.agreedPrice}</Text>
-                  )}
-                </View>
-              </View>
-
-              <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                Target Harvest Deadline
-              </Text>
-              <DeadlineCalendarPicker
-                value={deadline}
-                onChange={(isoDate) => {
-                  setDeadline(isoDate);
-                  if (isoDate && AGREEMENT_REGEX.isoDate.test(isoDate)) {
-                    clearFieldError('deadline');
-                  }
-                }}
-                isDark={isDark}
-                hasError={!!formErrors.deadline}
-              />
-              {!!formErrors.deadline && (
-                <Text style={styles.fieldErrorText}>{formErrors.deadline}</Text>
-              )}
-
-              <Text style={[styles.inputLabel, isDark && styles.inputLabelDark]}>
-                Commitment Terms / Notes
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  { minHeight: 56, textAlignVertical: 'top' },
-                  isDark && styles.inputDark,
-                  formErrors.notes && styles.inputError,
-                ]}
-                placeholder="Grading specs, packaging guidelines..."
-                placeholderTextColor={isDark ? '#7E9983' : '#8A998E'}
-                value={notes}
-                maxLength={400}
-                onChangeText={(val) => {
-                  setNotes(val);
-                  if (!val || AGREEMENT_REGEX.notes.test(val)) {
-                    clearFieldError('notes');
-                  }
-                }}
-                multiline
-              />
-              {!!formErrors.notes && (
-                <Text style={styles.fieldErrorText}>{formErrors.notes}</Text>
-              )}
-
-              <TouchableOpacity
-                disabled={isCreatingAgreement}
-                activeOpacity={0.85}
-                onPress={handleCreateAgreement}
-                style={[styles.submitBtn, isCreatingAgreement && { opacity: 0.7 }]}
-              >
-                {isCreatingAgreement ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <>
-                    <MaterialCommunityIcons name="handshake" size={18} color="#FFF" />
-                    <Text style={styles.submitBtnText}>Create Agreement</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -1640,51 +711,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.22)',
   },
 
-  // ── Segmented Toggle ─────────────────────────────────────────────
-  segmentTrack: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 26,
-    padding: 4,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: '#EBE6DB',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  segmentTrackDark: {
-    backgroundColor: '#16271A',
-    borderColor: '#253B2A',
-  },
-  segmentPill: {
-    flex: 1,
-    paddingHorizontal: 4,
-    height: 38,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentPillActive: {
-    backgroundColor: '#1E462C',
-  },
-  segmentPillActiveDark: {
-    backgroundColor: '#2E6D43',
-  },
-  segmentText: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: '#6C7A6E',
-  },
-  segmentTextDark: {
-    color: '#98B39B',
-  },
-  segmentTextActive: {
-    color: '#FFFFFF',
-  },
-
   // ── Section Header ───────────────────────────────────────────────
   sectionHeader: {
     flexDirection: 'row',
@@ -1730,7 +756,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  // ── Program Cards ────────────────────────────────────────────────
+  // ── Project Cards ────────────────────────────────────────────────
   programCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
@@ -1952,391 +978,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 
-  // ── Agreements Tab Styles ────────────────────────────────────────
-  tabsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  tabChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 16,
-    backgroundColor: '#EBE7DD',
-  },
-  tabChipDark: {
-    backgroundColor: '#1E2E21',
-  },
-  tabChipActive: {
-    backgroundColor: '#1E462C',
-  },
-  tabChipActiveDark: {
-    backgroundColor: '#2E6D43',
-  },
-  tabChipText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#4B624E',
-  },
-  tabChipTextDark: {
-    color: '#98B39B',
-  },
-  tabChipTextActive: {
-    color: '#FFFFFF',
-  },
-  agreementCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#ECE7DC',
-  },
-  agreementCardDark: {
-    backgroundColor: '#17261B',
-    borderColor: '#253B2A',
-  },
-  agreementCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 8,
-  },
-  agreementCode: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#6B7E6F',
-  },
-  agreementCodeDark: {
-    color: '#95A997',
-  },
-  cropTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1C3723',
-    fontFamily: SERIF_FONT,
-    marginTop: 2,
-  },
-  cropTitleDark: {
-    color: '#F0F5F1',
-  },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  badgeText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-  },
-  farmerMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 12,
-  },
-  farmerMetaText: {
-    fontSize: 13,
-    color: '#49604C',
-  },
-  farmerMetaTextDark: {
-    color: '#98B39B',
-  },
-  metricsGrid: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    backgroundColor: '#F7F5EE',
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 8,
-  },
-  metricsGridDark: {
-    backgroundColor: '#1E2F22',
-  },
-  metricItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  metricLabel: {
-    fontSize: 10.5,
-    color: '#6B7E6F',
-    marginBottom: 2,
-  },
-  metricLabelDark: {
-    color: '#95A997',
-  },
-  metricVal: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1C3723',
-  },
-  metricValDark: {
-    color: '#F0F5F1',
-  },
-  metricValHighlight: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#1E462C',
-  },
-  metricValHighlightDark: {
-    color: '#4ADE80',
-  },
-  deadlineText: {
-    fontSize: 11.5,
-    color: '#6B7E6F',
-    marginTop: 4,
-  },
-  deadlineTextDark: {
-    color: '#95A997',
-  },
-
-  // ── Modals ───────────────────────────────────────────────────────
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.58)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: '#FAF8F3',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 22,
-    maxHeight: '88%',
-  },
-  modalCardDark: {
-    backgroundColor: '#162218',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  modalTitle: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#1C3723',
-    fontFamily: SERIF_FONT,
-  },
-  modalTitleDark: {
-    color: '#F0F5F1',
-  },
-  inputLabel: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#344E39',
-    marginTop: 10,
-    marginBottom: 5,
-  },
-  inputLabelDark: {
-    color: '#98B39B',
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D8D3C4',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#162E1D',
-  },
-  inputDark: {
-    backgroundColor: '#1E2F22',
-    borderColor: '#36533B',
-    color: '#F0F5F1',
-  },
-  inputRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  chipSelectorRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 2,
-  },
-  selectChip: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D8D3C4',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  selectChipDark: {
-    backgroundColor: '#1E2F22',
-    borderColor: '#36533B',
-  },
-  selectChipActive: {
-    backgroundColor: '#1E462C',
-    borderColor: '#1E462C',
-  },
-  selectChipText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#344E39',
-  },
-  selectChipTextDark: {
-    color: '#A8C2AC',
-  },
-  selectChipTextActive: {
-    color: '#FFFFFF',
-  },
-  dropdownTrigger: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D8D3C4',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  dropdownTriggerContent: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dropdownTriggerText: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#162E1D',
-  },
-  dropdownTriggerTextDark: {
-    color: '#F0F5F1',
-  },
-  dropdownPlaceholderText: {
-    fontWeight: '400',
-    color: '#8A998E',
-  },
-  dropdownPlaceholderTextDark: {
-    color: '#7E9983',
-  },
-  dropdownMenu: {
-    marginTop: 6,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D8D3C4',
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  dropdownMenuDark: {
-    backgroundColor: '#19291D',
-    borderColor: '#314D37',
-  },
-  dropdownSearchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: '#ECE7DC',
-    backgroundColor: '#F7F5EE',
-  },
-  dropdownSearchBoxDark: {
-    backgroundColor: '#142217',
-    borderBottomColor: '#2B4230',
-  },
-  dropdownSearchInput: {
-    flex: 1,
-    fontSize: 13.5,
-    color: '#162E1D',
-    paddingVertical: 2,
-  },
-  dropdownSearchInputDark: {
-    color: '#F0F5F1',
-  },
-  dropdownList: {
-    maxHeight: 200,
-  },
-  dropdownOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#EFECE3',
-  },
-  dropdownOptionDark: {
-    borderBottomColor: '#243828',
-  },
-  dropdownOptionActive: {
-    backgroundColor: '#EEF5EF',
-  },
-  dropdownOptionActiveDark: {
-    backgroundColor: '#213826',
-  },
-  dropdownAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#1E462C',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dropdownAvatarDark: {
-    backgroundColor: '#2D6A42',
-  },
-  dropdownAvatarText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  dropdownOptionTitle: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: '#162E1D',
-  },
-  dropdownOptionTitleDark: {
-    color: '#F0F5F1',
-  },
-  dropdownOptionSub: {
-    fontSize: 11.5,
-    color: '#6B7E6F',
-    marginTop: 1,
-  },
-  dropdownOptionSubDark: {
-    color: '#95A997',
-  },
-  dropdownEmptyText: {
-    paddingVertical: 18,
-    paddingHorizontal: 12,
-    textAlign: 'center',
-    fontSize: 13,
-    color: '#6B7E6F',
-  },
-  dropdownEmptyTextDark: {
-    color: '#95A997',
-  },
-  inputError: {
-    borderColor: '#DC2626',
-  },
-  fieldErrorText: {
-    fontSize: 11.5,
-    color: '#DC2626',
-    fontWeight: '500',
-    marginTop: 4,
-  },
-  submitBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1E462C',
-    borderRadius: 22,
-    paddingVertical: 14,
-    gap: 8,
-    marginTop: 20,
-    marginBottom: 10,
-  },
-  submitBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
 });
