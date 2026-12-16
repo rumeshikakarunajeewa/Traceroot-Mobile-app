@@ -51,7 +51,13 @@ const optNum = (v: unknown) => (v === null || v === undefined ? undefined : Numb
 function friendlyError(error: { message?: string; code?: string } | null | undefined, fallback: string): string {
   if (!error) return fallback;
   if (error.code === 'PGRST202' || /could not find the function/i.test(error.message ?? '')) {
-    return 'Cancellation approval is not set up on the server yet. Apply the latest buyback cancellation migration in Supabase.';
+    return 'Cancellation requests are not enabled on the server yet. Apply Supabase migrations 047 and 048, then retry.';
+  }
+  if (
+    error.code === '23514' ||
+    /cancellation_requests.*(check constraint|target_type)|check constraint.*target_type/i.test(error.message ?? '')
+  ) {
+    return 'The database is missing the farmer application cancellation update. Apply Supabase migrations 047 and 048, then retry.';
   }
   return error.message || fallback;
 }
@@ -79,13 +85,29 @@ class CancellationService {
     targetId: string,
     reason: string
   ): Promise<{ success: boolean; request?: CancellationRequest; error?: string }> {
-    const { data, error } = await supabase.rpc('request_buyback_cancellation', {
-      p_target_type: targetType,
-      p_target_id: targetId,
-      p_reason: reason.trim(),
-    });
-    if (error) return { success: false, error: friendlyError(error, 'Could not send the cancellation request.') };
-    return { success: true, request: mapRequest(data) };
+    try {
+      const { data, error } = await supabase.rpc('request_buyback_cancellation', {
+        p_target_type: targetType,
+        p_target_id: targetId,
+        p_reason: reason.trim(),
+      });
+      if (error) {
+        return {
+          success: false,
+          error: friendlyError(error, 'Could not send the cancellation request. Please try again.'),
+        };
+      }
+      if (!data) {
+        return { success: false, error: 'The server did not confirm the cancellation request. Please try again.' };
+      }
+      return { success: true, request: mapRequest(data) };
+    } catch (error) {
+      console.warn('[CancellationService] Request submission failed:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Could not reach the server. Check your connection and try again.',
+      };
+    }
   }
 
   /** Withdraw your own pending request. */

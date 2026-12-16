@@ -248,20 +248,6 @@ class ContractsService {
     }
   }
 
-  async cancelFarmerBuybackProjectApplication(
-    applicationId: string
-  ): Promise<{ success: boolean; error?: string }> {
-    if (!this.isValidUuid(applicationId)) {
-      return { success: false, error: 'A valid project application is required.' };
-    }
-
-    const { error } = await supabase.rpc('cancel_farmer_buyback_project_application', {
-      p_application_id: applicationId,
-    });
-    if (error) return { success: false, error: error.message };
-    return { success: true };
-  }
-
   async getSupplierBuybackProjectApplications(
     supplierId: string
   ): Promise<BuybackProjectApplication[]> {
