@@ -73,12 +73,17 @@ export interface ActiveContractItem {
   id: string;
   code: string; // e.g. "CF-001"
   cropName: string;
+  farmingType?: FarmingType;
   quantityKg: number;
   farmerName: string;
+  farmerStatusText?: string; // e.g. "Matching farmers..."
   dueDate: string; // e.g. "Due Dec 2026"
+  deliveryMonth?: string; // e.g. "Dec 2026"
   progressPercentage: number; // e.g. 60
   status: 'In Progress' | 'Completed' | 'Pending';
   coverImageUrl: string;
+  notes?: string;
+  agreedPrice?: number;
 }
 
 export type OrderStatus =
@@ -121,6 +126,8 @@ export interface BuyerOrder {
   stagesCount?: number;
   progressPercentage: number;
   batchId: string;
+  /** harvests.id this order was placed against (orders.crop_id); matches the id in the farmer's QR code */
+  harvestId?: string;
   estimatedDelivery: string;
   deliveryAddress: string;
   courierName?: string;
@@ -165,6 +172,7 @@ export interface BuyerOrderItem {
   totalStages: number;
   lockedRecordsCount: number;
   imageUrl: string;
+  harvestId?: string;
 }
 
 export type MessageTagType = 'Request' | 'Note';

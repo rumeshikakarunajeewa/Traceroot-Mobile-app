@@ -68,7 +68,12 @@ export default function SupplierLayout() {
       <Tabs.Screen name="catalogue/new" />
       <Tabs.Screen name="catalogue/[id]" />
       <Tabs.Screen name="orders/[id]" />
-      <Tabs.Screen name="buyback/index" />
+      <Tabs.Screen
+        name="buyback/index"
+        options={{
+          title: 'Buy Back',
+        }}
+      />
       <Tabs.Screen name="buyback/new" />
       <Tabs.Screen name="buyback/[id]" />
       <Tabs.Screen name="farmers/index" />

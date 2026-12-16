@@ -1,6 +1,5 @@
 import {
   FarmerProfile,
-  WeatherMetrics,
   FarmerSummaryStats,
   QuickFeatureCard,
   FieldItem,
@@ -18,18 +17,6 @@ export const mockFarmerProfile: FarmerProfile = {
   avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
 };
 
-// TODO: Connect with weather service API (e.g., OpenWeatherMap)
-export const mockWeatherMetrics: WeatherMetrics = {
-  location: 'Kandy District',
-  farmerType: 'Greenhouse farmer',
-  temperatureC: 27,
-  weatherCondition: 'Partly sunny',
-  highTempC: 30,
-  lowTempC: 21,
-  humidityPercent: 72,
-  precipitationPercent: 20,
-  windSpeedKmh: 9,
-};
 
 // TODO: Calculate stats from active crops and harvests records in Supabase
 export const mockFarmerStats: FarmerSummaryStats = {
@@ -69,6 +56,15 @@ export const mockQuickFeatures: QuickFeatureCard[] = [
     badgeDotColor: '#8B5A2B',
     bgTint: '#FAF2E7',
     route: '/(farmer)/suppliers',
+  },
+  {
+    id: 'buybacks',
+    title: 'Buyback projects',
+    subtext: 'My agreements',
+    iconName: 'handshake-outline',
+    themeColor: '#286361',
+    bgTint: '#E0F2EF',
+    route: '/(farmer)/buybacks?tab=projects',
   },
 ];
 

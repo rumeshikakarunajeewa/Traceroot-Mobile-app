@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { openTraceScanner } from '../../../src/utils/openTraceScanner';
 
 import { BuyerOrderItem, BuyerOrder } from '../../../src/types/buyer.types';
 import { BuyerOrderCard } from '../../../src/components/buyer/BuyerOrderCard';
@@ -43,6 +44,7 @@ function toBuyerOrderItem(order: BuyerOrder): BuyerOrderItem {
     totalStages: 5,
     lockedRecordsCount: order.recordsCount ?? 8,
     imageUrl: order.imageUrl,
+    harvestId: order.harvestId,
   };
 }
 
@@ -149,10 +151,8 @@ export default function BuyerOrdersScreen() {
   };
 
   const handleScanPress = (order?: BuyerOrderItem) => {
-    Alert.alert(
-      'Scan Produce QR Code',
-      `Scan the TraceRoot QR code on ${order ? order.cropName : 'your package'} to trace origin, soil health records, and cold-chain compliance.`,
-      [{ text: 'OK' }]
+    openTraceScanner(
+      order?.harvestId ? { harvestId: order.harvestId, orderNumber: order.orderNumber } : undefined
     );
   };
 

@@ -11,15 +11,15 @@ import {
   BuyerProfileDetails,
   SupplierProfileDetails,
 } from '../types/auth.types';
-import {
-  isAdminCredentials,
-  isAdminIdentifier,
-  getAdminProfile,
-} from '../constants/adminConfig';
+import { ADMIN_CONFIG, isAdminIdentifier } from '../constants/adminConfig';
 import { validateRealEmail } from '../utils/emailValidation';
+import { isValidNewPassword, PASSWORD_REQUIREMENTS } from '../utils/passwordValidation';
 
 // Complete any pending browser auth sessions on startup
 WebBrowser.maybeCompleteAuthSession();
+
+/** Storage key of the old local-only admin session; now only ever cleared. */
+const LEGACY_ADMIN_SESSION_KEY = '@traceroot_admin_session';
 
 let authStateUpdater: ((updates: any) => void) | null = null;
 let activeCallbackPromise: Promise<AuthResponse> | null = null;
@@ -216,52 +216,56 @@ class AuthService {
    */
   async signIn({ email, password, selectedRole }: SignInParams): Promise<AuthResponse> {
     try {
-      // 1. Check fixed administrator authentication
-      if (isAdminCredentials(email, password)) {
-        const adminProfile = getAdminProfile();
-        const adminUser = {
-          id: adminProfile.id,
-          email: adminProfile.email,
-          user_metadata: {
-            full_name: adminProfile.full_name,
-            role: 'admin',
-          },
-        };
+      // 1. Administrator sign-in. The admin is a real Supabase account
+      //    (profiles.role = 'admin', see migration 040), so admin screens get a
+      //    genuine session and the admin-only database functions accept it.
+      //    The "admin" username is accepted as a shortcut for the admin email.
+      if (isAdminIdentifier(email)) {
+        // Clear any session left by the old local-only admin login.
+        await AsyncStorage.removeItem(LEGACY_ADMIN_SESSION_KEY).catch(() => {});
 
-        const adminSession = {
-          access_token: 'fixed-admin-access-token',
-          user: adminUser,
-        };
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: ADMIN_CONFIG.email,
+          password,
+        });
 
-        await AsyncStorage.setItem(
-          '@traceroot_admin_session',
-          JSON.stringify({
-            user: adminUser,
-            profile: adminProfile,
-            session: adminSession,
-            token: adminSession.access_token,
-          })
-        );
+        if (error || !data.user || !data.session) {
+          const lower = (error?.message || '').toLowerCase();
+          return {
+            user: null,
+            profile: null,
+            session: null,
+            token: null,
+            error: lower.includes('invalid login credentials')
+              ? 'Incorrect admin password, or the admin account has not been created in Supabase yet ' +
+                '(Authentication → Users → Add user, then run migration 040).'
+              : lower.includes('email not confirmed')
+                ? 'The admin account email is not confirmed. Confirm it in Supabase (Authentication → Users).'
+                : error?.message || 'Admin sign-in failed.',
+          };
+        }
+
+        const adminProfile = await this.getProfile(data.user.id);
+        if (adminProfile?.role !== 'admin') {
+          await supabase.auth.signOut();
+          return {
+            user: null,
+            profile: null,
+            session: null,
+            token: null,
+            error:
+              'This account is not marked as an administrator. Run migration 040 in Supabase to grant the admin role.',
+          };
+        }
 
         return {
-          user: adminUser,
+          user: data.user,
           profile: adminProfile,
-          session: adminSession,
-          token: adminSession.access_token,
+          session: data.session,
+          token: data.session.access_token,
           roleMismatch: false,
           actualRole: 'admin',
           error: null,
-        };
-      }
-
-      // If the admin username/email was entered but password did not match
-      if (isAdminIdentifier(email)) {
-        return {
-          user: null,
-          profile: null,
-          session: null,
-          token: null,
-          error: 'Incorrect admin password. Please verify your credentials.',
         };
       }
 
@@ -390,6 +394,9 @@ class AuthService {
     role,
     phone,
   }: SignUpParams): Promise<AuthResponse> {
+    if (!isValidNewPassword(password)) {
+      return { user: null, profile: null, session: null, token: null, error: PASSWORD_REQUIREMENTS };
+    }
     try {
       const emailValidation = await validateRealEmail(email);
       if (!emailValidation.valid) {
@@ -641,10 +648,6 @@ class AuthService {
    */
   async getProfile(userId: string): Promise<UserProfile | null> {
     try {
-      if (userId === 'admin-fixed-id') {
-        return getAdminProfile();
-      }
-
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
@@ -697,8 +700,6 @@ class AuthService {
    */
   async detectUserAccountRole(userId: string): Promise<UserRole | null> {
     try {
-      if (userId === 'admin-fixed-id') return 'admin';
-
       // 1. Query public.profiles
       const { data: profile } = await supabase
         .from('profiles')
@@ -761,7 +762,7 @@ class AuthService {
    */
   async signOut(): Promise<{ error: string | null }> {
     try {
-      await AsyncStorage.removeItem('@traceroot_admin_session');
+      await AsyncStorage.removeItem(LEGACY_ADMIN_SESSION_KEY);
       await AsyncStorage.removeItem('@traceroot_pending_google_role').catch(() => {});
       await AsyncStorage.multiRemove([
         '@traceroot_records_v1',
@@ -786,13 +787,9 @@ class AuthService {
    * Get current active session
    */
   async getSession() {
-    try {
-      const adminSessionStr = await AsyncStorage.getItem('@traceroot_admin_session');
-      if (adminSessionStr) {
-        const parsed = JSON.parse(adminSessionStr);
-        if (parsed.session) return parsed.session;
-      }
-    } catch {}
+    // The old local-only admin login stored a fake session here; it cannot
+    // authorize database calls, so drop it and rely on the real Supabase session.
+    await AsyncStorage.removeItem(LEGACY_ADMIN_SESSION_KEY).catch(() => {});
 
     const { data } = await supabase.auth.getSession();
     return data.session;
@@ -1298,6 +1295,111 @@ class AuthService {
   onAuthStateChange(callback: (event: string, session: any) => void) {
     return supabase.auth.onAuthStateChange(callback);
   }
+
+  // ─── Forgot password (email code flow) ───────────────────────────
+  // 1. requestPasswordReset  → Supabase emails a one-time code
+  //    (the "Reset Password" email template must contain {{ .Token }}).
+  // 2. verifyResetCode       → a valid code creates a temporary session.
+  // 3. updatePassword        → sets the new password using that session.
+  // 4. endRecoverySession    → signs out so the user logs in with the new password.
+
+  /**
+   * Sends a password reset code. Resolves without error for unregistered emails
+   * too (Supabase does not reveal whether an account exists), so the UI must
+   * show the same message either way.
+   */
+  async requestPasswordReset(rawEmail: string): Promise<{ email: string | null; error: string | null }> {
+    try {
+      if (isAdminIdentifier(rawEmail.trim())) {
+        return {
+          email: null,
+          error: 'The administrator password cannot be reset from the app.',
+        };
+      }
+
+      const emailCheck = await validateRealEmail(rawEmail);
+      if (!emailCheck.valid) {
+        return { email: null, error: emailCheck.error || 'Please enter a valid email address.' };
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(emailCheck.normalizedEmail);
+      if (error) {
+        return { email: null, error: friendlyPasswordResetError(error.message) };
+      }
+      return { email: emailCheck.normalizedEmail, error: null };
+    } catch (err: any) {
+      return { email: null, error: friendlyPasswordResetError(err?.message || '') };
+    }
+  }
+
+  /** Checks the emailed code. On success the user has a short-lived recovery session. */
+  async verifyResetCode(email: string, code: string): Promise<{ error: string | null }> {
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email,
+        token: code.trim(),
+        type: 'recovery',
+      });
+      if (error || !data?.session) {
+        return { error: friendlyPasswordResetError(error?.message || 'invalid token', true) };
+      }
+      return { error: null };
+    } catch (err: any) {
+      return { error: friendlyPasswordResetError(err?.message || '', true) };
+    }
+  }
+
+  /** Sets a new password for the currently signed-in (recovery) user. */
+  async updatePassword(newPassword: string): Promise<{ error: string | null }> {
+    if (!isValidNewPassword(newPassword)) return { error: PASSWORD_REQUIREMENTS };
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) {
+        return { error: friendlyPasswordResetError(error.message) };
+      }
+      return { error: null };
+    } catch (err: any) {
+      return { error: friendlyPasswordResetError(err?.message || '') };
+    }
+  }
+
+  /**
+   * Ends the recovery session. Signs out all devices after a password change;
+   * falls back to a local sign-out if the network call fails.
+   */
+  async endRecoverySession(): Promise<void> {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: 'global' });
+      if (error) await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    }
+  }
+}
+
+function friendlyPasswordResetError(message: string, isCodeStep = false): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('rate limit') || lower.includes('security purposes') || lower.includes('too many')) {
+    return 'Too many attempts. Please wait a minute before trying again.';
+  }
+  if (lower.includes('different from the old') || lower.includes('should be different')) {
+    return 'Your new password must be different from your current password.';
+  }
+  if (lower.includes('password') && (lower.includes('weak') || lower.includes('at least') || lower.includes('characters'))) {
+    return message;
+  }
+  if (lower.includes('network') || lower.includes('fetch')) {
+    return 'Unable to connect. Please check your internet connection.';
+  }
+  if (lower.includes('error sending') || lower.includes('smtp')) {
+    // Supabase could not deliver the email (SMTP misconfigured or provider refused).
+    console.warn('[AuthService] Password reset email delivery failed:', message);
+    return 'We could not send the reset email right now. Please try again in a few minutes.';
+  }
+  if (isCodeStep || lower.includes('expired')) {
+    return 'This code is invalid or has expired. Check the latest email or request a new code.';
+  }
+  return message || 'Something went wrong. Please try again.';
 }
 
 export const authService = new AuthService();

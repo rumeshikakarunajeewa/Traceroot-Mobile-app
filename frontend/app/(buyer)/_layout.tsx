@@ -92,6 +92,13 @@ export default function BuyerTabsLayout() {
         }}
       />
 
+      <Tabs.Screen
+        name="notifications"
+        options={{
+          href: null,
+        }}
+      />
+
       {/* Nested details - hidden from bottom tabs */}
       <Tabs.Screen
         name="explore/farmer/[id]"

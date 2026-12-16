@@ -1,5 +1,3 @@
-import { UserProfile } from '../types/auth.types';
-
 export const ADMIN_CONFIG = {
   username: 'admin',
   email: 'admin@traceroot.com',
@@ -30,21 +28,5 @@ export function isAdminIdentifier(identifier: string): boolean {
     cleanId === ADMIN_CONFIG.username.toLowerCase() ||
     cleanId === ADMIN_CONFIG.email.toLowerCase()
   );
-}
-
-/**
- * Generates the mock UserProfile object for the fixed administrator
- */
-export function getAdminProfile(): UserProfile {
-  return {
-    id: 'admin-fixed-id',
-    role: 'admin',
-    full_name: 'Administrator',
-    email: ADMIN_CONFIG.email,
-    phone: null,
-    avatar_url: null,
-    is_verified: true,
-    created_at: new Date().toISOString(),
-  };
 }
 

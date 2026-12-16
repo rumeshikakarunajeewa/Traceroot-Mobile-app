@@ -1,0 +1,7 @@
+[auth]
+minimum_password_length = 8
+password_requirements = "lower_upper_letters_digits_symbols"
+
+[auth.email.template.recovery]
+subject = "Your TraceRoot password reset code"
+content_path = "./supabase/templates/reset-password.html"

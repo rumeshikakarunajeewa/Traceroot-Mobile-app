@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppButton } from '../../src/components/common/AppButton';
 import { AppInput } from '../../src/components/common/AppInput';
@@ -53,6 +53,8 @@ function RoleCard({ type, title, icon, isSelected, onSelect }: RoleCardProps) {
 }
 
 export default function LoginScreen() {
+  const { reset } = useLocalSearchParams<{ reset?: string }>();
+  const [showResetSuccess, setShowResetSuccess] = useState(reset === 'success');
   const [role, setRole] = useState<Role>('buyer'); // Default to buyer as requested
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -118,6 +120,7 @@ export default function LoginScreen() {
 
   const handleSignIn = async () => {
     if (!validate()) return;
+    setShowResetSuccess(false);
 
     setIsLoading(true);
     setAuthError(null);
@@ -311,6 +314,15 @@ export default function LoginScreen() {
                 <Text style={styles.forgotPasswordText}>Forgot password?</Text>
               </TouchableOpacity>
             </View>
+
+            {showResetSuccess && !authError && (
+              <View style={styles.successBanner}>
+                <MaterialCommunityIcons name="check-circle-outline" size={18} color={colors.button.accent} />
+                <Text style={styles.successBannerText}>
+                  Password updated. Please sign in with your new password.
+                </Text>
+              </View>
+            )}
 
             {authError && (
               <View style={styles.errorBanner}>
@@ -533,6 +545,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     textDecorationLine: 'underline',
+  },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(124, 217, 88, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(124, 217, 88, 0.5)',
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.md,
+    gap: 8,
+  },
+  successBannerText: {
+    color: colors.text.inverse,
+    fontSize: 13,
+    fontWeight: '500',
+    flex: 1,
   },
   errorBanner: {
     flexDirection: 'row',

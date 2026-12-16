@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,14 +12,15 @@ import {
   Animated,
   Easing,
   Alert,
+  AppState,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { FarmerWeatherCard } from '../../src/components/farmer/FarmerWeatherCard';
-import { getFarmerLocationAndWeather } from '../../src/services/weather.service';
+import { FarmerWeatherCard, WeatherStatus } from '../../src/components/farmer/FarmerWeatherCard';
+import { getWeatherForFarmerProfile, getFarmerProfileLocationLabel } from '../../src/services/weather.service';
 import { WeatherMetrics } from '../../src/types/farmer.types';
 import { FieldCard } from '../../src/components/farmer/FieldCard';
 import { ActiveJourneyCard } from '../../src/components/farmer/ActiveJourneyCard';
@@ -28,7 +29,6 @@ import { UpcomingCard } from '../../src/components/farmer/UpcomingCard';
 import { PhotoOptionsModal } from '../../src/components/farmer/PhotoOptionsModal';
 import { AddNewCropModal } from '../../src/components/farmer/AddNewCropModal';
 import {
-  mockWeatherMetrics,
   mockFarmerStats,
   mockQuickFeatures,
 } from '../../src/constants/farmerMockData';
@@ -40,9 +40,10 @@ import {
   syncFarmerRecords,
   CreateCropPayload,
 } from '../../src/store/cropStore';
-import { useFarmerProfile, refreshFarmerProfile } from '../../src/store/farmerProfileStore';
+import { useFarmerProfile, refreshFarmerProfile, watchFarmerName } from '../../src/store/farmerProfileStore';
 import { useDarkMode } from '../../src/store/uiStore';
 import { useAuth } from '../../src/hooks/useAuth';
+import { useAuth as useAuthState } from '../../src/store/authStore';
 import { supabase } from '../../src/lib/supabase';
 import { BuybackAgreement, contractsService } from '../../src/services/contracts.service';
 
@@ -51,6 +52,7 @@ export default function FarmerHomeScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
   const { profile: farmerProfile } = useFarmerProfile();
+  const { user: authUser, profile: authProfile } = useAuthState();
   // Ensure the plant growth animation and loop run reliably on dashboard
   const isFocused = true;
 
@@ -69,6 +71,22 @@ export default function FarmerHomeScreen() {
   const [selectedFieldForPhoto, setSelectedFieldForPhoto] = useState<FieldItem | null>(null);
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
   const { farmerId } = useAuth();
+  const displayName = [
+    farmerId === farmerProfile.id ? farmerProfile.fullName : '',
+    authProfile && authProfile.id === farmerId ? authProfile.full_name : '',
+    authUser?.id === farmerId ? authUser.user_metadata?.full_name : '',
+    authUser?.id === farmerId ? authUser.user_metadata?.name : '',
+    authUser?.id === farmerId ? authUser.email?.split('@')[0] : '',
+  ]
+    .find((name) => {
+      if (typeof name !== 'string' || !name.trim()) return false;
+      return !['farmer', 'traceroot user', 'user'].includes(name.trim().toLowerCase());
+    })
+    ?.trim() || 'Farmer';
+  useFocusEffect(useCallback(() => {
+    if (!farmerId || farmerId !== farmerProfile.id) return;
+    return watchFarmerName(farmerId);
+  }, [farmerId, farmerProfile.id]));
   const [resolvedFarmerId, setResolvedFarmerId] = useState<string>('');
   const [buybacks, setBuybacks] = useState<BuybackAgreement[]>([]);
 
@@ -143,24 +161,95 @@ export default function FarmerHomeScreen() {
       }));
   }, [fields]);
 
-  // Live Weather State (falls back to mockWeatherMetrics if offline or permission denied)
-  const [weather, setWeather] = useState<WeatherMetrics>(mockWeatherMetrics);
-
+  // Live weather for the farm location saved on the farmer's profile
+  const [weather, setWeather] = useState<WeatherMetrics | null>(null);
+  const [weatherStatus, setWeatherStatus] = useState<WeatherStatus>('loading');
+  const weatherScreenActive = useRef(false);
+  const weatherRefreshing = useRef(false);
+  const weatherProfileRef = useRef(farmerProfile);
+  // Declared before the re-fetch effect below so the ref is current when it runs
   useEffect(() => {
-    let active = true;
-    getFarmerLocationAndWeather()
-      .then(({ weather: liveWeather }) => {
-        if (active && liveWeather) {
-          setWeather(liveWeather);
-        }
-      })
-      .catch((err) => {
-        console.warn('Weather fetch failed, using fallback:', err);
+    weatherProfileRef.current = farmerProfile;
+  }, [farmerProfile]);
+
+  const weatherRequestId = useRef(0);
+
+  // force = true starts a new request even if one is in flight (e.g. the saved location changed);
+  // only the latest request's result is applied.
+  const refreshWeather = useCallback(async (force = false) => {
+    if (weatherRefreshing.current && !force) return;
+    weatherRefreshing.current = true;
+    const requestId = ++weatherRequestId.current;
+    const isLatest = () => requestId === weatherRequestId.current;
+    try {
+      const p = weatherProfileRef.current;
+      const result = await getWeatherForFarmerProfile({
+        farmerType: p.farmerType,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        coordinates: p.coordinates,
+        location: p.location,
+        district: p.district,
+        province: p.province,
+        country: p.country,
       });
-    return () => {
-      active = false;
-    };
+      if (!weatherScreenActive.current || !isLatest()) return;
+      if (result.status === 'ok') {
+        setWeather(result.weather);
+        setWeatherStatus('ok');
+      } else {
+        setWeather(null);
+        setWeatherStatus('no-location');
+      }
+    } catch (err) {
+      console.warn('Weather fetch failed:', err);
+      // Keep showing the last successful reading if there is one
+      if (weatherScreenActive.current && isLatest()) {
+        setWeatherStatus((prev) => (prev === 'ok' ? 'ok' : 'error'));
+      }
+    } finally {
+      if (isLatest()) weatherRefreshing.current = false;
+    }
   }, []);
+
+  // Re-fetch when the farmer changes their saved farm location
+  const weatherLocationKey = [
+    farmerProfile.latitude,
+    farmerProfile.longitude,
+    farmerProfile.coordinates,
+    farmerProfile.district,
+    farmerProfile.location,
+    farmerProfile.province,
+    farmerProfile.country,
+    farmerProfile.farmerType,
+  ].join('|');
+  useEffect(() => {
+    if (weatherScreenActive.current) {
+      void refreshWeather(true);
+    }
+  }, [weatherLocationKey, refreshWeather]);
+
+  useFocusEffect(
+    useCallback(() => {
+      weatherScreenActive.current = true;
+      void refreshWeather();
+
+      const refreshInterval = setInterval(() => {
+        void refreshWeather();
+      }, 5 * 60 * 1000);
+      const appStateSubscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') {
+          void refreshWeather();
+        }
+      });
+
+      return () => {
+        weatherScreenActive.current = false;
+        clearInterval(refreshInterval);
+        appStateSubscription.remove();
+      };
+    }, [refreshWeather])
+  );
 
   // Staggered Entrance Animations
   const [headerFade] = useState(() => new Animated.Value(0));
@@ -303,6 +392,7 @@ export default function FarmerHomeScreen() {
         syncFarmerRecords(),
         refreshFarmerProfile(),
         loadFarmerBuybacks(),
+        refreshWeather(),
       ]);
     } catch (err) {
       console.warn('[Dashboard] Refresh error:', err);
@@ -475,7 +565,7 @@ export default function FarmerHomeScreen() {
                   ]}
                 >
                   <Text style={{ color: '#E5EFE7', fontWeight: '700', fontSize: 16 }}>
-                    {(farmerProfile.fullName || 'F').charAt(0).toUpperCase()}
+                    {displayName.charAt(0).toUpperCase()}
                   </Text>
                 </View>
               )}
@@ -483,8 +573,8 @@ export default function FarmerHomeScreen() {
 
             <View style={styles.greetingTextGroup}>
               <Text style={[styles.welcomeSub, isDark && styles.welcomeSubDark]}>Welcome back! 🍃</Text>
-              <Text style={[styles.farmerName, isDark && styles.farmerNameDark]}>
-                {farmerProfile.fullName || 'Farmer'}
+              <Text numberOfLines={1} style={[styles.farmerName, isDark && styles.farmerNameDark]}>
+                {displayName}
               </Text>
             </View>
           </View>
@@ -521,7 +611,14 @@ export default function FarmerHomeScreen() {
             },
           ]}
         >
-          <FarmerWeatherCard weather={weather} isFocused={isFocused} />
+          <FarmerWeatherCard
+            weather={weather}
+            status={weatherStatus}
+            farmerType={farmerProfile.farmerType}
+            locationLabel={getFarmerProfileLocationLabel(farmerProfile)}
+            isFocused={isFocused}
+            onSetLocation={() => router.push('/(farmer)/profile' as any)}
+          />
         </Animated.View>
 
         {/* 3. Three Summary Metrics Cards (Active crops, Records, Ready to harvest) */}
@@ -601,7 +698,7 @@ export default function FarmerHomeScreen() {
                 : `Buyback Agreements from Supplier, ${buybacks.length} received`
             }
             accessibilityHint="Opens your received supplier buyback agreements summary"
-            onPress={() => router.push('/(farmer)/suppliers/buybacks' as any)}
+            onPress={() => router.push('/(farmer)/buybacks?tab=agreements')}
             style={[
               styles.buybackBanner,
               isDark && styles.buybackBannerDark,
@@ -650,7 +747,7 @@ export default function FarmerHomeScreen() {
           </TouchableOpacity>
         )}
 
-        {/* 5. Three Rounded Quick Action Cards (Crops, Trace, Supplier catalogue) */}
+        {/* Dashboard shortcuts */}
         <Animated.View
           style={[
             styles.quickFeaturesRow,
@@ -1063,6 +1160,7 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   headerLeft: {
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -1084,6 +1182,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   greetingTextGroup: {
+    flexShrink: 1,
     justifyContent: 'center',
   },
   welcomeSub: {
@@ -1216,16 +1315,18 @@ const styles = StyleSheet.create({
   },
   quickFeaturesRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 20,
     alignItems: 'stretch',
   },
   featureCardWrapper: {
-    flex: 1,
+    flexBasis: '46%',
+    flexGrow: 1,
   },
   featureCard: {
     flex: 1,
-    height: 126, // Exact uniform height for all 3 cards
+    minHeight: 126,
     borderRadius: 22,
     padding: 12,
     justifyContent: 'space-between',

@@ -1,15 +1,61 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, TouchableOpacity } from 'react-native';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { SeedToSuccess } from './SeedToSuccess';
 import { WeatherMetrics } from '../../types/farmer.types';
 
+export type WeatherStatus = 'loading' | 'ok' | 'no-location' | 'error';
+
 interface FarmerWeatherCardProps {
-  weather: WeatherMetrics;
+  weather: WeatherMetrics | null;
+  status?: WeatherStatus;
+  /** Farmer type from the profile, shown after the location */
+  farmerType?: string;
+  /** Location text from the farmer profile, shown in the location pill */
+  locationLabel?: string;
   isFocused?: boolean;
+  /** Called when the farmer taps the prompt to add a farm location */
+  onSetLocation?: () => void;
 }
 
-export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, isFocused = true }) => {
+function conditionIcon(condition: string): React.ComponentProps<typeof Feather>['name'] {
+  const c = condition.toLowerCase();
+  if (c.includes('thunder')) return 'cloud-lightning';
+  if (c.includes('drizzle')) return 'cloud-drizzle';
+  if (c.includes('rain')) return 'cloud-rain';
+  if (c.includes('snow')) return 'cloud-snow';
+  if (c.includes('cloud')) return 'cloud';
+  if (['mist', 'fog', 'haze', 'smoke', 'dust', 'sand'].some((k) => c.includes(k))) return 'wind';
+  return 'sun';
+}
+
+export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({
+  weather,
+  status = weather ? 'ok' : 'loading',
+  farmerType,
+  locationLabel,
+  isFocused = true,
+  onSetLocation,
+}) => {
+  const hasWeather = !!weather;
+  const iconName = weather ? conditionIcon(weather.weatherCondition) : 'sun';
+  const isSunny = iconName === 'sun';
+
+  // The pill always mirrors the location saved on the farmer profile
+  const profileLocation = locationLabel?.trim() || weather?.location || '';
+  const pillType = farmerType || weather?.farmerType || '';
+  const pillText = profileLocation
+    ? `${profileLocation}${pillType ? ` · ${pillType}` : ''}`
+    : 'Add your farm location';
+  const canSetLocation = !profileLocation && !!onSetLocation;
+
+  const conditionLabel = weather
+    ? weather.weatherCondition
+    : status === 'no-location'
+      ? 'No location set'
+      : status === 'error'
+        ? 'Weather unavailable'
+        : 'Loading…';
   // Continuous smooth sun rotation & gentle pulsing glow animation
   const [sunRotation] = useState(() => new Animated.Value(0));
   const [sunPulse] = useState(() => new Animated.Value(1));
@@ -64,37 +110,54 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, i
     <View style={styles.cardContainer}>
       {/* 2. Top Location Pill (Frosted Glass with light border) */}
       <View style={styles.locationHeaderRow}>
-        <View style={styles.locationTag}>
+        <TouchableOpacity
+          style={styles.locationTag}
+          activeOpacity={canSetLocation ? 0.7 : 1}
+          disabled={!canSetLocation}
+          onPress={onSetLocation}
+        >
           <Feather name="map-pin" size={12} color="#D6F0D9" style={styles.iconGlow} />
-          <Text style={styles.locationText}>
-            {weather.location} · {weather.farmerType}
+          <Text style={styles.locationText} numberOfLines={1}>
+            {pillText}
           </Text>
-        </View>
+          {canSetLocation ? (
+            <Feather name="chevron-right" size={12} color="#D6F0D9" />
+          ) : null}
+        </TouchableOpacity>
+        {weather?.updatedAt ? (
+          <Text style={styles.updatedText}>Updated {weather.updatedAt}</Text>
+        ) : null}
       </View>
 
       {/* 3. Main Temp & Condition Weather Row with Frosted Backdrop Pods */}
       <View style={styles.temperatureRow}>
         {/* Highlighted Temperature Pill Container */}
         <View style={styles.tempHighlightPill}>
-          <Text style={styles.tempValue}>{weather.temperatureC}</Text>
+          <Text style={styles.tempValue}>{hasWeather ? weather.temperatureC : '--'}</Text>
           <Text style={styles.tempDegree}>°C</Text>
         </View>
 
-        {/* Highlighted Weather Status Pod with Animated Rotating & Pulsing Sun */}
+        {/* Highlighted Weather Status Pod with animated condition icon */}
         <View style={styles.weatherRightPod}>
           <View style={styles.sunAnimationWrapper}>
             {/* Soft radiant ambient glow halo */}
-            <Animated.View style={[styles.sunHalo, { transform: [{ scale: sunPulse }] }]} />
+            {isSunny ? (
+              <Animated.View style={[styles.sunHalo, { transform: [{ scale: sunPulse }] }]} />
+            ) : null}
 
-            {/* Rotating Sun vector icon */}
-            <Animated.View style={{ transform: [{ rotate: spin }] }}>
-              <Feather name="sun" size={26} color="#FFE066" style={styles.sunIcon} />
+            <Animated.View style={isSunny ? { transform: [{ rotate: spin }] } : undefined}>
+              <Feather
+                name={iconName}
+                size={26}
+                color={isSunny ? '#FFE066' : '#E3F1E6'}
+                style={isSunny ? styles.sunIcon : undefined}
+              />
             </Animated.View>
           </View>
 
-          <Text style={styles.conditionText}>{weather.weatherCondition}</Text>
+          <Text style={styles.conditionText}>{conditionLabel}</Text>
           <Text style={styles.highLowText}>
-            H {weather.highTempC}° · L {weather.lowTempC}°
+            {hasWeather ? `H ${weather.highTempC}° · L ${weather.lowTempC}°` : 'H --° · L --°'}
           </Text>
         </View>
       </View>
@@ -108,7 +171,7 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, i
         {/* Metric 1: Humidity */}
         <View style={styles.metricColumn}>
           <Ionicons name="water-outline" size={18} color="#C4ECCB" style={styles.statIcon} />
-          <Text style={styles.metricValue}>{weather.humidityPercent}%</Text>
+          <Text style={styles.metricValue}>{hasWeather ? `${weather.humidityPercent}%` : '--'}</Text>
           <Text style={styles.metricLabel}>Humidity</Text>
         </View>
 
@@ -117,7 +180,7 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, i
         {/* Metric 2: Precipitation */}
         <View style={styles.metricColumn}>
           <Ionicons name="rainy-outline" size={18} color="#C4ECCB" style={styles.statIcon} />
-          <Text style={styles.metricValue}>{weather.precipitationPercent}%</Text>
+          <Text style={styles.metricValue}>{hasWeather ? `${weather.precipitationPercent}%` : '--'}</Text>
           <Text style={styles.metricLabel}>Precip.</Text>
         </View>
 
@@ -126,7 +189,7 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({ weather, i
         {/* Metric 3: Wind */}
         <View style={styles.metricColumn}>
           <MaterialCommunityIcons name="weather-windy" size={18} color="#C4ECCB" style={styles.statIcon} />
-          <Text style={styles.metricValue}>{weather.windSpeedKmh} km/h</Text>
+          <Text style={styles.metricValue}>{hasWeather ? `${weather.windSpeedKmh} km/h` : '--'}</Text>
           <Text style={styles.metricLabel}>Wind</Text>
         </View>
       </View>
@@ -166,10 +229,22 @@ const styles = StyleSheet.create({
     gap: 6,
     borderWidth: 1.2,
     borderColor: 'rgba(255, 255, 255, 0.28)', // Clear glass border
+    flexShrink: 1,
+    maxWidth: '72%',
   },
   locationText: {
+    flexShrink: 1,
     color: '#EAF6EC',
     fontSize: 12,
+    fontWeight: '600',
+    textShadowColor: 'rgba(0, 0, 0, 0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  updatedText: {
+    marginLeft: 'auto',
+    color: 'rgba(234, 246, 236, 0.8)',
+    fontSize: 10,
     fontWeight: '600',
     textShadowColor: 'rgba(0, 0, 0, 0.55)',
     textShadowOffset: { width: 0, height: 1 },

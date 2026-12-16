@@ -14,6 +14,7 @@ export const DEFAULT_EMPTY_SUPPLIER_PROFILE: SupplierProfileData = {
   isVerified: false,
   district: '',
   province: '',
+  country: '',
   coordinates: '',
   latitude: undefined,
   longitude: undefined,
@@ -87,11 +88,7 @@ export async function updateSupplierProfile(
   localAvatarUri?: string,
   avatarBase64?: string
 ): Promise<{ success: boolean; avatarUrl?: string; error: string | null }> {
-  profileState = { ...profileState, ...updates };
-  notify();
-
   try {
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(profileState));
     const session = await authService.getSession();
     if (session?.user?.id) {
       const res = await profilesService.updateSupplierProfile(
@@ -100,14 +97,15 @@ export async function updateSupplierProfile(
         localAvatarUri,
         avatarBase64
       );
-      if (res.success && res.avatarUrl) {
-        profileState = { ...profileState, avatarUrl: { uri: res.avatarUrl } };
-        notify();
-        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(profileState));
-      }
+      if (!res.success) return res;
+      profileState = { ...profileState, ...updates };
+      if (res.avatarUrl) profileState.avatarUrl = { uri: res.avatarUrl };
+      notify();
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(profileState))
+        .catch((err) => console.warn('Supplier cache update failed:', err));
       return res;
     }
-    return { success: true, error: null };
+    return { success: false, error: 'Sign in again to update your profile.' };
   } catch (err: any) {
     console.warn('Error persisting supplier profile:', err);
     return {

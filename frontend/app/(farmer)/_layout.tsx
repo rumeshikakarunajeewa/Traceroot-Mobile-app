@@ -1,5 +1,5 @@
 import React from 'react';
-import { Tabs, router } from 'expo-router';
+import { Tabs } from 'expo-router';
 import { FarmerBottomTabBar } from '../../src/components/farmer/FarmerBottomTabBar';
 import { useDarkMode } from '../../src/store/uiStore';
 import { useRoleGuard } from '../../src/hooks/useRoleGuard';
@@ -8,16 +8,9 @@ export default function FarmerLayout() {
   useRoleGuard('farmer');
   const [isDark] = useDarkMode();
 
-  const handleOpenAddRecord = () => {
-    // Navigate to harvest or cultivation capture
-    router.push('/harvests/new');
-  };
-
   return (
     <Tabs
-      tabBar={(props) => (
-        <FarmerBottomTabBar {...props} onAddPress={handleOpenAddRecord} />
-      )}
+      tabBar={(props) => <FarmerBottomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         sceneStyle: {
@@ -62,7 +55,13 @@ export default function FarmerLayout() {
       <Tabs.Screen name="harvests/[id]/stage" />
       <Tabs.Screen name="contracts" />
       <Tabs.Screen name="suppliers" />
-      <Tabs.Screen name="profile" />
+      <Tabs.Screen name="buybacks" options={{ href: null, title: 'Buybacks' }} />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+        }}
+      />
       <Tabs.Screen
         name="buyers"
         options={{

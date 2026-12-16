@@ -32,6 +32,7 @@ import {
 import { useSupplierCatalogue, loadCatalogueProducts } from '../../src/store/supplierCatalogueStore';
 import { useSupplierOrders, loadSupplierOrders } from '../../src/store/supplierOrdersStore';
 import { useSupplierProfile, loadSupplierProfile } from '../../src/store/supplierProfileStore';
+import { useAuth } from '../../src/store/authStore';
 
 export default function SupplierDashboardScreen() {
   const [isDark] = useDarkMode();
@@ -41,6 +42,7 @@ export default function SupplierDashboardScreen() {
   const [products] = useSupplierCatalogue();
   const [orders, updateOrderStatus] = useSupplierOrders();
   const [profile] = useSupplierProfile();
+  const { user, profile: authProfile } = useAuth();
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -124,12 +126,23 @@ export default function SupplierDashboardScreen() {
 
   const supplierHeaderProfile: SupplierProfile = useMemo(() => ({
     id: profile.id || '',
-    name: profile.name?.trim() || profile.contactName?.trim() || 'Supplier',
+    name:
+      profile.contactName?.trim() ||
+      authProfile?.full_name?.trim() ||
+      user?.user_metadata?.full_name?.trim() ||
+      user?.user_metadata?.name?.trim() ||
+      profile.name?.trim() ||
+      user?.email?.split('@')[0] ||
+      'Supplier',
+    contactName: profile.contactName?.trim() || undefined,
     category: profile.store?.trim() || profile.district?.trim() || 'Agricultural Supplier',
     role: 'Verified Wholesale Supplier',
-    avatarUrl: profile.avatarUrl?.uri || undefined,
+    avatarUrl:
+      typeof profile.avatarUrl === 'string'
+        ? profile.avatarUrl
+        : profile.avatarUrl?.uri || authProfile?.avatar_url || user?.user_metadata?.avatar_url || undefined,
     unreadNotificationsCount: pendingCount,
-  }), [profile, pendingCount]);
+  }), [profile, authProfile, user, pendingCount]);
 
   const handleQuickAction = (action: SupplierQuickActionItem) => {
     if (action.id === 'add_product') {

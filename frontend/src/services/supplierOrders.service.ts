@@ -2,6 +2,7 @@
 // Supabase Service for Supplier Orders (Farmer -> Supplier Supply Purchases)
 
 import { supabase } from '../lib/supabase';
+import { uniqueChannelName } from '../lib/realtimeChannelName';
 import {
   SupplierOrderRequest,
   SupplierOrderStatus,
@@ -354,7 +355,7 @@ class SupplierOrdersService {
     onUpdate: (payload: any) => void
   ) {
     const channel = supabase
-      .channel(`supplier-orders-${filter.supplierId || filter.farmerId || 'all'}-${Date.now()}`)
+      .channel(uniqueChannelName(`supplier-orders-${filter.supplierId || filter.farmerId || 'all'}`))
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'supplier_orders' },
