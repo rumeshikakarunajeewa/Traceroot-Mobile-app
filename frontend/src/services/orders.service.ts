@@ -76,6 +76,44 @@ class OrdersService {
       }
       const rows: any[] = Array.isArray(listingsData) ? listingsData : [];
 
+<<<<<<< HEAD
+      if (!listingsError && Array.isArray(listingsData) && listingsData.length > 0) {
+        for (const item of listingsData) {
+          const harvest = item.harvests as any;
+          const profile = item.profiles as any;
+          const cropName = item.title?.trim() || harvest?.crop_name || 'Produce';
+          const suppliedImageUrl =
+            Array.isArray(item.images) && item.images.length > 0 && typeof item.images[0] === 'string'
+              ? item.images[0]
+              : harvest?.cover_image_url;
+          const imageUrl = getCropImageUrl(harvest?.crop_name || cropName, suppliedImageUrl);
+
+          const farmingType: FarmingType =
+            harvest?.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
+
+          const stageIndex = this.stageToNumber(harvest?.current_stage);
+
+          mappedFromListings.push({
+            id: item.id,
+            harvestId: item.harvest_id,
+            cropName,
+            cropEmoji: harvest?.crop_emoji || this.getCropEmoji(cropName),
+            category: 'Vegetables',
+            farmingType,
+            quantityKg: Number(item.available_qty) || 0,
+            farmerName: profile?.full_name || profile?.farm_name || 'Verified Farmer',
+            farmerAvatarUrl: profile?.avatar_url || undefined,
+            farmerId: item.farmer_id,
+            location: profile?.district || profile?.province || 'Sri Lanka',
+            recordsCount: 10,
+            completedStages: stageIndex,
+            totalStages: 5,
+            pricePerKg: Number(item.price_per_unit) || 150,
+            currency: 'LKR',
+            isOrganic: true,
+            imageUrl,
+          });
+=======
       // Real traceability record counts per listed crop
       const harvestIds = Array.from(new Set(rows.map((r) => r.harvest_id).filter(Boolean)));
       const recordCounts = new Map<string, number>();
@@ -86,11 +124,25 @@ class OrdersService {
           .in('harvest_id', harvestIds);
         for (const r of recordRows ?? []) {
           recordCounts.set(r.harvest_id, (recordCounts.get(r.harvest_id) ?? 0) + 1);
+>>>>>>> 7a0d1ef8e72ee88afd10cf0ebfc292ae09cee44d
         }
       }
 
       const categories = ['Vegetables', 'Fruits', 'Spices', 'Grains', 'Tubers'] as const;
 
+<<<<<<< HEAD
+      const mappedFromHarvests: ProduceListing[] = [];
+      if (Array.isArray(harvestsData)) {
+        for (const h of harvestsData) {
+          // Avoid duplicate if already covered in harvest_listings
+          const alreadyMapped = mappedFromListings.some(
+            (l) => l.harvestId === h.id || l.id === h.id
+          );
+          if (!alreadyMapped) {
+            const profile = h.profiles as any;
+            const farmingType: FarmingType =
+              h.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
+=======
       return rows.map((item): ProduceListing => {
         const harvest = Array.isArray(item.harvests) ? item.harvests[0] : item.harvests;
         const profile = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles;
@@ -102,6 +154,7 @@ class OrdersService {
         const category = (categories as readonly string[]).includes(item.category)
           ? (item.category as ProduceListing['category'])
           : 'Vegetables';
+>>>>>>> 7a0d1ef8e72ee88afd10cf0ebfc292ae09cee44d
 
         return {
           id: item.id,

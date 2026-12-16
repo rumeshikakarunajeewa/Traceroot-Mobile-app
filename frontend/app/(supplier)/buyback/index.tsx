@@ -27,8 +27,6 @@ import { useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { getBuybackProgramImageSource } from '../../../src/utils/buybackCoverImages';
 
-type MainSegment = 'programs' | 'active';
-
 const SERIF_FONT = Platform.select({
   ios: 'Georgia',
   android: 'serif',
@@ -60,7 +58,6 @@ export default function SupplierBuybackScreen() {
   const navigation = useNavigation<any>();
   const userId = user?.id;
 
-  const [segment, setSegment] = useState<MainSegment>('programs');
   const [programs, setPrograms] = useState<BuybackProgram[]>([]);
   const [projectApplications, setProjectApplications] = useState<BuybackProjectApplication[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -181,7 +178,7 @@ export default function SupplierBuybackScreen() {
       );
       Alert.alert(
         'Program Published',
-        `${program.cropName} (${program.programCode}) is now visible to farmers. Farmers can apply to join this project.`
+        `${program.cropName} (${program.programCode}) is now visible to farmers. Farmers can select this project.`
       );
     } else {
       Alert.alert('Publish Failed', res.error || 'Could not publish this draft program.');
@@ -325,51 +322,6 @@ export default function SupplierBuybackScreen() {
           </LinearGradient>
         </ImageBackground>
 
-        {/* ── 3. Programs | Applications Segmented Toggle ────────── */}
-        <View style={[styles.segmentTrack, isDark && styles.segmentTrackDark]}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setSegment('programs')}
-            style={[
-              styles.segmentPill,
-              segment === 'programs' && styles.segmentPillActive,
-              segment === 'programs' && isDark && styles.segmentPillActiveDark,
-            ]}
-          >
-            <Text
-              style={[
-                styles.segmentText,
-                isDark && styles.segmentTextDark,
-                segment === 'programs' && styles.segmentTextActive,
-              ]}
-            >
-              Programs
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setSegment('active')}
-            style={[
-              styles.segmentPill,
-              segment === 'active' && styles.segmentPillActive,
-              segment === 'active' && isDark && styles.segmentPillActiveDark,
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[
-                styles.segmentText,
-                isDark && styles.segmentTextDark,
-                segment === 'active' && styles.segmentTextActive,
-              ]}
-            >
-              Applications{projectApplications.length > 0 ? ` (${projectApplications.length})` : ''}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
         {loadError && (
           <TouchableOpacity
             activeOpacity={0.85}
@@ -388,25 +340,23 @@ export default function SupplierBuybackScreen() {
         {/* ── 4. Section Header ───────────────────────────────────── */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
-            {segment === 'programs' ? 'Your Programs' : 'Farmer Applications'}
+            Your Programs
           </Text>
 
-          {segment === 'programs' && (
-            <TouchableOpacity
-              activeOpacity={0.82}
-              onPress={openCreateProgramScreen}
-              style={[styles.newPillBtn, isDark && styles.newPillBtnDark]}
-            >
-              <Text style={[styles.newPillText, isDark && styles.newPillTextDark]}>
-                New
-              </Text>
-              <MaterialCommunityIcons
-                name="chevron-right"
-                size={15}
-                color={isDark ? '#E8F3EA' : '#2E3F31'}
-              />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            activeOpacity={0.82}
+            onPress={openCreateProgramScreen}
+            style={[styles.newPillBtn, isDark && styles.newPillBtnDark]}
+          >
+            <Text style={[styles.newPillText, isDark && styles.newPillTextDark]}>
+              New
+            </Text>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={15}
+              color={isDark ? '#E8F3EA' : '#2E3F31'}
+            />
+          </TouchableOpacity>
         </View>
 
         {/* ── 5. Content List ─────────────────────────────────────── */}
@@ -414,7 +364,7 @@ export default function SupplierBuybackScreen() {
           <View style={styles.loadingState}>
             <ActivityIndicator color={isDark ? '#4ADE80' : '#1E462C'} size="large" />
           </View>
-        ) : segment === 'programs' ? (
+        ) : (
           programs.length > 0 ? (
             programs.map((program) => {
               const isDraft = program.status === 'draft';
@@ -574,13 +524,21 @@ export default function SupplierBuybackScreen() {
               </TouchableOpacity>
             </View>
           )
-        ) : (
-          <SupplierProjectApplications
-            programs={programs}
-            applications={projectApplications}
-            isDark={isDark}
-            onViewPrograms={() => setSegment('programs')}
-          />
+        )}
+
+        {!isLoading && (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
+                Farmer-Selected Projects
+              </Text>
+            </View>
+            <SupplierProjectApplications
+              programs={programs}
+              applications={projectApplications}
+              isDark={isDark}
+            />
+          </>
         )}
       </ScrollView>
 
@@ -751,51 +709,6 @@ const styles = StyleSheet.create({
     width: 1,
     height: 36,
     backgroundColor: 'rgba(255,255,255,0.22)',
-  },
-
-  // ── Segmented Toggle ─────────────────────────────────────────────
-  segmentTrack: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 26,
-    padding: 4,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: '#EBE6DB',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
-  },
-  segmentTrackDark: {
-    backgroundColor: '#16271A',
-    borderColor: '#253B2A',
-  },
-  segmentPill: {
-    flex: 1,
-    paddingHorizontal: 4,
-    height: 38,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentPillActive: {
-    backgroundColor: '#1E462C',
-  },
-  segmentPillActiveDark: {
-    backgroundColor: '#2E6D43',
-  },
-  segmentText: {
-    fontSize: 13.5,
-    fontWeight: '600',
-    color: '#6C7A6E',
-  },
-  segmentTextDark: {
-    color: '#98B39B',
-  },
-  segmentTextActive: {
-    color: '#FFFFFF',
   },
 
   // ── Section Header ───────────────────────────────────────────────

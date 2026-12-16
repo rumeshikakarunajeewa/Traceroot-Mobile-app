@@ -10,7 +10,6 @@ interface SupplierProjectApplicationsProps {
   programs: BuybackProgram[];
   applications: BuybackProjectApplication[];
   isDark?: boolean;
-  onViewPrograms?: () => void;
 }
 
 interface ProjectApplicationGroup {
@@ -41,7 +40,6 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
   programs,
   applications,
   isDark = false,
-  onViewPrograms,
 }) => {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -82,16 +80,11 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
           color={isDark ? '#4ADE80' : '#8A9E8D'}
         />
         <Text style={[styles.emptyTitle, isDark && styles.textDark]}>
-          No farmer applications yet
+          No farmer project selections yet
         </Text>
         <Text style={[styles.emptyText, isDark && styles.mutedDark]}>
-          Applications to your buy-back projects will appear here.
+          When farmers select one of your buy-back projects, their details will appear here.
         </Text>
-        {onViewPrograms ? (
-          <TouchableOpacity onPress={onViewPrograms} style={styles.viewProgramsButton} activeOpacity={0.85}>
-            <Text style={styles.viewProgramsButtonText}>View projects</Text>
-          </TouchableOpacity>
-        ) : null}
       </View>
     );
   }
@@ -106,7 +99,7 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
         <View style={[styles.summaryDivider, isDark && styles.summaryDividerDark]} />
         <View style={styles.summaryItem}>
           <Text style={[styles.summaryValue, isDark && styles.textDark]}>{applications.length}</Text>
-          <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Applications</Text>
+          <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Selections</Text>
         </View>
       </View>
 
@@ -125,7 +118,7 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
                   {program?.programCode ?? 'Buy-back project'}
                 </Text>
                 <Text style={[styles.projectCrop, isDark && styles.textDark]}>
-                  {program?.cropName ?? 'Project applications'}
+                  {program?.cropName ?? 'Selected buy-back project'}
                 </Text>
               </View>
               {program ? (
@@ -172,14 +165,14 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
                       {[
                         application.farmerFarmName,
                         application.farmerDistrict,
-                        `Requested ${formatQuantity(application.requestedQuantity, application.unit || 'kg')}`,
+                        `${formatQuantity(application.requestedQuantity, application.unit || 'kg')} requested`,
                       ]
                         .filter(Boolean)
                         .join(' · ')}
                     </Text>
                     {date ? (
                       <Text style={[styles.applicationDate, isDark && styles.mutedDark]}>
-                        Applied {date}
+                        Selected {date}
                       </Text>
                     ) : null}
                     {application.notes ? (
@@ -199,7 +192,7 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
                 activeOpacity={0.8}
               >
                 <Text style={[styles.expandText, isDark && styles.highlightDark]}>
-                  {isExpanded ? 'Show less' : `Show all ${group.applications.length} applications`}
+                  {isExpanded ? 'Show less' : `Show all ${group.applications.length} selections`}
                 </Text>
                 <MaterialCommunityIcons
                   name={isExpanded ? 'chevron-up' : 'chevron-down'}
@@ -280,6 +273,4 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { color: '#1C3723', fontSize: 16, fontWeight: '800', marginTop: 10 },
   emptyText: { color: '#6B7E6F', fontSize: 12, lineHeight: 17, textAlign: 'center', marginTop: 6 },
-  viewProgramsButton: { backgroundColor: '#1E462C', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 10, marginTop: 14 },
-  viewProgramsButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
 });

@@ -52,6 +52,7 @@ export const BuyerHeader: React.FC<BuyerHeaderProps> = ({
       <TouchableOpacity
         activeOpacity={0.8}
         onPress={onNotificationPress}
+        hitSlop={7}
         style={[styles.actionButton, isDark && styles.actionButtonDark]}
         accessibilityRole="button"
         accessibilityLabel={
@@ -60,7 +61,7 @@ export const BuyerHeader: React.FC<BuyerHeaderProps> = ({
             : 'Notifications'
         }
       >
-        <Feather name="bell" size={20} color={isDark ? '#E5EFE7' : '#203E26'} />
+        <Feather name="bell" size={16} color={isDark ? '#E5EFE7' : '#203E26'} />
         {Boolean(unreadNotificationsCount) && (
           <View style={[styles.notificationDot, isDark && styles.notificationDotDark]}>
             <Text style={styles.notificationCount}>
@@ -143,9 +144,9 @@ const styles = StyleSheet.create({
     color: '#F0F5F1',
   },
   actionButton: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -161,8 +162,8 @@ const styles = StyleSheet.create({
   },
   notificationDot: {
     position: 'absolute',
-    top: 8,
-    right: 7,
+    top: -4,
+    right: -4,
     minWidth: 17,
     height: 17,
     borderRadius: 9,

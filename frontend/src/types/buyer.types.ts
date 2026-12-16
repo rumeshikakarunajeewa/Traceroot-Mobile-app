@@ -50,6 +50,7 @@ export interface QuickActionItem {
 }
 
 export interface ProduceListing {
+  harvestId?: string;
   id: string;
   cropName: string;
   cropEmoji?: string;
