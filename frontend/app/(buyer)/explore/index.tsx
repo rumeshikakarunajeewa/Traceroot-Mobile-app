@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
+import { useLocalSearchParams, router } from 'expo-router';
 
 import { ProduceListing, FarmingType } from '../../../src/types/buyer.types';
 import { BuyerMarketCard } from '../../../src/components/buyer/BuyerMarketCard';
@@ -51,7 +51,7 @@ export default function BuyerExploreScreen() {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => {
+  useEffect(() => {
     let isMounted = true;
     ordersService
       .fetchMarketplaceListings()
@@ -70,7 +70,7 @@ export default function BuyerExploreScreen() {
     return () => {
       isMounted = false;
     };
-  }, []));
+  }, []);
 
   // Filter listings based on search input & farming type filter
   const filteredListings = useMemo(() => {
@@ -114,17 +114,7 @@ export default function BuyerExploreScreen() {
             try {
               const res = await ordersService.placeBuyerOrder({
                 buyerId,
-<<<<<<< HEAD
-<<<<<<< HEAD
-                cropId: listing.harvestId || listing.id,
-                listingId: listing.harvestId ? listing.id : undefined,
-=======
-                listingId: listing.listingId,
-                cropId: listing.harvestId,
->>>>>>> 7a0d1ef8e72ee88afd10cf0ebfc292ae09cee44d
-=======
                 cropId: listing.id,
->>>>>>> parent of 7a0d1ef (Update 43)
                 farmerId: listing.farmerId,
                 quantity: orderQty,
                 unitPrice: listing.pricePerKg,

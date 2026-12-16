@@ -75,28 +75,16 @@ class OrdersService {
 
       const mappedFromListings: ProduceListing[] = [];
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> parent of 7a0d1ef (Update 43)
       if (!listingsError && Array.isArray(listingsData) && listingsData.length > 0) {
         for (const item of listingsData) {
           const harvest = item.harvests as any;
           const profile = item.profiles as any;
-<<<<<<< HEAD
-          const cropName = item.title?.trim() || harvest?.crop_name || 'Produce';
-=======
           const cropName = harvest?.crop_name || item.title || 'Produce';
->>>>>>> parent of 7a0d1ef (Update 43)
           const suppliedImageUrl =
             Array.isArray(item.images) && item.images.length > 0 && typeof item.images[0] === 'string'
               ? item.images[0]
               : harvest?.cover_image_url;
-<<<<<<< HEAD
-          const imageUrl = getCropImageUrl(harvest?.crop_name || cropName, suppliedImageUrl);
-=======
           const imageUrl = getCropImageUrl(cropName, suppliedImageUrl);
->>>>>>> parent of 7a0d1ef (Update 43)
 
           const farmingType: FarmingType =
             harvest?.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
@@ -105,10 +93,6 @@ class OrdersService {
 
           mappedFromListings.push({
             id: item.id,
-<<<<<<< HEAD
-            harvestId: item.harvest_id,
-=======
->>>>>>> parent of 7a0d1ef (Update 43)
             cropName,
             cropEmoji: harvest?.crop_emoji || this.getCropEmoji(cropName),
             category: 'Vegetables',
@@ -126,21 +110,6 @@ class OrdersService {
             isOrganic: true,
             imageUrl,
           });
-<<<<<<< HEAD
-=======
-      // Real traceability record counts per listed crop
-      const harvestIds = Array.from(new Set(rows.map((r) => r.harvest_id).filter(Boolean)));
-      const recordCounts = new Map<string, number>();
-      if (harvestIds.length > 0) {
-        const { data: recordRows } = await supabase
-          .from('cultivation_records')
-          .select('harvest_id')
-          .in('harvest_id', harvestIds);
-        for (const r of recordRows ?? []) {
-          recordCounts.set(r.harvest_id, (recordCounts.get(r.harvest_id) ?? 0) + 1);
->>>>>>> 7a0d1ef8e72ee88afd10cf0ebfc292ae09cee44d
-=======
->>>>>>> parent of 7a0d1ef (Update 43)
         }
       }
 
@@ -170,41 +139,17 @@ class OrdersService {
         .or('is_listed.eq.true,status.eq.active')
         .order('created_at', { ascending: false });
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> parent of 7a0d1ef (Update 43)
       const mappedFromHarvests: ProduceListing[] = [];
       if (Array.isArray(harvestsData)) {
         for (const h of harvestsData) {
           // Avoid duplicate if already covered in harvest_listings
           const alreadyMapped = mappedFromListings.some(
-<<<<<<< HEAD
-            (l) => l.harvestId === h.id || l.id === h.id
-=======
             (l) => (l as any).harvest_id === h.id || l.id === h.id
->>>>>>> parent of 7a0d1ef (Update 43)
           );
           if (!alreadyMapped) {
             const profile = h.profiles as any;
             const farmingType: FarmingType =
               h.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
-<<<<<<< HEAD
-=======
-      return rows.map((item): ProduceListing => {
-        const harvest = Array.isArray(item.harvests) ? item.harvests[0] : item.harvests;
-        const profile = Array.isArray(item.profiles) ? item.profiles[0] : item.profiles;
-        const cropName = harvest?.crop_name || item.title || 'Produce';
-        const listingImage =
-          Array.isArray(item.images) && typeof item.images[0] === 'string' ? item.images[0] : undefined;
-        const farmingType: FarmingType =
-          harvest?.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
-        const category = (categories as readonly string[]).includes(item.category)
-          ? (item.category as ProduceListing['category'])
-          : 'Vegetables';
->>>>>>> 7a0d1ef8e72ee88afd10cf0ebfc292ae09cee44d
-=======
->>>>>>> parent of 7a0d1ef (Update 43)
 
             mappedFromHarvests.push({
               id: h.id,
