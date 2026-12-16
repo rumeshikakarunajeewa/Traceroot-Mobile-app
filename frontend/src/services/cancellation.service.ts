@@ -127,7 +127,7 @@ class CancellationService {
     const { count } = await supabase
       .from('buyback_project_applications')
       .select('id', { count: 'exact', head: true })
-      .eq('program_id', programId);
+      .eq('program_id', programId).neq('status', 'rejected');
     return (count ?? 0) > 0;
   }
 

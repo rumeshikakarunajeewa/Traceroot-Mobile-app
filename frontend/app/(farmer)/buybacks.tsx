@@ -194,7 +194,7 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
               {application ? (
                 <View style={[styles.projectApplicationStatus, isDark && styles.cardDark]}>
                   <Text style={detail}>
-                    {`Application sent · ${application.requestedQuantity} ${item.unit} requested`}
+                    {`${application.status === 'accepted' ? 'Accepted' : application.status === 'rejected' ? 'Rejected' : 'Pending review'} · ${application.requestedQuantity} ${item.unit} requested`}
                   </Text>
                 </View>
               ) : (

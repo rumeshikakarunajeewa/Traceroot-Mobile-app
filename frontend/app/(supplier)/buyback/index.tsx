@@ -60,12 +60,16 @@ export default function SupplierBuybackScreen() {
 
   const [programs, setPrograms] = useState<BuybackProgram[]>([]);
   const [projectApplications, setProjectApplications] = useState<BuybackProjectApplication[]>([]);
+  const [section, setSection] = useState<'programs' | 'requests'>('programs');
+  const pending = projectApplications.filter((a) => a.status === 'pending').length;
+  const latestLoad = React.useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadData = useCallback(
     async (isRefresh = false) => {
+      const request = ++latestLoad.current;
       if (!userId) {
         setPrograms([]);
         setProjectApplications([]);
@@ -84,14 +88,18 @@ export default function SupplierBuybackScreen() {
           contractsService.getSupplierBuybackProjectApplications(userId),
         ]);
 
+        if (request !== latestLoad.current) return;
         setPrograms(programRows);
         setProjectApplications(applicationRows);
       } catch (err) {
+        if (request !== latestLoad.current) return;
         console.warn('[SupplierBuyback] Error loading buyback data:', err);
         setLoadError(err instanceof Error ? err.message : 'Unable to load buy-back data.');
       } finally {
-        setIsLoading(false);
-        setRefreshing(false);
+        if (request === latestLoad.current) {
+          setIsLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [userId]
@@ -337,7 +345,25 @@ export default function SupplierBuybackScreen() {
           </TouchableOpacity>
         )}
 
-        {/* ── 4. Section Header ───────────────────────────────────── */}
+        <View style={[styles.tabs, isDark && { backgroundColor: '#24392C' }]}>
+          {(['programs', 'requests'] as const).map((key) => {
+            const selected = section === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => setSection(key)}
+                style={[styles.tab, selected && styles.selectedTab]}
+              >
+                <Text style={[styles.tabText, (selected || isDark) && { color: '#FFFFFF' }]}>
+                  {key === 'programs' ? 'Your Programs' : 'Farmer-Selected Projects' + (pending ? ` (${pending})` : '')}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {section === 'programs' && (
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
             Your Projects
@@ -357,13 +383,29 @@ export default function SupplierBuybackScreen() {
               color={isDark ? '#E8F3EA' : '#2E3F31'}
             />
           </TouchableOpacity>
-        </View>
+        </View>)}
 
         {/* ── 5. Content List ─────────────────────────────────────── */}
         {isLoading && !refreshing ? (
           <View style={styles.loadingState}>
             <ActivityIndicator color={isDark ? '#4ADE80' : '#1E462C'} size="large" />
           </View>
+        ) : section === 'requests' ? (
+          <SupplierProjectApplications
+            programs={programs}
+            applications={projectApplications}
+            isDark={isDark}
+            onReview={async (id, decision) => {
+              try {
+                await contractsService.reviewProjectApplication(id, decision);
+                setProjectApplications((rows) => rows.map((row) =>
+                  row.id === id ? { ...row, status: decision } : row
+                ));
+              } finally {
+                await loadData(true);
+              }
+            }}
+          />
         ) : (
           programs.length > 0 ? (
             programs.map((program) => {
@@ -526,20 +568,6 @@ export default function SupplierBuybackScreen() {
           )
         )}
 
-        {!isLoading && (
-          <>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
-                Farmer-Selected Projects
-              </Text>
-            </View>
-            <SupplierProjectApplications
-              programs={programs}
-              applications={projectApplications}
-              isDark={isDark}
-            />
-          </>
-        )}
       </ScrollView>
 
     </SafeAreaView>
@@ -547,6 +575,10 @@ export default function SupplierBuybackScreen() {
 }
 
 const styles = StyleSheet.create({
+  tabs: { flexDirection: 'row', backgroundColor: '#E1E9DF', padding: 4, borderRadius: 16, marginBottom: 18 },
+  tab: { flex: 1, minHeight: 50, padding: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  selectedTab: { backgroundColor: '#205635' },
+  tabText: { fontSize: 13, fontWeight: '700', textAlign: 'center', color: '#294A31' },
   safeArea: {
     flex: 1,
     backgroundColor: '#F5F2EB',

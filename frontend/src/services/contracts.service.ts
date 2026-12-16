@@ -46,6 +46,7 @@ export interface BuybackProjectApplication {
   unit?: string;
   buybackPrice?: number;
   requestedQuantity: number;
+  status: 'pending' | 'accepted' | 'rejected';
   notes?: string;
   createdAt: string;
 }
@@ -127,7 +128,7 @@ class ContractsService {
 
     const { data, error } = await supabase
       .from('buyback_project_applications')
-      .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, created_at')
+      .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, status, created_at')
       .eq('farmer_id', farmerId)
       .order('created_at', { ascending: false });
     if (error) throw error;
@@ -160,7 +161,7 @@ class ContractsService {
           requested_quantity: params.requestedQuantity,
           notes: params.notes?.trim() || null,
         })
-        .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, created_at')
+        .select('id, program_id, supplier_id, farmer_id, requested_quantity, notes, status, created_at')
         .single();
 
       if (error || !data) {
@@ -195,6 +196,7 @@ class ContractsService {
         supplier_id,
         farmer_id,
         requested_quantity,
+        status,
         notes,
         created_at,
         farmer:profiles!buyback_project_applications_farmer_id_fkey(
@@ -230,6 +232,14 @@ class ContractsService {
         buybackPrice: program?.buyback_price == null ? undefined : Number(program.buyback_price),
       };
     });
+  }
+
+  async reviewProjectApplication(applicationId: string, decision: 'accepted' | 'rejected') {
+    const { error } = await supabase.rpc('review_buyback_project_application', {
+      p_application_id: applicationId,
+      p_decision: decision,
+    });
+    if (error) throw new Error(error.message);
   }
 
   subscribeToProjectApplications(supplierId: string, onUpdate: () => void) {
@@ -449,6 +459,7 @@ class ContractsService {
       supplierId: row.supplier_id,
       farmerId: row.farmer_id,
       requestedQuantity: Number(row.requested_quantity) || 0,
+      status: row.status,
       notes: row.notes || undefined,
       createdAt: row.created_at,
     };
