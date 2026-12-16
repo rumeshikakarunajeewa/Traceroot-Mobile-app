@@ -66,8 +66,7 @@ class MessagesService {
           .order('created_at', { ascending: false });
 
         if (rawErr || !rawRows) {
-          console.warn('[MessagesService] fetchConversations raw fallback error:', rawErr?.message);
-          return [];
+          throw rawErr ?? new Error('Could not load conversations.');
         }
 
         const partnerIds = Array.from(
@@ -145,7 +144,7 @@ class MessagesService {
       return Array.from(threadsMap.values());
     } catch (err) {
       console.warn('[MessagesService] fetchConversations exception:', err);
-      return [];
+      throw err;
     }
   }
 
@@ -165,8 +164,7 @@ class MessagesService {
         .order('created_at', { ascending: true });
 
       if (error || !data) {
-        console.warn('[MessagesService] fetchMessagesBetween error:', error);
-        return [];
+        throw error ?? new Error('Could not load chat history.');
       }
 
       return data
@@ -181,7 +179,7 @@ class MessagesService {
         }));
     } catch (err) {
       console.warn('[MessagesService] fetchMessagesBetween exception:', err);
-      return [];
+      throw err;
     }
   }
 

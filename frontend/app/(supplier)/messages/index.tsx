@@ -335,7 +335,7 @@ export default function SupplierMessagesScreen() {
           />
         }
       >
-        {loadError ? (
+        {loadError && threads.length === 0 ? (
           <View style={styles.emptyState}>
             <MaterialCommunityIcons name="alert-circle-outline" size={44} color="#DC2626" />
             <Text style={[styles.emptyTitle, isDark && styles.emptyTitleDark]}>

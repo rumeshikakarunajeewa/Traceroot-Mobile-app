@@ -559,7 +559,13 @@ export default function BuyerProfileScreen() {
               </View>
               <Text style={[styles.detailLabel, darkMode && styles.detailLabelDark]}>Email</Text>
             </View>
-            <Text style={[styles.detailValue, darkMode && styles.detailValueDark]}>{profile.email}</Text>
+            <Text
+              style={[styles.detailValue, darkMode && styles.detailValueDark]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {profile.email}
+            </Text>
           </View>
 
           {/* Business */}
