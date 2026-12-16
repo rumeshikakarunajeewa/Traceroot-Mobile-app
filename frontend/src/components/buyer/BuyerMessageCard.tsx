@@ -6,93 +6,118 @@ import {
   StyleSheet,
   Image,
 } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { AppAlert as Alert } from '../ui/popupQueue';
 import { BuyerMessageItem } from '../../types/buyer.types';
 import { useDarkMode } from '../../store/uiStore';
 
 interface BuyerMessageCardProps {
   message: BuyerMessageItem;
   onPress: (message: BuyerMessageItem) => void;
+  onDelete?: (message: BuyerMessageItem) => void;
 }
 
 export const BuyerMessageCard: React.FC<BuyerMessageCardProps> = ({
   message,
   onPress,
+  onDelete,
 }) => {
   const [isDark] = useDarkMode();
   const isRequest = message.tag === 'Request';
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.88}
-      onPress={() => onPress(message)}
-      style={[styles.card, isDark && styles.cardDark]}
-    >
-      {/* Left: Avatar with Unread Dot Indicator */}
-      <View style={styles.avatarWrapper}>
-        {message.avatarUrl && message.avatarUrl.trim() !== '' ? (
-          <Image
-            source={{ uri: message.avatarUrl }}
-            style={[styles.avatarImage, isDark && styles.avatarImageDark]}
-            resizeMode="cover"
-          />
-        ) : (
-          <View style={[styles.avatarFallback, isDark && styles.avatarFallbackDark]}>
-            <Text style={styles.avatarFallbackText}>
-              {(message.senderName || 'U').charAt(0).toUpperCase()}
+    <View style={[styles.card, isDark && styles.cardDark]}>
+      <TouchableOpacity
+        activeOpacity={0.88}
+        onPress={() => onPress(message)}
+        style={styles.messageContent}
+        accessibilityRole="button"
+        accessibilityLabel={`Open chat with ${message.senderName}`}
+      >
+        <View style={styles.avatarWrapper}>
+          {message.avatarUrl && message.avatarUrl.trim() !== '' ? (
+            <Image
+              source={{ uri: message.avatarUrl }}
+              style={[styles.avatarImage, isDark && styles.avatarImageDark]}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={[styles.avatarFallback, isDark && styles.avatarFallbackDark]}>
+              <Text style={styles.avatarFallbackText}>
+                {(message.senderName || 'U').charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )}
+          {message.isUnread && <View style={[styles.unreadDot, isDark && styles.unreadDotDark]} />}
+        </View>
+
+        <View style={styles.contentContainer}>
+          <View style={styles.topRow}>
+            <Text style={[styles.senderName, isDark && styles.senderNameDark]} numberOfLines={1}>
+              {message.senderName}
+            </Text>
+            <Text style={[styles.timestampText, isDark && styles.timestampTextDark]}>
+              {message.timestamp}
             </Text>
           </View>
-        )}
-        {message.isUnread && <View style={[styles.unreadDot, isDark && styles.unreadDotDark]} />}
-      </View>
 
-      {/* Right: Message Details */}
-      <View style={styles.contentContainer}>
-        {/* Row 1: Sender Name & Timestamp */}
-        <View style={styles.topRow}>
-          <Text style={[styles.senderName, isDark && styles.senderNameDark]} numberOfLines={1}>
-            {message.senderName}
-          </Text>
-          <Text style={[styles.timestampText, isDark && styles.timestampTextDark]}>
-            {message.timestamp}
-          </Text>
-        </View>
+          <View style={styles.tagsRow}>
+            <View
+              style={[
+                styles.tagPill,
+                isRequest ? styles.requestTag : [styles.noteTag, isDark && styles.noteTagDark],
+              ]}
+            >
+              <Text style={styles.tagText}>{message.tag}</Text>
+            </View>
 
-        {/* Row 2: Tag & Status Pill Badges */}
-        <View style={styles.tagsRow}>
-          {/* Tag Pill (Request vs Note) */}
-          <View
-            style={[
-              styles.tagPill,
-              isRequest ? styles.requestTag : [styles.noteTag, isDark && styles.noteTagDark],
-            ]}
-          >
-            <Text style={styles.tagText}>{message.tag}</Text>
+            <View style={styles.statusWrapper}>
+              {message.status === 'New' && <Text style={styles.newStatusText}>✨ New</Text>}
+              {message.status === 'Replied' && (
+                <Text style={[styles.repliedStatusText, isDark && styles.repliedStatusTextDark]}>
+                  ✓ Replied
+                </Text>
+              )}
+              {message.status === 'Pending' && (
+                <Text style={[styles.pendingStatusText, isDark && styles.pendingStatusTextDark]}>
+                  ⏳ Pending
+                </Text>
+              )}
+            </View>
           </View>
 
-          {/* Status Indicator (✨ New, ✓ Replied, ⏳ Pending) */}
-          <View style={styles.statusWrapper}>
-            {message.status === 'New' && (
-              <Text style={styles.newStatusText}>✨ New</Text>
-            )}
-            {message.status === 'Replied' && (
-              <Text style={[styles.repliedStatusText, isDark && styles.repliedStatusTextDark]}>
-                ✓ Replied
-              </Text>
-            )}
-            {message.status === 'Pending' && (
-              <Text style={[styles.pendingStatusText, isDark && styles.pendingStatusTextDark]}>
-                ⏳ Pending
-              </Text>
-            )}
-          </View>
+          <Text style={[styles.snippetText, isDark && styles.snippetTextDark]} numberOfLines={2}>
+            {message.snippet}
+          </Text>
         </View>
+      </TouchableOpacity>
 
-        {/* Row 3: Message Snippet */}
-        <Text style={[styles.snippetText, isDark && styles.snippetTextDark]} numberOfLines={2}>
-          {message.snippet}
-        </Text>
-      </View>
-    </TouchableOpacity>
+      {onDelete && (
+        <TouchableOpacity
+          activeOpacity={0.7}
+          style={[styles.deleteButton, isDark && styles.deleteButtonDark]}
+          onPress={() =>
+            Alert.alert(
+              'Delete chat?',
+              `This will hide your conversation with ${message.senderName} from your inbox. The other participant will still have their message history.`,
+              [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Delete', style: 'destructive', onPress: () => onDelete(message) },
+              ]
+            )
+          }
+          accessibilityRole="button"
+          accessibilityLabel={`Delete chat with ${message.senderName}`}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <MaterialCommunityIcons
+            name="trash-can-outline"
+            size={20}
+            color={isDark ? '#FCA5A5' : '#B42318'}
+          />
+        </TouchableOpacity>
+      )}
+    </View>
   );
 };
 
@@ -103,7 +128,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 12,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: '#ECE9E2',
     shadowColor: '#000',
@@ -111,6 +136,23 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 5,
     elevation: 1,
+  },
+  messageContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  deleteButton: {
+    width: 36,
+    height: 36,
+    marginLeft: 8,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+  },
+  deleteButtonDark: {
+    backgroundColor: '#3A2020',
   },
   avatarWrapper: {
     width: 52,

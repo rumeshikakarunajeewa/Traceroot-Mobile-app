@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
@@ -9,7 +10,6 @@ import {
   StatusBar,
   Platform,
   RefreshControl,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,7 +42,13 @@ export default function BuyerExploreScreen() {
   const [isDark] = useDarkMode();
   const { user } = useAuth();
   const params = useLocalSearchParams<{ search?: string; crop?: string }>();
-  const [searchQuery, setSearchQuery] = useState(params.search || params.crop || '');
+  const routeSearch = params.search || params.crop || '';
+  const [previousRouteSearch, setPreviousRouteSearch] = useState(routeSearch);
+  const [searchQuery, setSearchQuery] = useState(routeSearch);
+  if (routeSearch !== previousRouteSearch) {
+    setPreviousRouteSearch(routeSearch);
+    setSearchQuery(routeSearch);
+  }
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
   const [activeTab, setActiveTab] = useState<MarketplaceTab>('crops');
   const [listings, setListings] = useState<ProduceListing[]>([]);

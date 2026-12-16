@@ -1,3 +1,4 @@
+import { AppModal as Modal } from '@/components/ui/Popup';
 import React, { useState, useMemo, useEffect } from 'react';
 import * as Linking from 'expo-linking';
 import { verifyJourneyHashChain } from '../../../src/utils/sha256';
@@ -8,8 +9,6 @@ import {
   ScrollView,
   TouchableOpacity,
   Image,
-  Modal,
-  Alert,
   Platform,
   ActivityIndicator,
 } from 'react-native';

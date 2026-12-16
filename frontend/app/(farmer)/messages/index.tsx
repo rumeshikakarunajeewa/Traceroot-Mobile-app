@@ -20,6 +20,7 @@ import { useDarkMode } from '../../../src/store/uiStore';
 import { useAuth } from '../../../src/store/authStore';
 import { authService } from '../../../src/services/auth.service';
 import { messagesService } from '../../../src/services/messages.service';
+import { AppAlert as Alert } from '../../../src/components/ui/popupQueue';
 
 type FilterType = 'All' | 'Buyers' | 'Suppliers' | 'Unread';
 
@@ -116,6 +117,17 @@ export default function FarmerMessagesScreen() {
   const onRefresh = () => {
     setRefreshing(true);
     loadConversations();
+  };
+
+  const handleDeleteThread = async (thread: BuyerMessageItem) => {
+    if (!thread.senderId) return;
+    try {
+      await messagesService.hideConversation(thread.senderId);
+      setMessages((current) => current.filter((item) => item.senderId !== thread.senderId));
+    } catch (error) {
+      console.warn('[FarmerMessages] Failed to delete conversation:', error);
+      Alert.alert('Delete failed', 'Could not delete this chat. Please try again.');
+    }
   };
 
   const handleMessagePress = (message: BuyerMessageItem) => {
@@ -335,6 +347,7 @@ export default function FarmerMessagesScreen() {
               key={message.senderId || message.id}
               message={message}
               onPress={handleMessagePress}
+              onDelete={handleDeleteThread}
             />
           ))
         ) : (

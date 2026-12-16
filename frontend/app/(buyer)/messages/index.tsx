@@ -21,6 +21,7 @@ import { useAuth } from '../../../src/store/authStore';
 import { useLanguage } from '../../../src/i18n/languageStore';
 import { authService } from '../../../src/services/auth.service';
 import { messagesService } from '../../../src/services/messages.service';
+import { AppAlert as Alert } from '../../../src/components/ui/popupQueue';
 
 type MessageFilterTab = 'All' | 'Farmers' | 'Suppliers' | 'Unread';
 type ContactRoleTab = 'farmer' | 'supplier';
@@ -118,6 +119,17 @@ export default function BuyerMessagesScreen() {
   const onRefresh = () => {
     setRefreshing(true);
     loadConversations();
+  };
+
+  const handleDeleteThread = async (thread: BuyerMessageItem) => {
+    if (!thread.senderId) return;
+    try {
+      await messagesService.hideConversation(thread.senderId);
+      setThreads((current) => current.filter((item) => item.senderId !== thread.senderId));
+    } catch (error) {
+      console.warn('[BuyerMessages] Failed to delete conversation:', error);
+      Alert.alert('Delete failed', 'Could not delete this chat. Please try again.');
+    }
   };
 
   const openChatScreen = (chatParams: {
@@ -389,6 +401,7 @@ export default function BuyerMessagesScreen() {
               key={thread.senderId || thread.id}
               message={thread}
               onPress={handleOpenThread}
+              onDelete={handleDeleteThread}
             />
           ))
         )}

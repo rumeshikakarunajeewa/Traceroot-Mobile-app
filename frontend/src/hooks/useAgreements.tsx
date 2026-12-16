@@ -1,10 +1,10 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal, PopupCard } from '@/components/ui/Popup';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   StyleSheet,
   Text,
@@ -209,10 +209,10 @@ export function useAgreements({ role, userId, isDark, onStockChanged }: Options)
   const modal = (
     <Modal visible={!!reasonTarget} transparent animationType="fade" onRequestClose={() => setReasonTarget(null)}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
-        <View style={[styles.dialog, isDark && styles.dialogDark]}>
+        <PopupCard compact tone="warning" dark={!!isDark}>
           <View style={styles.dialogHeader}>
             <Text style={[styles.dialogTitle, isDark && styles.textDark]}>{isCancellation ? 'Request cancellation' : 'Reject request'}</Text>
-            <TouchableOpacity onPress={() => setReasonTarget(null)} accessibilityLabel="Close">
+            <TouchableOpacity style={styles.close} hitSlop={10} onPress={() => setReasonTarget(null)} accessibilityLabel="Close">
               <Feather name="x" size={20} color={isDark ? '#E5EFE7' : '#203E26'} />
             </TouchableOpacity>
           </View>
@@ -248,7 +248,7 @@ export function useAgreements({ role, userId, isDark, onStockChanged }: Options)
           <TouchableOpacity style={styles.rejectBtn} disabled={!!busyId} onPress={() => void submitReason()}>
             <Text style={styles.rejectBtnText}>{busyId ? 'Sending...' : isCancellation ? 'Send to admin' : 'Reject request'}</Text>
           </TouchableOpacity>
-        </View>
+        </PopupCard>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -257,12 +257,11 @@ export function useAgreements({ role, userId, isDark, onStockChanged }: Options)
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
-  dialog: { backgroundColor: '#FBF9F4', borderRadius: 22, padding: 18 },
-  dialogDark: { backgroundColor: '#111D14' },
-  dialogHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  dialogTitle: { fontSize: 18, fontWeight: '800', color: '#1C3723' },
-  dialogText: { fontSize: 13, color: '#5A6E5D', lineHeight: 19, marginTop: 6 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(6, 22, 18, 0.62)', justifyContent: 'center', padding: 20 },
+  close: { position: 'absolute', right: 0, top: 2 },
+  dialogHeader: { alignItems: 'center', paddingHorizontal: 24 },
+  dialogTitle: { textAlign: 'center', fontSize: 20, fontWeight: '800', color: '#1C3723' },
+  dialogText: { textAlign: 'center', fontSize: 14, color: '#5A6E5D', lineHeight: 19, marginTop: 6 },
   reasonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   reasonChip: {
     paddingHorizontal: 10,

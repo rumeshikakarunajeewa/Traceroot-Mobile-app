@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React from 'react';
 import {
   View,
@@ -7,7 +8,6 @@ import {
   ImageBackground,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';

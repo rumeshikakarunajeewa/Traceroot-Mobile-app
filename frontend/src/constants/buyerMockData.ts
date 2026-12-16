@@ -76,6 +76,13 @@ export const mockQuickActions: QuickActionItem[] = [
     isActive: false,
     route: "/(buyer)/orders",
   },
+  {
+    id: "5",
+    title: "My Agreements",
+    iconName: "file-document-outline",
+    isActive: false,
+    route: "/(buyer)/agreements",
+  },
 ];
 
 export const mockProduceListings: ProduceListing[] = [

@@ -1,9 +1,9 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal, PopupCard } from '@/components/ui/Popup';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -318,7 +318,7 @@ export default function AdminCancellationsScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => !submitting && setDecision(null)} />
           {decision && (
-            <View style={[styles.sheet, { backgroundColor: card }]}>
+            <PopupCard compact tone="warning" dark={!!isDark}>
               <Text style={[styles.sheetTitle, { color: main }]}>
                 {decision.kind === 'approve' ? 'Approve cancellation?' : 'Reject cancellation?'}
               </Text>
@@ -369,7 +369,7 @@ export default function AdminCancellationsScreen() {
                   )}
                 </TouchableOpacity>
               </View>
-            </View>
+            </PopupCard>
           )}
         </KeyboardAvoidingView>
       </Modal>
@@ -450,9 +450,8 @@ const styles = StyleSheet.create({
   approveBtn: { backgroundColor: '#1E3523', borderColor: '#1E3523' },
   dangerBtn: { backgroundColor: '#B91C1C', borderColor: '#B91C1C' },
   actionText: { fontSize: 13, fontWeight: '700' },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
-  sheet: { borderRadius: 20, padding: 18 },
-  sheetTitle: { fontSize: 18, fontWeight: '800', marginBottom: 6 },
-  sheetText: { fontSize: 13, lineHeight: 19, marginBottom: 12 },
+  overlay: { flex: 1, backgroundColor: 'rgba(6, 22, 18, 0.62)', justifyContent: 'center', padding: 20 },
+  sheetTitle: { textAlign: 'center', fontSize: 20, fontWeight: '800', marginBottom: 6 },
+  sheetText: { textAlign: 'center', fontSize: 14, lineHeight: 21, marginBottom: 12 },
   input: { minHeight: 90, borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 14, textAlignVertical: 'top' },
 });

@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,7 +12,6 @@ import {
   TouchableOpacity,
   View,
   TextInput,
-  Alert,
   ActivityIndicator,
   ScrollView,
   Image,
