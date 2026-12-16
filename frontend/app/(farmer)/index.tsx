@@ -775,21 +775,24 @@ export default function FarmerHomeScreen() {
           {/* Horizontal Snapping Field Cards List */}
           <ScrollView
             horizontal
+            pagingEnabled
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalFieldsContainer}
-            snapToInterval={230}
             decelerationRate="fast"
           >
             {filteredFields.map((field) => (
-              <FieldCard
+              <View
                 key={field.id}
-                field={field}
-                onPress={() => handleNavigateToJourney(field)}
-                onChangePhotoPress={() => handleOpenPhotoModal(field)}
-                onBookmarkPress={() => {
-                  Alert.alert('Bookmark', `${field.cropName} (${field.plotName}) bookmarked!`);
-                }}
-              />
+                style={{ width: Dimensions.get('window').width - 40 }}
+              >
+                <FieldCard
+                  field={field}
+                  onPress={() => handleNavigateToJourney(field)}
+                  onChangePhotoPress={() => handleOpenPhotoModal(field)}
+                  onBookmarkPress={() => {
+                    Alert.alert('Bookmark', `${field.cropName} (${field.plotName}) bookmarked!`);
+                  }}
+                />
+              </View>
             ))}
 
             {/* "Add Field" Card at end of horizontal row */}
