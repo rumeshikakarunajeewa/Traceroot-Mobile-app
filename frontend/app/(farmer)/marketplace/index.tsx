@@ -507,6 +507,35 @@ export default function FarmerMarketplaceScreen() {
           </View>
         </View>
 
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Review buyer contract farming agreements"
+          accessibilityHint="Open buyer offers to agree on crop quantity, price, and delivery terms"
+          activeOpacity={0.88}
+          onPress={() => router.push('/(farmer)/buybacks?tab=agreements')}
+          style={[styles.contractFarmingCard, isDark && styles.cardDark]}
+        >
+          <View style={[styles.contractFarmingIcon, isDark && styles.contractFarmingIconDark]}>
+            <MaterialCommunityIcons
+              name="handshake-outline"
+              size={22}
+              color={isDark ? '#4ADE80' : '#255D35'}
+            />
+          </View>
+          <View style={styles.contractFarmingCopy}>
+            <Text style={[styles.contractFarmingTitle, isDark && styles.textDark]}>
+              Contract farming
+            </Text>
+            <Text style={[styles.contractFarmingDescription, isDark && styles.mutedDark]}>
+              Agree on crop quantity, price, and delivery with buyers before harvest.
+            </Text>
+            <Text style={[styles.contractFarmingLink, isDark && styles.accentDark]}>
+              Review buyer agreements
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={20} color={isDark ? '#98B39B' : '#5D7A65'} />
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.publishBtn} onPress={() => openCreateForm()} activeOpacity={0.88}>
           <MaterialCommunityIcons name="storefront-outline" size={20} color="#FFFFFF" />
           <Text style={styles.publishBtnText}>Publish a product</Text>
@@ -824,7 +853,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 22, fontWeight: '700', color: '#1C3723', fontFamily: SERIF_FONT },
   headerSubtitle: { fontSize: 12.5, color: '#6B7E6F', marginTop: 1 },
 
-  scrollContent: { paddingHorizontal: 18, paddingBottom: 40 },
+  scrollContent: { paddingHorizontal: 18, paddingBottom: 110 },
 
   summary: {
     flexDirection: 'row',
@@ -844,6 +873,31 @@ const styles = StyleSheet.create({
   summaryLabel: { fontSize: 10.5, color: '#6B7E6F', marginTop: 2, fontWeight: '600', textAlign: 'center' },
   summaryDivider: { width: 1, height: 28, backgroundColor: '#ECE7DC' },
   summaryDividerDark: { backgroundColor: '#253B2A' },
+
+  contractFarmingCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#F7FBF7',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#DDE9DE',
+    padding: 14,
+    marginBottom: 14,
+  },
+  contractFarmingIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#E7F3E8',
+  },
+  contractFarmingIconDark: { backgroundColor: '#203324' },
+  contractFarmingCopy: { flex: 1, gap: 3 },
+  contractFarmingTitle: { fontSize: 14, fontWeight: '800', color: '#1C3723' },
+  contractFarmingDescription: { fontSize: 11.5, color: '#6B7E6F', lineHeight: 16 },
+  contractFarmingLink: { fontSize: 12, fontWeight: '700', color: '#1E462C', marginTop: 3 },
 
   publishBtn: {
     flexDirection: 'row',

@@ -75,7 +75,6 @@ export default function SupplierLayout() {
         }}
       />
       <Tabs.Screen name="buyback/new" />
-      <Tabs.Screen name="buyback/[id]" />
       <Tabs.Screen name="farmers/index" />
     </Tabs>
   );

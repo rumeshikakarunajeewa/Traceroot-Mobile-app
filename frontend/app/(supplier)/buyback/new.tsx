@@ -88,7 +88,7 @@ export default function CreateBuybackProgramScreen() {
   const [farmerSlots, setFarmerSlots] = useState('');
   const [formErrors, setFormErrors] = useState<ProgramFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // A published program with an accepted agreement can only be cancelled with admin approval.
+  // A published program with farmer commitments can only be cancelled with admin approval.
   const [programStarted, setProgramStarted] = useState(false);
   const [programRequest, setProgramRequest] = useState<CancellationRequest | undefined>();
 
@@ -112,13 +112,13 @@ export default function CreateBuybackProgramScreen() {
   useEffect(() => {
     const t = setTimeout(() => void loadCancellationState(), 0);
     const unsubscribeRequests = cancellationService.subscribe(() => void loadCancellationState());
-    const unsubscribeAgreements = userId
+    const unsubscribeProgramActivity = userId
       ? contractsService.subscribeToBuybacks(userId, () => void loadCancellationState())
       : () => {};
     return () => {
       clearTimeout(t);
       unsubscribeRequests();
-      unsubscribeAgreements();
+      unsubscribeProgramActivity();
     };
   }, [loadCancellationState, userId]);
 
@@ -391,7 +391,7 @@ export default function CreateBuybackProgramScreen() {
 
             <View style={styles.headerTitleBlock}>
               <Text style={[styles.eyebrowText, isDark && styles.eyebrowTextDark]}>
-                {editingProgram ? `Editing ${editingProgram.programCode}` : 'New contract'}
+                {editingProgram ? `Editing ${editingProgram.programCode}` : 'New Buy-Back Project'}
               </Text>
               <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
                 {editingProgram ? 'Edit Buy-Back' : 'Create Buy-Back'}
@@ -665,7 +665,7 @@ export default function CreateBuybackProgramScreen() {
                     request={programRequest}
                     currentUserId={userId}
                     isDark={isDark}
-                    approvalNote="If approved, the program is closed and every open agreement under it is cancelled."
+                    approvalNote="If approved, the project is closed and active farmer commitments are ended."
                     onChanged={() => void loadCancellationState()}
                   />
                 )}
