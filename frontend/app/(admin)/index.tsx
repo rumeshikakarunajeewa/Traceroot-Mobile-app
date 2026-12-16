@@ -297,7 +297,7 @@ export default function AdminOverviewScreen() {
               </Text>
             </View>
 
-            {/* Card 3: Contracts Active */}
+            {/* Card 3: Active Projects */}
             <View
               style={[
                 styles.activityCard,
@@ -308,10 +308,10 @@ export default function AdminOverviewScreen() {
                 <MaterialCommunityIcons name="shield-check-outline" size={18} color="#9C7752" />
               </View>
               <Text style={[styles.activityNumber, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                {formatCount(stats?.activeContracts)}
+                {formatCount(stats?.activeProjects)}
               </Text>
               <Text style={[styles.activityLabel, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                Contracts Active
+                Active Projects
               </Text>
             </View>
 
