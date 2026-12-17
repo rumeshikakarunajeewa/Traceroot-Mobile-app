@@ -22,6 +22,7 @@ import { useDarkMode } from '../../../src/store/uiStore';
 import { FieldItem, RecentRecordItem } from '../../../src/types/farmer.types';
 import { stageIndex } from '../../../src/utils/stageHelpers';
 import { resolveCultivationPhotoUrl } from '../../../src/services/storage.service';
+import { traceQrService, TraceQrRequest } from '../../../src/services/traceQr.service';
 
 export default function TraceabilityTimelineScreen() {
   const insets = useSafeAreaInsets();
@@ -66,6 +67,26 @@ export default function TraceabilityTimelineScreen() {
       syncFarmerRecords(crop.id).catch(() => { });
     }
   }, [crop?.id, syncFarmerRecords]);
+
+  // QR codes need admin approval before they can be shown or shared.
+  const [qrRequest, setQrRequest] = useState<TraceQrRequest | null>(null);
+  const [qrRequestLoading, setQrRequestLoading] = useState(false);
+  const [qrRequestError, setQrRequestError] = useState<string | null>(null);
+  const qrApproved = qrRequest?.status === 'approved';
+
+  const openQrModal = () => {
+    setQrModalVisible(true);
+    if (!crop?.id) return;
+    const harvestId = crop.id;
+    setQrRequest(null);
+    setQrRequestLoading(true);
+    setQrRequestError(null);
+    traceQrService
+      .getLatestRequest(harvestId)
+      .then(setQrRequest)
+      .catch((err: Error) => setQrRequestError(err.message))
+      .finally(() => setQrRequestLoading(false));
+  };
 
   const openRecordDetail = (rec: RecentRecordItem) => {
     setSelectedRecordForDetail(rec);
@@ -117,6 +138,19 @@ export default function TraceabilityTimelineScreen() {
     const baseUrl = (process.env.EXPO_PUBLIC_APP_URL || 'https://traceroot.app').replace(/\/$/, '');
     return `${baseUrl}/trace/${crop.id}`;
   }, [crop]);
+
+  const requestQrApproval = async () => {
+    if (!crop?.id || !qrReportUrl) return;
+    setQrRequestLoading(true);
+    setQrRequestError(null);
+    try {
+      setQrRequest(await traceQrService.requestApproval(crop.id, qrReportUrl));
+    } catch (err: any) {
+      setQrRequestError(err?.message || 'Could not send the request. Try again.');
+    } finally {
+      setQrRequestLoading(false);
+    }
+  };
 
   // Count photos
   const photoRecordsCount = useMemo(() => {
@@ -557,7 +591,7 @@ export default function TraceabilityTimelineScreen() {
           <TouchableOpacity
             style={styles.generateQrBtn}
             activeOpacity={0.88}
-            onPress={() => setQrModalVisible(true)}
+            onPress={openQrModal}
           >
             <Feather name="camera" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
             <Text style={styles.generateQrBtnText}>Generate QR Traceability Card</Text>
@@ -606,7 +640,9 @@ export default function TraceabilityTimelineScreen() {
                 {/* Visual QR Code Display */}
                 <View style={styles.qrGraphicContainer}>
                   <View style={[styles.qrBox, { backgroundColor: '#FFFFFF', padding: 8 }]}>
-                    {qrReportUrl ? (
+                    {qrRequestLoading ? (
+                      <ActivityIndicator color="#163820" />
+                    ) : qrApproved && qrReportUrl ? (
                       <Image
                         source={{
                           uri: `https://api.qrserver.com/v1/create-qr-code/?size=320x320&ecc=M&margin=8&color=163820&bgcolor=FFFFFF&data=${encodeURIComponent(qrReportUrl)}`,
@@ -615,10 +651,39 @@ export default function TraceabilityTimelineScreen() {
                         resizeMode="contain"
                       />
                     ) : (
-                      <MaterialCommunityIcons name="qrcode-scan" size={130} color="#163820" />
+                      <MaterialCommunityIcons name="qrcode-remove" size={110} color="#9DB3A3" />
                     )}
                   </View>
-                  <Text style={styles.qrScanPrompt}>Scan to verify full immutable audit history</Text>
+                  {qrApproved ? (
+                    <Text style={styles.qrScanPrompt}>Scan to verify full immutable audit history</Text>
+                  ) : (
+                    <View style={styles.qrApprovalBox}>
+                      <Text style={styles.qrApprovalTitle}>
+                        {qrRequest?.status === 'pending'
+                          ? `Waiting for admin approval (${qrRequest.requestCode})`
+                          : qrRequest?.status === 'rejected'
+                            ? 'Your QR request was rejected'
+                            : qrRequest?.status === 'revoked'
+                              ? 'This QR code was revoked by an admin'
+                              : 'QR codes are approved by a TraceRoot admin before you can share them'}
+                      </Text>
+                      {qrRequest?.adminNotes && qrRequest.status !== 'pending' ? (
+                        <Text style={styles.qrApprovalNote}>Reason: {qrRequest.adminNotes}</Text>
+                      ) : null}
+                      {qrRequestError ? <Text style={styles.qrApprovalError}>{qrRequestError}</Text> : null}
+                      {!qrRequestLoading && qrRequest?.status !== 'pending' ? (
+                        <TouchableOpacity
+                          style={styles.qrApprovalBtn}
+                          activeOpacity={0.85}
+                          onPress={requestQrApproval}
+                        >
+                          <Text style={styles.qrApprovalBtnText}>
+                            {qrRequest ? 'Request approval again' : 'Request QR approval'}
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  )}
                 </View>
 
                 {/* Cryptographic Hash Verification */}
@@ -638,8 +703,9 @@ export default function TraceabilityTimelineScreen() {
               {/* Modal Buttons */}
               <View style={styles.qrModalActionsRow}>
                 <TouchableOpacity
-                  style={styles.shareBtn}
+                  style={[styles.shareBtn, !qrApproved && { opacity: 0.45 }]}
                   activeOpacity={0.85}
+                  disabled={!qrApproved}
                   onPress={() => {
                     setQrModalVisible(false);
                     if (crop?.id) {
@@ -1353,6 +1419,41 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: '#55725E',
     marginTop: 8,
+  },
+  qrApprovalBox: {
+    marginTop: 10,
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+  qrApprovalTitle: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#1E3E26',
+    textAlign: 'center',
+  },
+  qrApprovalNote: {
+    fontSize: 11.5,
+    color: '#7A4A12',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  qrApprovalError: {
+    fontSize: 11.5,
+    color: '#B42318',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  qrApprovalBtn: {
+    marginTop: 8,
+    backgroundColor: '#2D6A4F',
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 12,
+  },
+  qrApprovalBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
   certHashBox: {
     flexDirection: 'row',
