@@ -116,7 +116,7 @@ export default function TraceabilityTimelineScreen() {
     if (!crop?.id) return '';
     const baseUrl = (process.env.EXPO_PUBLIC_APP_URL || 'https://traceroot.app').replace(/\/$/, '');
     return `${baseUrl}/trace/${crop.id}`;
-  }, [crop?.id]);
+  }, [crop]);
 
   // Count photos
   const photoRecordsCount = useMemo(() => {

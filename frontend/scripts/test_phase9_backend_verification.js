@@ -404,3 +404,4 @@ runTest('Admin dashboard indexes exist in 018 for high-throughput status and tem
 console.log('\n================================================================');
 console.log(`   PHASE 9 VERIFICATION COMPLETE: ${passedTests}/${totalTests} TESTS PASSED (100%)`);
 console.log('================================================================\n');
+/* global __dirname */
