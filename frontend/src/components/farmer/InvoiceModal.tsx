@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   View,
@@ -6,11 +6,11 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Share,
   Alert,
 } from 'react-native';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Order } from '../../lib/api/orders';
+import { shareOrderInvoice } from '../../services/orderInvoice.service';
 
 interface InvoiceModalProps {
   visible: boolean;
@@ -19,7 +19,8 @@ interface InvoiceModalProps {
 }
 
 export default function InvoiceModal({ visible, order, onClose }: InvoiceModalProps) {
-  const invoiceNumber = order.invoice_number || `INV-2026-${order.id.replace(/[^0-9]/g, '') || '001'}`;
+  const [isSharing, setIsSharing] = useState(false);
+  const invoiceNumber = order.invoice_number || `INV-${order.id}`;
   const issueDate = new Date(order.created_at).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
@@ -27,13 +28,27 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
   });
 
   const handleShare = async () => {
+    if (isSharing) return;
+    setIsSharing(true);
     try {
-      await Share.share({
-        title: `Invoice ${invoiceNumber}`,
-        message: `TraceRoot Organic Food Traceability - Invoice ${invoiceNumber}\nBuyer: ${order.buyer_name}\nCrop: ${order.crop_name} (${order.quantity} ${order.unit})\nTotal Amount: LKR ${order.total_price.toLocaleString()}\nStatus: ${order.status.toUpperCase()}`,
+      await shareOrderInvoice({
+        invoiceNumber,
+        orderNumber: order.id,
+        issueDate,
+        buyerName: order.buyer_name,
+        farmerName: 'TraceRoot farmer',
+        cropName: order.crop_name,
+        quantity: order.quantity,
+        unit: order.unit,
+        unitPrice: order.unit_price,
+        total: order.total_price,
+        status: order.status,
+        batch: order.linked_crop_batch,
       });
     } catch {
-      Alert.alert('Notice', 'Unable to open share sheet.');
+      Alert.alert('Invoice unavailable', 'Could not generate or share the PDF. Please try again.');
+    } finally {
+      setIsSharing(false);
     }
   };
 
@@ -69,15 +84,13 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
               <View style={styles.entityCol}>
                 <Text style={styles.entityLabel}>BILLED TO (BUYER)</Text>
                 <Text style={styles.entityName}>{order.buyer_name}</Text>
-                <Text style={styles.entitySub}>{order.buyer_verified ? 'Verified Organic Buyer' : 'Buyer'}</Text>
-                <Text style={styles.entitySub}>Western Province, LK</Text>
+                <Text style={styles.entitySub}>{order.buyer_verified ? 'Verified buyer' : 'Buyer'}</Text>
               </View>
 
               <View style={styles.entityColRight}>
                 <Text style={styles.entityLabel}>PRODUCER (FARMER)</Text>
-                <Text style={styles.entityName}>Organic Farm Batch</Text>
+                <Text style={styles.entityName}>TraceRoot farmer</Text>
                 <Text style={styles.entitySub}>{order.linked_crop_batch || `${order.crop_name} Field`}</Text>
-                <Text style={styles.entitySub}>Verified Producer #TR-442</Text>
               </View>
             </View>
 
@@ -94,8 +107,8 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
 
               <View style={styles.tableRow}>
                 <View style={styles.colDesc}>
-                  <Text style={styles.itemName}>Certified Organic {order.crop_name}</Text>
-                  <Text style={styles.itemBatch}>{order.linked_crop_batch || 'Harvest Lot #1'}</Text>
+                  <Text style={styles.itemName}>{order.crop_name}</Text>
+                  {order.linked_crop_batch ? <Text style={styles.itemBatch}>{order.linked_crop_batch}</Text> : null}
                 </View>
                 <Text style={[styles.tableColText, styles.colQty]}>
                   {order.quantity} {order.unit}
@@ -114,16 +127,6 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
               <View style={styles.totalLine}>
                 <Text style={styles.totalLineLabel}>Subtotal</Text>
                 <Text style={styles.totalLineValue}>LKR {order.total_price.toLocaleString()}</Text>
-              </View>
-
-              <View style={styles.totalLine}>
-                <Text style={styles.totalLineLabel}>TraceRoot Traceability Fee</Text>
-                <Text style={styles.totalLineFree}>LKR 0 (Free)</Text>
-              </View>
-
-              <View style={styles.totalLine}>
-                <Text style={styles.totalLineLabel}>Packaging & Quality Check</Text>
-                <Text style={styles.totalLineFree}>Included</Text>
               </View>
 
               <View style={styles.grandTotalDivider} />
@@ -145,7 +148,7 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
                 </Text>
               </View>
               <Text style={styles.stampNotice}>
-                Payment will be settled directly to your connected bank account upon delivery verification.
+                Bill details reflect the order recorded in TraceRoot when this PDF was generated.
               </Text>
             </View>
           </ScrollView>
@@ -154,7 +157,7 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
           <View style={styles.modalFooter}>
             <TouchableOpacity style={styles.shareBtn} onPress={handleShare} activeOpacity={0.85}>
               <Feather name="share-2" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.shareBtnText}>Share Invoice</Text>
+              <Text style={styles.shareBtnText}>{isSharing ? 'Preparing PDF…' : 'Share PDF Bill'}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.doneBtn} onPress={onClose} activeOpacity={0.85}>
