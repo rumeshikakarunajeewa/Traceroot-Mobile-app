@@ -1,7 +1,7 @@
 export const ADMIN_CONFIG = {
   username: 'admin',
   email: 'admin@traceroot.com',
-  password: 'Admin@123',
+  password: 'Admin@1234',
 };
 
 /**

@@ -57,7 +57,7 @@ npm install
 npm run create-admin -- --email you@example.com --name "Your Name" --role super_admin
 ```
 
-The script asks for nothing interactively. Pass `--password "..."` or set `ADMIN_PASSWORD`; the password needs 10+ characters with letters and numbers. Other flags:
+The script asks for nothing interactively. It defaults to `admin@traceroot.com` and `Admin@1234`; pass `--email`, `--name`, `--password`, or set `ADMIN_EMAIL` / `ADMIN_PASSWORD` to override them. The password needs 10+ characters with letters and numbers. Other flags:
 
 - `--actor-email`: picks a different admin profile to act as.
 - `--reset`: updates an existing account's password and role and signs it out everywhere.

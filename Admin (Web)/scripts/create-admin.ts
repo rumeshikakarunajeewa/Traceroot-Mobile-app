@@ -28,10 +28,10 @@ function fail(message: string): never {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const email = String(args.email ?? "").trim().toLowerCase();
-  const name = String(args.name ?? "").trim();
+  const email = String(args.email ?? process.env.ADMIN_EMAIL ?? "admin@traceroot.com").trim().toLowerCase();
+  const name = String(args.name ?? "TraceRoot Admin").trim();
   const role = String(args.role ?? "super_admin");
-  const password = String(args.password ?? process.env.ADMIN_PASSWORD ?? "");
+  const password = String(args.password ?? process.env.ADMIN_PASSWORD ?? "Admin@1234");
   const actorEmail = String(args["actor-email"] ?? "admin@traceroot.com").trim().toLowerCase();
   const reset = Boolean(args.reset);
 
