@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
@@ -8,7 +9,6 @@ import {
   Image,
   ImageBackground,
   Linking,
-  Alert,
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

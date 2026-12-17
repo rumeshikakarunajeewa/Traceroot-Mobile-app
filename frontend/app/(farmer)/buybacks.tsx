@@ -1,13 +1,13 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
-  Modal,
   Platform,
   StyleSheet,
   Text,
@@ -253,7 +253,7 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
                 ) : null}
                 {item.projectStatus ? (
                   <Text style={detail}>
-                    Project status · {item.projectStatus === 'active' ? 'Active' : item.projectStatus === 'closed' ? 'Closed' : 'Draft'}
+                    {`${application.status === 'accepted' ? 'Accepted' : application.status === 'rejected' ? 'Rejected' : 'Pending review'} · ${application.requestedQuantity} ${item.unit} requested`}
                   </Text>
                 ) : null}
                 <Text style={detail}>

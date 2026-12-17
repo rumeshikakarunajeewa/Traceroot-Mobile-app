@@ -1,3 +1,5 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -5,10 +7,8 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   RefreshControl,
   ScrollView,
@@ -88,7 +88,7 @@ export default function FarmerMarketplaceScreen() {
   const [section, setSection] = useState<Section>(
     params.section === 'agreements' ? 'agreements' : 'listings'
   );
-  const [listings, setListings] = useState<FarmerListing[]>([]);
+  const [allListings, setListings] = useState<FarmerListing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -113,6 +113,11 @@ export default function FarmerMarketplaceScreen() {
 
   // Only crops that exist in the database can be listed
   const listableCrops = useMemo(() => fields.filter((f) => UUID_REGEX.test(f.id)), [fields]);
+  const agreementMode = section === 'agreements';
+  const listings = useMemo(
+    () => allListings.filter((listing) => listing.agreementOnly === agreementMode),
+    [allListings, agreementMode]
+  );
   const liveHarvestIds = useMemo(
     () => new Set(listings.filter((l) => l.isActive).map((l) => l.harvestId)),
     [listings]
@@ -220,20 +225,6 @@ export default function FarmerMarketplaceScreen() {
     [listableCrops, liveHarvestIds]
   );
 
-  // Opened from a crop page with ?harvestId=…
-  useEffect(() => {
-    const target = params.harvestId;
-    if (!target || isLoading || openedFromParam.current === target) return;
-    openedFromParam.current = target;
-    const existing = listings.find((l) => l.harvestId === target && l.isActive);
-    if (existing) {
-      openEditForm(existing);
-    } else {
-      openCreateForm(target);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.harvestId, isLoading, listings]);
-
   const openEditForm = (listing: FarmerListing) => {
     setEditingListing(listing);
     setHarvestId(listing.harvestId);
@@ -248,6 +239,19 @@ export default function FarmerMarketplaceScreen() {
     setFormErrors({});
     setFormVisible(true);
   };
+
+  // Opened from a crop page with ?harvestId=…
+  useFocusEffect(useCallback(() => {
+    const target = params.harvestId;
+    if (!target || isLoading || openedFromParam.current === target) return;
+    openedFromParam.current = target;
+    const existing = listings.find((l) => l.harvestId === target && l.isActive);
+    if (existing) {
+      openEditForm(existing);
+    } else {
+      openCreateForm(target);
+    }
+  }, [params.harvestId, isLoading, listings, openCreateForm]));
 
   const clearError = (field: FormField) =>
     setFormErrors((prev) => {
@@ -287,7 +291,7 @@ export default function FarmerMarketplaceScreen() {
     if (t.length < 2 || t.length > 80) errors.title = 'Title must be 2-80 characters.';
 
     const price = pricePerUnit.trim();
-    if (!DECIMAL_REGEX.test(price) || Number(price) <= 0 || Number(price) > 1000000) {
+    if (!agreementMode && (!DECIMAL_REGEX.test(price) || Number(price) <= 0 || Number(price) > 1000000)) {
       errors.pricePerUnit = 'Enter a price between 0.01 and 1,000,000 LKR.';
     }
     const qty = availableQty.trim();
@@ -322,6 +326,7 @@ export default function FarmerMarketplaceScreen() {
         title: title.trim(),
         description: description.trim() || undefined,
         category,
+        agreementOnly: agreementMode,
         pricePerUnit: Number(pricePerUnit),
         unit,
         availableQty: Number(availableQty),
@@ -345,6 +350,7 @@ export default function FarmerMarketplaceScreen() {
       if (!editingListing) {
         Alert.alert(
           'Published to marketplace',
+          agreementMode ? `${result.data.title} is now available for long-term agreements.` :
           `${result.data.title} is now visible to buyers at LKR ${formatNumber(result.data.pricePerUnit)}/${result.data.unit}.`
         );
       }
@@ -427,10 +433,10 @@ export default function FarmerMarketplaceScreen() {
             <Text style={[styles.cardMeta, isDark && styles.mutedDark]} numberOfLines={1}>
               {listing.cropName} · {listing.category}
             </Text>
-            <Text style={[styles.cardPrice, isDark && styles.accentDark]}>
+            {!listing.agreementOnly && <Text style={[styles.cardPrice, isDark && styles.accentDark]}>
               LKR {formatNumber(listing.pricePerUnit)}
               <Text style={[styles.cardPriceUnit, isDark && styles.mutedDark]}> / {listing.unit}</Text>
-            </Text>
+            </Text>}
             <Text style={[styles.cardStock, isDark && styles.mutedDark]}>
               {soldOut ? 'No stock left' : `${formatNumber(listing.availableQty)} ${listing.unit} available`}
             </Text>
@@ -556,10 +562,15 @@ export default function FarmerMarketplaceScreen() {
           <>
             <View style={[styles.notice, styles.agreementIntro, isDark && styles.noticeDark]}>
               <Text style={[styles.noticeText, isDark && styles.mutedDark]}>
-                Buyers request a fixed quantity, price and delivery date from your live listings. Accept to reserve the
-                stock, deliver, and the buyer confirms to complete.
+                Only crops you add here appear in Long-term Agreements. Set aside a separate quantity for
+                agreements so you don&apos;t offer the same stock for sale twice.
               </Text>
             </View>
+            <TouchableOpacity style={styles.publishBtn} onPress={() => openCreateForm()}>
+              <Text style={styles.publishBtnText}>Add crop to long-term agreements</Text>
+            </TouchableOpacity>
+            {loadError ? <Text style={styles.error}>{loadError}</Text> : null}
+            {listings.map(renderListing)}
             <AgreementsList
               role="farmer"
               agreements={agreementsState.agreements}
@@ -596,35 +607,6 @@ export default function FarmerMarketplaceScreen() {
             <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Live stock value</Text>
           </View>
         </View>
-
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Browse supplier buyback projects"
-          accessibilityHint="View project prices and apply to a supplier"
-          activeOpacity={0.88}
-          onPress={() => router.push('/(farmer)/buybacks')}
-          style={[styles.contractFarmingCard, isDark && styles.cardDark]}
-        >
-          <View style={[styles.contractFarmingIcon, isDark && styles.contractFarmingIconDark]}>
-            <MaterialCommunityIcons
-              name="handshake-outline"
-              size={22}
-              color={isDark ? '#4ADE80' : '#255D35'}
-            />
-          </View>
-          <View style={styles.contractFarmingCopy}>
-            <Text style={[styles.contractFarmingTitle, isDark && styles.textDark]}>
-              Buyback projects
-            </Text>
-            <Text style={[styles.contractFarmingDescription, isDark && styles.mutedDark]}>
-              Browse supplier projects and apply for the quantity you can grow.
-            </Text>
-            <Text style={[styles.contractFarmingLink, isDark && styles.accentDark]}>
-              View projects
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={20} color={isDark ? '#98B39B' : '#5D7A65'} />
-        </TouchableOpacity>
 
         <TouchableOpacity style={styles.publishBtn} onPress={() => openCreateForm()} activeOpacity={0.88}>
           <MaterialCommunityIcons name="storefront-outline" size={20} color="#FFFFFF" />
@@ -696,7 +678,7 @@ export default function FarmerMarketplaceScreen() {
           <View style={[styles.sheet, isDark && styles.sheetDark]}>
             <View style={styles.sheetHeader}>
               <Text style={[styles.sheetTitle, isDark && styles.textDark]}>
-                {editingListing ? 'Edit listing' : 'Publish to marketplace'}
+                {editingListing ? 'Edit listing' : agreementMode ? 'Add agreement crop' : 'Publish to marketplace'}
               </Text>
               <TouchableOpacity onPress={() => setFormVisible(false)} accessibilityLabel="Close">
                 <Feather name="x" size={22} color={isDark ? '#E5EFE7' : '#203E26'} />
@@ -842,7 +824,7 @@ export default function FarmerMarketplaceScreen() {
 
               {/* Price + quantity */}
               <View style={styles.twoCol}>
-                <View style={{ flex: 1 }}>
+                {!agreementMode && <View style={{ flex: 1 }}>
                   <Text style={[styles.label, isDark && styles.mutedDark]}>Price (LKR / {unit})</Text>
                   <TextInput
                     value={pricePerUnit}
@@ -855,7 +837,7 @@ export default function FarmerMarketplaceScreen() {
                     placeholderTextColor="#9AA89C"
                     style={[styles.input, isDark && styles.inputDark, formErrors.pricePerUnit && styles.inputError]}
                   />
-                </View>
+                </View>}
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.label, isDark && styles.mutedDark]}>Available ({unit})</Text>
                   <TextInput
@@ -896,7 +878,7 @@ export default function FarmerMarketplaceScreen() {
               <Text style={[styles.counter, isDark && styles.mutedDark]}>{description.length}/500</Text>
               {formErrors.description ? <Text style={styles.error}>{formErrors.description}</Text> : null}
 
-              {pricePerUnit && availableQty && Number(pricePerUnit) > 0 && Number(availableQty) > 0 ? (
+              {!agreementMode && pricePerUnit && availableQty && Number(pricePerUnit) > 0 && Number(availableQty) > 0 ? (
                 <View style={[styles.notice, isDark && styles.noticeDark]}>
                   <Text style={[styles.noticeText, isDark && styles.mutedDark]}>
                     Buyers will see {formatNumber(Number(availableQty))} {unit} at LKR{' '}
@@ -1002,30 +984,6 @@ const styles = StyleSheet.create({
   summaryDivider: { width: 1, height: 28, backgroundColor: '#ECE7DC' },
   summaryDividerDark: { backgroundColor: '#253B2A' },
 
-  contractFarmingCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#F7FBF7',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#DDE9DE',
-    padding: 14,
-    marginBottom: 14,
-  },
-  contractFarmingIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#E7F3E8',
-  },
-  contractFarmingIconDark: { backgroundColor: '#203324' },
-  contractFarmingCopy: { flex: 1, gap: 3 },
-  contractFarmingTitle: { fontSize: 14, fontWeight: '800', color: '#1C3723' },
-  contractFarmingDescription: { fontSize: 11.5, color: '#6B7E6F', lineHeight: 16 },
-  contractFarmingLink: { fontSize: 12, fontWeight: '700', color: '#1E462C', marginTop: 3 },
 
   publishBtn: {
     flexDirection: 'row',

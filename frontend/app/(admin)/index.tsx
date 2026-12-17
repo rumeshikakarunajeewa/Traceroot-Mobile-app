@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React from 'react';
 import {
   View,
@@ -7,7 +8,6 @@ import {
   ImageBackground,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -243,7 +243,7 @@ export default function AdminOverviewScreen() {
                 ? 'Checking…'
                 : pendingCancellations > 0
                   ? `${pendingCancellations} waiting for your approval`
-                  : 'Nothing waiting · started buy-backs need your approval to cancel'}
+                  : 'Nothing waiting · project and agreement requests appear here'}
             </Text>
           </View>
           {(pendingCancellations ?? 0) > 0 && (

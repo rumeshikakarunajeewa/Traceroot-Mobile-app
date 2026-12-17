@@ -1,16 +1,16 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TextInput,
   TouchableOpacity,
   TouchableWithoutFeedback,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Alert,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { CreateCropPayload, getCropEmoji } from '../../store/cropStore';

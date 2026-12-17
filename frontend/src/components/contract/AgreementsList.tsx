@@ -54,11 +54,11 @@ export function AgreementsList({ role, agreements, isLoading, error, busyId, isD
       role === 'farmer'
         ? {
             title: 'No new requests',
-            text: 'When a buyer asks for a fixed quantity, price and delivery date from one of your live listings, it shows up here.',
+            text: 'When a buyer asks for a fixed quantity and delivery date from one of your agreement crops, it shows up here.',
           }
         : {
             title: 'No pending requests',
-            text: 'Open a listing in Explore and tap "Request agreement" to agree a quantity, price and delivery date with the farmer.',
+            text: 'Open Long-term Agreements in Marketplace and tap "Request agreement" to agree a quantity and delivery date with the farmer.',
           },
     active: {
       title: 'No active agreements',

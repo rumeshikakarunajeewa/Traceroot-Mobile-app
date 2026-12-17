@@ -206,7 +206,10 @@ export default function BuyerHomeScreen() {
   };
 
   const handleBrowseAllListings = () => {
-    router.push('/(buyer)/explore');
+    router.push({
+      pathname: '/(buyer)/explore',
+      params: { search: '', crop: '' },
+    });
   };
 
   return (
@@ -274,7 +277,7 @@ export default function BuyerHomeScreen() {
         </View>
 
         {filteredListings.length > 0 ? (
-          filteredListings.map((listing) => (
+          filteredListings.slice(0, 4).map((listing) => (
             <BuyerListingCard
               key={listing.id}
               listing={listing}

@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
@@ -8,7 +9,6 @@ import {
   StatusBar,
   Platform,
   RefreshControl,
-  Alert,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -214,7 +214,7 @@ export default function BuyerOrdersScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[styles.agreementsLinkTitle, isDark && styles.agreementsLinkTitleDark]}>My agreements</Text>
             <Text style={[styles.agreementsLinkText, isDark && styles.agreementsLinkTextDark]}>
-              Track quantity, price and delivery agreed with farmers
+              Track quantity and delivery agreed with farmers
             </Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={isDark ? '#98B39B' : '#5D7A65'} />

@@ -84,12 +84,12 @@ export const BuyerMarketCard: React.FC<BuyerMarketCardProps> = ({
           <Text style={styles.cropName} numberOfLines={1}>
             {listing.cropName}
           </Text>
-          <View style={styles.priceRow}>
+          {!listing.agreementOnly && <View style={styles.priceRow}>
             <Text style={styles.priceNumber}>
               {listing.currency} {listing.pricePerKg}
             </Text>
             <Text style={styles.pricePerKg}> /kg</Text>
-          </View>
+          </View>}
         </View>
       </View>
 

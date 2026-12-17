@@ -3,9 +3,8 @@
 // (see supabase/migrations/049_farmer_buyer_agreements.sql).
 //
 //   pending ──farmer──▶ accepted ──farmer──▶ delivered ──buyer──▶ completed
-//      │ farmer ▶ rejected      │ either ▶ cancelled
-//      │ buyer  ▶ cancelled
 //
+// Buyer and farmer cancellations require admin approval.
 // Status rules, stock reservation and notifications are enforced by database
 // triggers; this service only sends the requested change.
 
@@ -50,8 +49,6 @@ export interface Agreement {
   imageUrl: string;
   quantity: number;
   unit: string;
-  pricePerUnit: number;
-  total: number;
   startDate: string;
   endDate: string;
   deliveryDate: string;
@@ -61,6 +58,8 @@ export interface Agreement {
   farmerNote?: string;
   buyer: AgreementParty;
   farmer: AgreementParty;
+  cancellationPending: boolean;
+  cancellation?: { status: 'pending' | 'approved' | 'rejected' | 'withdrawn'; reason: string; admin_notes?: string };
   cancelledBy?: string;
   createdAt: string;
   acceptedAt?: string;
@@ -72,7 +71,6 @@ export interface Agreement {
 export interface AgreementRequestInput {
   listingId: string;
   quantity: number;
-  pricePerUnit: number;
   /** YYYY-MM-DD */
   startDate: string;
   /** YYYY-MM-DD */
@@ -80,7 +78,7 @@ export interface AgreementRequestInput {
   /** YYYY-MM-DD */
   deliveryDate: string;
   deliveryLocation?: string;
-  paymentTerms: PaymentTerms;
+  paymentTerms?: PaymentTerms;
   note?: string;
 }
 
@@ -101,13 +99,13 @@ const PARTY_FIELDS = 'id, full_name, avatar_url, district, phone, farm_name';
 const AGREEMENT_SELECT = `
   id,
   listing_id,
+  agreement_cancellation_pending,
   harvest_id,
   buyer_id,
   farmer_id,
   crop_required,
   quantity,
   unit,
-  price_agreed,
   agreement_start_date,
   agreement_end_date,
   delivery_date,
@@ -158,7 +156,6 @@ function mapRow(row: any): Agreement {
       : undefined;
   const cropName = row.crop_required || listing?.title || 'Produce';
   const quantity = Number(row.quantity) || 0;
-  const pricePerUnit = Number(row.price_agreed) || 0;
   const status = (AGREEMENT_STATUSES as string[]).includes(row.status)
     ? (row.status as AgreementStatus)
     : 'pending';
@@ -177,8 +174,6 @@ function mapRow(row: any): Agreement {
     imageUrl: getCropImageUrl(cropName, listingImage || harvest?.cover_image_url),
     quantity,
     unit: row.unit || 'kg',
-    pricePerUnit,
-    total: Math.round(quantity * pricePerUnit * 100) / 100,
     startDate: row.agreement_start_date || row.created_at?.slice(0, 10) || deliveryDate,
     endDate: row.agreement_end_date || deliveryDate,
     deliveryDate,
@@ -188,6 +183,8 @@ function mapRow(row: any): Agreement {
     farmerNote: row.farmer_note || undefined,
     buyer: mapParty(one(row.buyer), row.buyer_id, 'Buyer', false),
     farmer: mapParty(one(row.farmer), row.farmer_id, 'Farmer', true),
+    cancellationPending: !!row.agreement_cancellation_pending,
+    cancellation: row.cancellations?.[0],
     cancelledBy: row.cancelled_by || undefined,
     createdAt: row.created_at,
     acceptedAt: row.accepted_at || undefined,
@@ -245,7 +242,9 @@ class AgreementsService {
     if (!userId || !UUID_REGEX.test(userId)) return [];
     const { data, error } = await supabase
       .from('contracts')
-      .select(AGREEMENT_SELECT)
+      .select(AGREEMENT_SELECT + ',cancellations:agreement_cancellations(status,reason,admin_notes,created_at)')
+      .order('created_at', { referencedTable: 'cancellations', ascending: false })
+      .limit(1, { referencedTable: 'cancellations' })
       .eq(column, userId)
       .not('listing_id', 'is', null)
       .in('status', AGREEMENT_STATUSES)
@@ -278,12 +277,12 @@ class AgreementsService {
           farming_type: 'any',
           unit: 'kg',
           quantity: input.quantity,
-          price_agreed: input.pricePerUnit,
+          price_agreed: null,
           agreement_start_date: input.startDate,
           agreement_end_date: input.endDate,
           delivery_date: input.deliveryDate,
           delivery_location: input.deliveryLocation?.trim() || null,
-          payment_terms: input.paymentTerms,
+          payment_terms: input.paymentTerms ?? null,
           buyer_note: input.note?.trim() || null,
           status: 'pending',
         })
@@ -333,9 +332,11 @@ class AgreementsService {
     return this.setStatus(id, 'completed');
   }
 
-  /** Buyer withdraws a pending request, or either side cancels an accepted one. */
-  cancelAgreement(id: string) {
-    return this.setStatus(id, 'cancelled');
+  async requestCancellation(id: string, reason: string) {
+    const { error } = await supabase.rpc('request_agreement_cancellation', {
+      p_contract_id: id, p_reason: reason.trim(),
+    });
+    if (error) throw new Error(error.message);
   }
 
   subscribeToAgreements(
@@ -352,8 +353,8 @@ class AgreementsService {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'contracts', filter: `${column}=eq.${value}` },
         () => onChange()
-      )
-      .subscribe();
+      );
+    channel.subscribe();
     return () => {
       supabase.removeChannel(channel);
     };

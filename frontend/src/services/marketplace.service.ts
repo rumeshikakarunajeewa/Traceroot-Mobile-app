@@ -19,6 +19,7 @@ export interface FarmerListing {
   title: string;
   description?: string;
   category: ListingCategory;
+  agreementOnly: boolean;
   pricePerUnit: number;
   unit: ListingUnit;
   availableQty: number;
@@ -37,6 +38,7 @@ export interface ListingInput {
   title: string;
   description?: string;
   category: ListingCategory;
+  agreementOnly: boolean;
   pricePerUnit: number;
   unit: ListingUnit;
   availableQty: number;
@@ -52,6 +54,7 @@ const LISTING_SELECT = `
   title,
   description,
   category,
+  agreement_only,
   price_per_unit,
   unit,
   available_qty,
@@ -84,6 +87,7 @@ function mapRow(row: any): FarmerListing {
     title: row.title,
     description: row.description || undefined,
     category,
+    agreementOnly: row.agreement_only,
     pricePerUnit: Number(row.price_per_unit) || 0,
     unit,
     availableQty: Number(row.available_qty) || 0,
@@ -115,7 +119,8 @@ function toRow(input: ListingInput) {
     title: input.title.trim(),
     description: input.description?.trim() || null,
     category: input.category,
-    price_per_unit: input.pricePerUnit,
+    agreement_only: input.agreementOnly,
+    price_per_unit: input.agreementOnly ? null : input.pricePerUnit,
     unit: input.unit,
     available_qty: input.availableQty,
     images: input.imageUrl ? [input.imageUrl] : null,

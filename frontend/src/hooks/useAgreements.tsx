@@ -1,10 +1,10 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal, PopupCard } from '@/components/ui/Popup';
 import { Feather } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   StyleSheet,
   Text,
@@ -34,15 +34,15 @@ interface Options {
 
 /**
  * Loads a user's agreements, keeps them live, and runs the step actions with
- * a confirmation for each. Returns `modal` (the reject-reason sheet) to render.
+ * a confirmation for each. Returns `modal` (the reason dialog) to render.
  */
 export function useAgreements({ role, userId, isDark, onStockChanged }: Options) {
   const [agreements, setAgreements] = useState<Agreement[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [rejecting, setRejecting] = useState<Agreement | null>(null);
-  const [rejectReason, setRejectReason] = useState('');
+  const [reasonTarget, setReasonTarget] = useState<Agreement | null>(null);
+  const [reasonTextValue, setReasonTextValue] = useState('');
 
   const reload = useCallback(async () => {
     if (!userId) {
@@ -120,7 +120,7 @@ export function useAgreements({ role, userId, isDark, onStockChanged }: Options)
       case 'accept':
         confirm(
           'Accept agreement?',
-          `You agree to deliver ${summary} for LKR ${formatAmount(agreement.total)} by ${formatAgreementDate(
+          `You agree to deliver ${summary} by ${formatAgreementDate(
             agreement.deliveryDate
           )}, within the agreement period ${formatAgreementDate(agreement.startDate)} to ${formatAgreementDate(
             agreement.endDate
@@ -137,9 +137,10 @@ export function useAgreements({ role, userId, isDark, onStockChanged }: Options)
             )
         );
         return;
+      case 'cancel':
       case 'reject':
-        setRejectReason('');
-        setRejecting(agreement);
+        setReasonTextValue('');
+        setReasonTarget(agreement);
         return;
       case 'deliver':
         confirm(
@@ -171,84 +172,83 @@ export function useAgreements({ role, userId, isDark, onStockChanged }: Options)
             )
         );
         return;
-      case 'cancel': {
-        const pending = agreement.status === 'pending';
-        confirm(
-          pending ? 'Withdraw request?' : 'Cancel agreement?',
-          pending
-            ? `Your request for ${summary} will be withdrawn.`
-            : `The agreement for ${summary} will be cancelled and the other party notified.${
-                role === 'farmer' ? ' The reserved stock goes back to your listing.' : ''
-              }`,
-          pending ? 'Withdraw' : 'Cancel agreement',
-          true,
-          () =>
-            void run(
-              agreement,
-              () => agreementsService.cancelAgreement(agreement.id),
-              'Could not cancel',
-              undefined,
-              !pending
-            )
-        );
-        return;
-      }
     }
   };
 
-  const submitReject = async () => {
-    if (!rejecting) return;
-    const reason = rejectReason.trim();
+  const isCancellation = role === 'buyer' || reasonTarget?.status === 'accepted';
+  const submitReason = async () => {
+    if (!reasonTarget || busyId) return;
+    const reason = reasonTextValue.trim();
+    if (isCancellation) {
+      if (!reason) {
+        Alert.alert('Add a reason', 'Tell the admin why you want to cancel this agreement.');
+        return;
+      }
+      setBusyId(reasonTarget.id);
+      try {
+        await agreementsService.requestCancellation(reasonTarget.id, reason);
+        setReasonTarget(null);
+        Alert.alert('Request sent', 'Your agreement stays in place until an admin approves cancellation.');
+        await reload();
+      } catch (err) {
+        Alert.alert('Request not sent', err instanceof Error ? err.message : 'Please try again.');
+      } finally {
+        setBusyId(null);
+      }
+      return;
+    }
     if (reason.length < 3) {
       Alert.alert('Add a reason', 'Tell the buyer briefly why you are declining.');
       return;
     }
-    const target = rejecting;
-    setRejecting(null);
+    const target = reasonTarget;
+    setReasonTarget(null);
     await run(target, () => agreementsService.rejectAgreement(target.id, reason), 'Could not reject');
   };
 
   const modal = (
-    <Modal visible={!!rejecting} transparent animationType="fade" onRequestClose={() => setRejecting(null)}>
+    <Modal visible={!!reasonTarget} transparent animationType="fade" onRequestClose={() => setReasonTarget(null)}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.backdrop}>
-        <View style={[styles.dialog, isDark && styles.dialogDark]}>
+        <PopupCard compact tone="warning" dark={!!isDark}>
           <View style={styles.dialogHeader}>
-            <Text style={[styles.dialogTitle, isDark && styles.textDark]}>Reject request</Text>
-            <TouchableOpacity onPress={() => setRejecting(null)} accessibilityLabel="Close">
+            <Text style={[styles.dialogTitle, isDark && styles.textDark]}>{isCancellation ? 'Request cancellation' : 'Reject request'}</Text>
+            <TouchableOpacity style={styles.close} hitSlop={10} onPress={() => setReasonTarget(null)} accessibilityLabel="Close">
               <Feather name="x" size={20} color={isDark ? '#E5EFE7' : '#203E26'} />
             </TouchableOpacity>
           </View>
           <Text style={[styles.dialogText, isDark && styles.mutedDark]}>
-            {rejecting
-              ? `${rejecting.buyer.name} asked for ${formatAmount(rejecting.quantity)} ${rejecting.unit} of ${rejecting.cropName}. Let them know why you can't take it.`
+            {isCancellation && reasonTarget
+              ? `Explain why you want to cancel the ${reasonTarget.cropName} agreement. It stays in place until an admin approves.`
+              : reasonTarget
+              ? `${reasonTarget.buyer.name} asked for ${formatAmount(reasonTarget.quantity)} ${reasonTarget.unit} of ${reasonTarget.cropName}. Let them know why you can't take it.`
               : ''}
           </Text>
-          <View style={styles.reasonRow}>
-            {['Not enough stock', 'Price too low', 'Date not possible'].map((r) => (
+          {!isCancellation && <View style={styles.reasonRow}>
+            {['Not enough stock', 'Date not possible'].map((r) => (
               <TouchableOpacity
                 key={r}
-                onPress={() => setRejectReason(r)}
-                style={[styles.reasonChip, isDark && styles.reasonChipDark, rejectReason === r && styles.reasonChipActive]}
+                onPress={() => setReasonTextValue(r)}
+                style={[styles.reasonChip, isDark && styles.reasonChipDark, reasonTextValue === r && styles.reasonChipActive]}
               >
-                <Text style={[styles.reasonText, isDark && styles.mutedDark, rejectReason === r && styles.reasonTextActive]}>
+                <Text style={[styles.reasonText, isDark && styles.mutedDark, reasonTextValue === r && styles.reasonTextActive]}>
                   {r}
                 </Text>
               </TouchableOpacity>
             ))}
-          </View>
+          </View>}
           <TextInput
-            value={rejectReason}
-            onChangeText={setRejectReason}
-            placeholder="Reason for the buyer"
+            value={reasonTextValue}
+            onChangeText={setReasonTextValue}
+            placeholder={isCancellation ? 'Reason for cancellation (required)' : 'Reason for the buyer'}
             placeholderTextColor="#8A9E8D"
             maxLength={300}
             multiline
             style={[styles.input, isDark && styles.inputDark]}
           />
-          <TouchableOpacity style={styles.rejectBtn} onPress={() => void submitReject()}>
-            <Text style={styles.rejectBtnText}>Reject request</Text>
+          <TouchableOpacity style={styles.rejectBtn} disabled={!!busyId} onPress={() => void submitReason()}>
+            <Text style={styles.rejectBtnText}>{busyId ? 'Sending...' : isCancellation ? 'Send to admin' : 'Reject request'}</Text>
           </TouchableOpacity>
-        </View>
+        </PopupCard>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -257,12 +257,11 @@ export function useAgreements({ role, userId, isDark, onStockChanged }: Options)
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
-  dialog: { backgroundColor: '#FBF9F4', borderRadius: 22, padding: 18 },
-  dialogDark: { backgroundColor: '#111D14' },
-  dialogHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  dialogTitle: { fontSize: 18, fontWeight: '800', color: '#1C3723' },
-  dialogText: { fontSize: 13, color: '#5A6E5D', lineHeight: 19, marginTop: 6 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(6, 22, 18, 0.62)', justifyContent: 'center', padding: 20 },
+  close: { position: 'absolute', right: 0, top: 2 },
+  dialogHeader: { alignItems: 'center', paddingHorizontal: 24 },
+  dialogTitle: { textAlign: 'center', fontSize: 20, fontWeight: '800', color: '#1C3723' },
+  dialogText: { textAlign: 'center', fontSize: 14, color: '#5A6E5D', lineHeight: 19, marginTop: 6 },
   reasonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
   reasonChip: {
     paddingHorizontal: 10,

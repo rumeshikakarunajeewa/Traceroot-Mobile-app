@@ -1,7 +1,7 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
