@@ -243,3 +243,33 @@ export function PageSkeleton() {
     </div>
   );
 }
+
+/** URL-driven tab strip (server rendered). */
+export function Tabs({
+  tabs,
+  active,
+}: {
+  tabs: { key: string; label: string; href: string; count?: number }[];
+  active: string;
+}) {
+  return (
+    <nav className="mb-4 flex gap-1 border-b border-line" aria-label="Sections">
+      {tabs.map((t) => (
+        <Link
+          key={t.key}
+          href={t.href}
+          aria-current={t.key === active ? "page" : undefined}
+          className={clsx(
+            "-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-semibold transition",
+            t.key === active ? "border-brand-600 text-brand-800" : "border-transparent text-muted hover:text-brand-700",
+          )}
+        >
+          {t.label}
+          {t.count !== undefined ? (
+            <span className="rounded-full bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-600">{t.count}</span>
+          ) : null}
+        </Link>
+      ))}
+    </nav>
+  );
+}
