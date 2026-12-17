@@ -1,11 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 
-/**
- * Signed session token kept in an httpOnly cookie. It only carries the
- * session id; every server request re-checks the session row in the database
- * (so revoking a session or disabling an admin takes effect immediately).
- * The proxy uses `verifySessionToken` for a fast, DB-free redirect check.
- */
+// The cookie only holds the session id. The session row is checked on every request.
 
 export const SESSION_COOKIE = "tr_admin_session";
 

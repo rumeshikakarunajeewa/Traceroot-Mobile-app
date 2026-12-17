@@ -5,8 +5,6 @@ import { formText, runAdminAction, type ActionState } from "@/server/action";
 import { hashPassword, validatePasswordStrength } from "@/server/auth";
 import type { Tx } from "@/server/db";
 
-/* Super-admin-only management of web admin accounts. Every change is audit-logged. */
-
 const Role = z.enum(["super_admin", "admin", "viewer"]);
 const Id = z.string().uuid();
 
@@ -17,7 +15,7 @@ async function audit(tx: Tx, actorProfileId: string, action: string, targetId: s
   `;
 }
 
-/** Refuse a change that would leave no active super admin. */
+// keep at least one active super admin
 async function assertAnotherSuperAdmin(tx: Tx, excludingId: string) {
   const [row] = await tx<{ n: string }[]>`
     SELECT COUNT(*) AS n FROM admin_web.admin_users
@@ -127,7 +125,7 @@ export async function resetAdminPasswordAction(_prev: ActionState, formData: For
       SET password_hash = ${hash}, failed_logins = 0, locked_until = NULL, updated_at = NOW()
       WHERE id = ${target.id}
     `;
-    // Sign the account out everywhere, except the session making this change.
+    // log out other sessions (keep the current one)
     await tx`
       UPDATE admin_web.admin_sessions SET revoked_at = NOW()
       WHERE admin_id = ${target.id} AND revoked_at IS NULL AND id <> ${me.sessionId}

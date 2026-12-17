@@ -65,7 +65,6 @@ export interface FilterSelect {
   options: { value: string; label: string }[];
 }
 
-/** GET form that writes search/filter values into the URL. */
 export function Filters({
   sp,
   searchPlaceholder,

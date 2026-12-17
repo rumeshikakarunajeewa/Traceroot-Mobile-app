@@ -29,7 +29,6 @@ export interface QrRequestRow {
 export function traceUrlFor(row: Pick<QrRequestRow, "trace_url" | "harvest_id">): string {
   const base = (process.env.PUBLIC_TRACE_BASE_URL || "https://traceroot.app").replace(/\/$/, "");
   const fallback = `${base}/trace/${row.harvest_id}`;
-  // Only trust a stored URL that points at the same journey.
   return row.trace_url && row.trace_url.endsWith(`/trace/${row.harvest_id}`) ? row.trace_url : fallback;
 }
 

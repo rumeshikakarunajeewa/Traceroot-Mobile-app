@@ -16,7 +16,7 @@ const schema = z.object({
 });
 
 function safeNext(next: string | undefined): string {
-  // Only allow same-site relative paths.
+  // only relative paths
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/login")) {
     return "/overview";
   }

@@ -2,7 +2,6 @@
 
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-// Validated with the dataviz palette checker on white: no FAILs (CVD ΔE ≥ 8).
 const RECORDS = "#1F7A4D";
 const CORRECTIONS = "#E76F51";
 

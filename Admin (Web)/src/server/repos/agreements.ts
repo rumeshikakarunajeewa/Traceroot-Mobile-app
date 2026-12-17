@@ -2,8 +2,6 @@ import "server-only";
 import { db, num } from "../db";
 import { likePattern, PAGE_SIZE } from "@/lib/params";
 
-/* Supplier buy-back projects (programs, applications, agreements) and farmer↔buyer agreements. */
-
 export interface ProgramRow {
   id: string;
   program_code: string;

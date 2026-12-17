@@ -2,8 +2,6 @@ import "server-only";
 import { db, num } from "../db";
 import { likePattern, PAGE_SIZE } from "@/lib/params";
 
-/* Date-range summary for the reports page, and the audit log viewer. */
-
 export interface ReportSummary {
   newMembers: Record<string, number>;
   orders: { count: number; value: number; delivered: number; cancelled: number };

@@ -12,11 +12,7 @@ export interface ActionResult {
 
 type Action = (prev: ActionResult, formData: FormData) => Promise<ActionResult>;
 
-/**
- * A button that runs a Server Action. With `reason`, it opens an inline
- * panel asking for a note first (required unless `reasonOptional`).
- * Hidden `fields` are sent with the form.
- */
+// Button for a server action. If `reason` is set it asks for a note first.
 export function ActionForm({
   action,
   label,

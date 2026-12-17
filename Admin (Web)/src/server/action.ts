@@ -9,13 +9,7 @@ export interface ActionState {
   message?: string;
 }
 
-/**
- * Standard wrapper for admin mutations:
- *   1. checks the session and role (viewer accounts are read-only),
- *   2. runs `fn` as the admin's database actor (auth.uid()/is_admin()),
- *   3. turns database errors into a readable message,
- *   4. refreshes the current page so it shows the new state.
- */
+// Used by all server actions: checks role, runs the query as the admin, refreshes the page.
 export async function runAdminAction(
   fn: (tx: Tx, admin: AdminUser) => Promise<string | void>,
   min: AdminRole = "admin",

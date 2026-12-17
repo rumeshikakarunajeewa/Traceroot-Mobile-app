@@ -1,13 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 
-/**
- * Integrity checks for cultivation records, matching the mobile app:
- *   • integrity_hash must be a SHA-256 hex digest (frontend/src/lib/integrity.ts),
- *   • when records carry record_hash / previous_hash, the journey hash chain
- *     is re-computed exactly like frontend/src/utils/sha256.ts
- *     (verifyJourneyHashChain).
- */
+// Same hash checks as the mobile app (frontend/src/utils/sha256.ts)
 
 export function isSha256(value: unknown): boolean {
   return typeof value === "string" && /^[0-9a-f]{64}$/i.test(value);

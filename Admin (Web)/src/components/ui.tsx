@@ -103,7 +103,6 @@ const TONES: Record<string, string> = {
 };
 
 const STATUS_TONE: Record<string, keyof typeof TONES> = {
-  // generic
   pending: "amber",
   new: "amber",
   open: "amber",
@@ -146,7 +145,6 @@ const STATUS_TONE: Record<string, keyof typeof TONES> = {
   hidden: "gray",
   unverified: "gray",
   none: "gray",
-  // roles
   farmer: "green",
   buyer: "blue",
   supplier: "purple",
@@ -244,7 +242,6 @@ export function PageSkeleton() {
   );
 }
 
-/** URL-driven tab strip (server rendered). */
 export function Tabs({
   tabs,
   active,

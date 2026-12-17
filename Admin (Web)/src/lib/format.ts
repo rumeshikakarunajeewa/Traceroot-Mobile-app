@@ -1,4 +1,3 @@
-/** Display helpers shared by server and client components. */
 
 type DateInput = Date | string | null | undefined;
 

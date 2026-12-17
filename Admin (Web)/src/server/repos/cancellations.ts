@@ -2,8 +2,6 @@ import "server-only";
 import { db, num } from "../db";
 import { PAGE_SIZE } from "@/lib/params";
 
-/* Cancellation requests that need an admin decision. */
-
 export interface BuybackCancellationRow {
   id: string;
   request_code: string;

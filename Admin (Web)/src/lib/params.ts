@@ -1,4 +1,3 @@
-/** Helpers for reading list-page search params. */
 
 export type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -20,12 +19,11 @@ export function page(sp: SearchParams): number {
 
 export const PAGE_SIZE = 25;
 
-/** `%term%` for ILIKE, with LIKE wildcards in the term escaped. */
+// escape % and _ for ILIKE
 export function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-/** Build a query string from current params with overrides (empty values removed). */
 export function withParams(sp: SearchParams, overrides: Record<string, string | number | null | undefined>): string {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(sp)) {

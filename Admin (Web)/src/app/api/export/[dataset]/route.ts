@@ -6,7 +6,6 @@ import { DATASETS, toCsv, toPdf } from "@/server/export";
 const MAX_ROWS = { csv: 50_000, pdf: 2_000 } as const;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** YYYY-MM-DD in Sri Lanka time → ISO instant at local midnight. */
 function colomboMidnight(ymd: string): string {
   return new Date(`${ymd}T00:00:00+05:30`).toISOString();
 }

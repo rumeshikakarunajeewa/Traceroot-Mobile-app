@@ -2,17 +2,13 @@ import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import type { Tx } from "./db";
 
-/* Datasets that can be exported as CSV or PDF from /api/export/[dataset]. */
-
 type Value = string | number | boolean | Date | null | undefined;
 type Row = Record<string, Value>;
 
 export interface Dataset {
   title: string;
   description: string;
-  /** Column key → header; also the column order. */
   columns: [key: string, label: string, pdfWidth?: number][];
-  /** Rows created between from (inclusive) and to (exclusive). */
   query: (sql: Tx, range: { from: string; to: string }, limit: number) => Promise<Row[]>;
 }
 
@@ -248,8 +244,6 @@ export const DATASETS: Record<string, Dataset> = {
   },
 };
 
-/* ── formatting ─────────────────────────────────────────────────── */
-
 const TZ = "Asia/Colombo";
 
 function cellText(v: Value): string {
@@ -261,7 +255,7 @@ function cellText(v: Value): string {
   return String(v);
 }
 
-/** RFC 4180 CSV. Cells starting with = + - @ are prefixed with ' so spreadsheets don't run them. */
+// prefix = + - @ with ' so excel doesn't treat them as formulas
 export function toCsv(dataset: Dataset, rows: Row[]): string {
   const esc = (raw: string) => {
     const s = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
@@ -269,11 +263,11 @@ export function toCsv(dataset: Dataset, rows: Row[]): string {
   };
   const lines = [dataset.columns.map(([, label]) => esc(label)).join(",")];
   for (const row of rows) lines.push(dataset.columns.map(([key]) => esc(cellText(row[key]))).join(","));
-  // BOM so Excel opens UTF-8 (Sinhala/Tamil names) correctly.
+  // BOM so excel shows sinhala/tamil text
   return "﻿" + lines.join("\r\n") + "\r\n";
 }
 
-/** The standard PDF fonts only cover WinAnsi; replace anything else so drawing never throws. */
+// helvetica can't draw sinhala/tamil, replace those chars with ?
 function pdfSafe(font: PDFFont, text: string): string {
   let out = "";
   for (const ch of text.replace(/[\r\n\t]+/g, " ")) {

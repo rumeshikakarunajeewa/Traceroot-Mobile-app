@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* TraceRoot design tokens (frontend/src/lib/theme.ts) */
+/* same colours as the mobile app theme */
 :root {
   --background: #f8f5f0;
   --foreground: #1b1b1b;

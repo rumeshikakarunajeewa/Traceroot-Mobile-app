@@ -2,8 +2,6 @@ import "server-only";
 import { db, num } from "../db";
 import { likePattern, PAGE_SIZE } from "@/lib/params";
 
-/* Marketplace listings, buyer orders, supplier orders and the supplier catalogue. */
-
 export interface ListingRow {
   id: string;
   title: string;

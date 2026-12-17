@@ -28,7 +28,7 @@ export function hasRole(admin: Pick<AdminUser, "role">, min: AdminRole): boolean
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
-// Compared against when the email is unknown so response time does not reveal it.
+// used when the email doesn't exist so the timing is the same
 const DUMMY_HASH = "$2b$12$sQ0Bxeh7O7ygQujikxp.E.sHrJbb8UxduIQ.qBO7djo3lCnhdr88C";
 
 export const BCRYPT_ROUNDS = 12;
@@ -125,7 +125,6 @@ export async function logout(): Promise<void> {
   jar.delete(SESSION_COOKIE);
 }
 
-/** The signed-in web admin for this request, or null. Deduplicated per request. */
 export const getCurrentAdmin = cache(async (): Promise<AdminUser | null> => {
   const jar = await cookies();
   const claims = await verifySessionToken(jar.get(SESSION_COOKIE)?.value);
@@ -159,7 +158,7 @@ export const getCurrentAdmin = cache(async (): Promise<AdminUser | null> => {
   };
 });
 
-/** For pages and layouts: redirect to /login when signed out. */
+// pages: redirect to login
 export async function requireAdmin(min: AdminRole = "viewer"): Promise<AdminUser> {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/login");
@@ -169,7 +168,7 @@ export async function requireAdmin(min: AdminRole = "viewer"): Promise<AdminUser
 
 export class PermissionError extends Error {}
 
-/** For Server Actions and Route Handlers: throw instead of redirecting. */
+// actions / api routes: throw instead
 export async function requireAdminAction(min: AdminRole = "admin"): Promise<AdminUser> {
   const admin = await getCurrentAdmin();
   if (!admin) throw new PermissionError("Your session has ended. Sign in again.");

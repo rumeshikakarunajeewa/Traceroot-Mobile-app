@@ -1,12 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/server/session-token";
 
-/**
- * Optimistic auth check: send visitors without a valid signed session cookie
- * to /login. Pages, Server Actions and Route Handlers still verify the session
- * against the database (src/server/auth.ts) — this only avoids rendering
- * protected pages for signed-out visitors.
- */
+// Quick cookie check only. The real session check happens in server/auth.ts.
 export async function proxy(request: NextRequest) {
   const claims = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
   if (claims) return NextResponse.next();

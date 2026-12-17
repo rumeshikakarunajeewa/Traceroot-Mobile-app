@@ -1,17 +1,4 @@
-/**
- * Create (or reset) a TraceRoot web admin account.
- *
- *   npm run create-admin -- --email you@example.com --name "Your Name" [--role super_admin]
- *                           [--password "..."] [--actor-email admin@traceroot.com] [--reset]
- *
- * The password may also come from the ADMIN_PASSWORD environment variable
- * (preferred, so it does not end up in shell history).
- *
- * The account acts in the database through an "actor" profile: a
- * public.profiles row with role 'admin'. By default this is the
- * admin@traceroot.com account promoted by supabase/migrations/040.
- * Run migrations 055-059 before using this script.
- */
+// Create or reset a web admin account. See README for usage.
 import postgres from "postgres";
 import bcrypt from "bcryptjs";
 

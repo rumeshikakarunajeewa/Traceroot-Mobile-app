@@ -1,8 +1,6 @@
 import "server-only";
 import { db } from "../db";
 
-/* Web admin accounts (admin_web schema). Super admins only. */
-
 export interface AdminAccountRow {
   id: string;
   email: string;

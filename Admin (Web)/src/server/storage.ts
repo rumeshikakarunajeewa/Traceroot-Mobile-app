@@ -1,11 +1,6 @@
 import "server-only";
 
-/**
- * Short-lived signed URLs for files in private Supabase Storage buckets
- * (cultivation photos, verification documents). Uses the service-role key,
- * server-side only. Without SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY the
- * stored URL is returned as-is (public buckets still work).
- */
+// Signed URLs for private storage files (needs the service role key)
 
 const OBJECT_URL_RE = /\/storage\/v1\/object\/(?:sign|public|authenticated)\/([^/]+)\/([^?]+)/i;
 

@@ -2,8 +2,6 @@ import "server-only";
 import { db, num } from "../db";
 import { likePattern, PAGE_SIZE } from "@/lib/params";
 
-/* Disputes and broadcast notifications. */
-
 export const DISPUTE_CATEGORIES = ["quality_issue", "delivery_failure", "payment_default", "record_tampering", "other"] as const;
 
 export interface DisputeRow {
@@ -94,7 +92,6 @@ export async function listBroadcasts(page: number) {
   return { rows, total: num(count.n) };
 }
 
-/** How many accounts each audience would reach (for the compose form). */
 export async function audienceSizes() {
   const sql = db();
   const rows = await sql<{ role: string; total: string; verified: string }[]>`
