@@ -1,13 +1,13 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import React from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
   Share,
-  Alert,
 } from 'react-native';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Order } from '../../lib/api/orders';

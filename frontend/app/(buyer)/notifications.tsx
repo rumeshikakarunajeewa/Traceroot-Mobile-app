@@ -1,7 +1,7 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -146,6 +146,8 @@ export default function BuyerNotificationsScreen() {
       } else {
         router.push('/(buyer)/messages');
       }
+    } else if (notification.type === 'contract') {
+      router.push('/(buyer)/agreements' as any);
     } else if (notification.type === 'verification') {
       router.push('/(buyer)/profile');
     }

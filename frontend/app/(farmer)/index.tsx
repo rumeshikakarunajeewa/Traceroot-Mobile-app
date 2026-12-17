@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
@@ -12,7 +13,6 @@ import {
   RefreshControl,
   Animated,
   Easing,
-  Alert,
   AppState,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';

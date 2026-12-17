@@ -4,7 +4,7 @@
 import { supabase } from '../lib/supabase';
 import { uniqueChannelName } from '../lib/realtimeChannelName';
 
-export type CancellationTargetType = 'program';
+export type CancellationTargetType = 'program' | 'application';
 export type CancellationStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
 export interface CancellationRequest {
@@ -12,6 +12,7 @@ export interface CancellationRequest {
   requestCode: string;
   targetType: CancellationTargetType;
   programId?: string;
+  applicationId?: string;
   requestedBy: string;
   requesterRole: 'farmer' | 'supplier';
   reason: string;
@@ -25,20 +26,25 @@ export interface CancellationRequest {
 export interface AdminCancellationRequest {
   id: string;
   requestCode: string;
-  targetType: CancellationTargetType;
+  targetType: CancellationTargetType | 'agreement';
+  farmerName?: string;
+  buyerName?: string;
+  quantity?: number;
+  deliveryDate?: string;
   programId?: string;
+  applicationId?: string;
   status: CancellationStatus;
   reason: string;
   adminNotes?: string;
   createdAt: string;
   reviewedAt?: string;
-  requesterRole: 'farmer' | 'supplier';
+  requesterRole: 'farmer' | 'supplier' | 'buyer';
   requesterName: string;
   reviewerName?: string;
   targetCode: string;
   targetStatus: string;
   cropName: string;
-  supplierName: string;
+  supplierName?: string;
   unit?: string;
   price?: number;
 }
@@ -49,7 +55,13 @@ const optNum = (v: unknown) => (v === null || v === undefined ? undefined : Numb
 function friendlyError(error: { message?: string; code?: string } | null | undefined, fallback: string): string {
   if (!error) return fallback;
   if (error.code === 'PGRST202' || /could not find the function/i.test(error.message ?? '')) {
-    return 'Cancellation approval is not set up on the server yet. Apply database migration 042_buyback_cancellation_approval.sql in Supabase.';
+    return 'Cancellation requests are not enabled on the server yet. Apply Supabase migrations 047 and 048, then retry.';
+  }
+  if (
+    error.code === '23514' ||
+    /cancellation_requests.*(check constraint|target_type)|check constraint.*target_type/i.test(error.message ?? '')
+  ) {
+    return 'The database is missing the farmer application cancellation update. Apply Supabase migrations 047 and 048, then retry.';
   }
   return error.message || fallback;
 }
@@ -60,6 +72,7 @@ function mapRequest(row: any): CancellationRequest {
     requestCode: row.request_code,
     targetType: row.target_type,
     programId: row.program_id || undefined,
+    applicationId: row.application_id || undefined,
     requestedBy: row.requested_by,
     requesterRole: row.requester_role,
     reason: row.reason,
@@ -76,13 +89,29 @@ class CancellationService {
     targetId: string,
     reason: string
   ): Promise<{ success: boolean; request?: CancellationRequest; error?: string }> {
-    const { data, error } = await supabase.rpc('request_buyback_cancellation', {
-      p_target_type: targetType,
-      p_target_id: targetId,
-      p_reason: reason.trim(),
-    });
-    if (error) return { success: false, error: friendlyError(error, 'Could not send the cancellation request.') };
-    return { success: true, request: mapRequest(data) };
+    try {
+      const { data, error } = await supabase.rpc('request_buyback_cancellation', {
+        p_target_type: targetType,
+        p_target_id: targetId,
+        p_reason: reason.trim(),
+      });
+      if (error) {
+        return {
+          success: false,
+          error: friendlyError(error, 'Could not send the cancellation request. Please try again.'),
+        };
+      }
+      if (!data) {
+        return { success: false, error: 'The server did not confirm the cancellation request. Please try again.' };
+      }
+      return { success: true, request: mapRequest(data) };
+    } catch (error) {
+      console.warn('[CancellationService] Request submission failed:', error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Could not reach the server. Check your connection and try again.',
+      };
+    }
   }
 
   /** Withdraw your own pending request. */
@@ -93,7 +122,7 @@ class CancellationService {
   }
 
   /**
-   * Latest cancellation request per project.
+   * Latest cancellation request per target.
    * Returns an empty map if the table is not available yet.
    */
   async getLatestRequests(
@@ -102,7 +131,7 @@ class CancellationService {
   ): Promise<Record<string, CancellationRequest>> {
     const ids = targetIds.filter((id) => id && !id.startsWith('local-'));
     if (ids.length === 0) return {};
-    const column = 'program_id';
+    const column = targetType === 'application' ? 'application_id' : 'program_id';
     const { data, error } = await supabase
       .from('cancellation_requests')
       .select('*')
@@ -127,7 +156,7 @@ class CancellationService {
     const { count } = await supabase
       .from('buyback_project_applications')
       .select('id', { count: 'exact', head: true })
-      .eq('program_id', programId);
+      .eq('program_id', programId).neq('status', 'rejected');
     return (count ?? 0) > 0;
   }
 
@@ -135,7 +164,8 @@ class CancellationService {
   subscribe(onChange: () => void, onStatus?: (connected: boolean) => void): () => void {
     const channel = supabase
       .channel(uniqueChannelName('cancellation-requests'))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cancellation_requests' }, () => onChange());
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cancellation_requests' }, () => onChange())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'agreement_cancellations' }, () => onChange());
     channel.subscribe((status) => onStatus?.(status === 'SUBSCRIBED'));
     return () => {
       supabase.removeChannel(channel);
@@ -145,13 +175,30 @@ class CancellationService {
   // ── Admin ──────────────────────────────────────────────────────
 
   async adminListRequests(status?: CancellationStatus): Promise<AdminCancellationRequest[]> {
-    const { data, error } = await supabase.rpc('admin_cancellation_requests', { p_status: status ?? null });
+    let query = supabase.from('agreement_cancellations').select(`
+      id, contract_id, requested_by, status, reason, created_at, reviewed_at, admin_notes,
+      reviewer:profiles!agreement_cancellations_reviewed_by_fkey(full_name),
+      contract:contracts!agreement_cancellations_contract_id_fkey(
+        farmer_id, status, crop_required, quantity, unit, delivery_date,
+        buyer:profiles!contracts_buyer_id_fkey(full_name),
+        farmer:profiles!contracts_farmer_id_fkey(full_name, farm_name)
+      )
+    `);
+    if (status) query = query.eq('status', status);
+    const [{ data, error }, agreements] = await Promise.all([
+      supabase.rpc('admin_cancellation_requests', { p_status: status ?? null }),
+      query,
+    ]);
+    if (agreements.error) throw new Error(agreements.error.message);
     if (error) throw new Error(friendlyError(error, 'Could not load cancellation requests.'));
-    return (Array.isArray(data) ? data : []).filter((r: any) => r.target_type === 'program').map((r: any) => ({
+    const projects: AdminCancellationRequest[] = (Array.isArray(data) ? data : [])
+      .filter((r: any) => r.target_type === 'program' || r.target_type === 'application')
+      .map((r: any) => ({
       id: r.id,
       requestCode: r.request_code,
       targetType: r.target_type,
       programId: r.program_id || undefined,
+      applicationId: r.application_id || undefined,
       status: r.status,
       reason: r.reason,
       adminNotes: r.admin_notes || undefined,
@@ -167,15 +214,43 @@ class CancellationService {
       unit: r.unit || undefined,
       price: optNum(r.price),
     }));
+    const requests: AdminCancellationRequest[] = (agreements.data ?? []).map((row: any) => {
+      const fromFarmer = row.requested_by === row.contract.farmer_id;
+      const buyerName = row.contract.buyer?.full_name || 'Buyer';
+      const farmerName = row.contract.farmer?.full_name || row.contract.farmer?.farm_name || 'Farmer';
+      return {
+        id: row.id,
+        requestCode: 'AC-' + row.id.slice(0, 8).toUpperCase(),
+        targetType: 'agreement',
+        targetCode: row.contract_id.slice(0, 8).toUpperCase(),
+        targetStatus: row.contract.status,
+        requesterRole: fromFarmer ? 'farmer' : 'buyer',
+        requesterName: fromFarmer ? farmerName : buyerName,
+        farmerName,
+        buyerName,
+        cropName: row.contract.crop_required,
+        quantity: row.contract.quantity,
+        unit: row.contract.unit,
+        deliveryDate: row.contract.delivery_date,
+        status: row.status,
+        reason: row.reason,
+        createdAt: row.created_at,
+        reviewedAt: row.reviewed_at,
+        reviewerName: row.reviewer?.full_name,
+        adminNotes: row.admin_notes,
+      };
+    });
+    return [...projects, ...requests].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   }
 
   async adminReview(
-    requestId: string,
+    request: AdminCancellationRequest,
     decision: 'approve' | 'reject',
     notes?: string
   ): Promise<{ success: boolean; error?: string }> {
-    const { error } = await supabase.rpc('admin_review_cancellation', {
-      p_request_id: requestId,
+    const rpc = request.targetType === 'agreement' ? 'admin_review_agreement_cancellation' : 'admin_review_cancellation';
+    const { error } = await supabase.rpc(rpc, {
+      p_request_id: request.id,
       p_decision: decision,
       p_notes: notes?.trim() || null,
     });
@@ -185,11 +260,14 @@ class CancellationService {
 
   /** Number of requests waiting for review (0 if unavailable). */
   async adminPendingCount(): Promise<number> {
-    const { count, error } = await supabase
-      .from('cancellation_requests')
+    const [projects, agreements] = await Promise.all([
+      supabase.from('cancellation_requests')
       .select('id', { count: 'exact', head: true })
-      .eq('target_type', 'program').eq('status', 'pending');
-    return error ? 0 : count ?? 0;
+      .in('target_type', ['program', 'application'])
+      .eq('status', 'pending'),
+      supabase.from('agreement_cancellations').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    ]);
+    return (projects.count ?? 0) + (agreements.count ?? 0);
   }
 }
 

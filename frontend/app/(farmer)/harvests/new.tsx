@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
@@ -7,10 +8,8 @@ import {
   TouchableOpacity,
   TextInput,
   Image,
-  Alert,
   Platform,
   KeyboardAvoidingView,
-  Dimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,8 +29,6 @@ import {
 import { stageIndex } from '../../../src/utils/stageHelpers';
 import { FarmerBottomTabBar } from '../../../src/components/farmer/FarmerBottomTabBar';
 
-const { width } = Dimensions.get('window');
-const GRID_ITEM_WIDTH = (width - 44) / 2;
 
 // Taglines and icons for canonical activities in Step 2 grid
 const ACTIVITY_META: Record<string, { icon: string; iconFamily: 'mci' | 'feather' | 'ion'; subtitle: string }> = {
@@ -2707,10 +2704,14 @@ const styles = StyleSheet.create({
 
   // Step 1: Stages
   stagesList: {
+    width: '100%',
+    alignSelf: 'stretch',
     gap: 10,
     marginBottom: 20,
   },
   stageCard: {
+    width: '100%',
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
@@ -2779,15 +2780,16 @@ const styles = StyleSheet.create({
     borderColor: '#CCD6CD',
   },
 
-  // Step 2: 2-column Grid
+  // Step 2: Full-width activity cards
   gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    width: '100%',
+    alignSelf: 'stretch',
     gap: 12,
     marginBottom: 16,
   },
   gridCard: {
-    width: GRID_ITEM_WIDTH,
+    width: '100%',
+    alignSelf: 'stretch',
     minHeight: 120,
     backgroundColor: '#FFFFFF',
     borderRadius: 18,

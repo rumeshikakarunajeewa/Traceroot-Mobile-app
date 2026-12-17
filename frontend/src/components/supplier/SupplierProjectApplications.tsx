@@ -9,6 +9,7 @@ const VISIBLE_APPLICATIONS = 3;
 interface SupplierProjectApplicationsProps {
   programs: BuybackProgram[];
   applications: BuybackProjectApplication[];
+  onReview: (id: string, decision: 'accepted' | 'rejected') => Promise<void>;
   isDark?: boolean;
 }
 
@@ -39,9 +40,31 @@ function formatDate(value: string): string {
 export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsProps> = ({
   programs,
   applications,
+  onReview,
   isDark = false,
 }) => {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
+  const [review, setReview] = useState<{
+    id: string;
+    decision: 'accepted' | 'rejected';
+    saving?: boolean;
+    error?: string;
+  } | null>(null);
+
+  const confirmReview = async () => {
+    if (!review || review.saving) return;
+    setReview({ ...review, saving: true, error: undefined });
+    try {
+      await onReview(review.id, review.decision);
+      setReview(null);
+    } catch (error) {
+      setReview({
+        ...review,
+        error: error instanceof Error ? error.message : 'Unable to save. Please try again.',
+      });
+    }
+  };
 
   const groups = useMemo(() => {
     const programsById = new Map(programs.map((program) => [program.id, program]));
@@ -60,6 +83,9 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
       group.applications.push(application);
     }
 
+    for (const group of groupsById.values()) {
+      group.applications.sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'));
+    }
     return Array.from(groupsById.values()).sort((a, b) => {
       const activeDifference =
         Number(b.program?.status === 'active') - Number(a.program?.status === 'active');
@@ -99,7 +125,7 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
         <View style={[styles.summaryDivider, isDark && styles.summaryDividerDark]} />
         <View style={styles.summaryItem}>
           <Text style={[styles.summaryValue, isDark && styles.textDark]}>{applications.length}</Text>
-          <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Selections</Text>
+          <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Requests</Text>
         </View>
       </View>
 
@@ -161,7 +187,7 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
                     <Text style={[styles.farmerName, isDark && styles.textDark]} numberOfLines={1}>
                       {farmerName}
                     </Text>
-                    <Text style={[styles.farmerDetails, isDark && styles.mutedDark]} numberOfLines={2}>
+                    <Text style={[styles.farmerDetails, isDark && styles.mutedDark]}>
                       {[
                         application.farmerFarmName,
                         application.farmerDistrict,
@@ -172,14 +198,50 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
                     </Text>
                     {date ? (
                       <Text style={[styles.applicationDate, isDark && styles.mutedDark]}>
-                        Selected {date}
+                        Applied {date}
                       </Text>
                     ) : null}
                     {application.notes ? (
-                      <Text style={[styles.applicationNote, isDark && styles.mutedDark]} numberOfLines={2}>
+                      <Text style={[styles.applicationNote, isDark && styles.mutedDark]}>
                         {application.notes}
                       </Text>
                     ) : null}
+                    {application.status !== 'pending' || program?.status !== 'active' ? (
+                      <Text style={[styles.result, isDark && styles.textDark]}>
+                        {application.status === 'accepted' ? 'Accepted' :
+                          application.status === 'rejected' ? 'Rejected' : 'Review unavailable'}
+                      </Text>
+                    ) : review?.id === application.id ? (
+                      <View>
+                        <Text style={[styles.result, isDark && styles.textDark]}>
+                          {review.decision === 'accepted' ? 'Accept this request?' : 'Reject and release this slot?'}
+                          {' '}This decision is final.
+                        </Text>
+                        {review.error && <Text accessibilityRole="alert" style={{ color: isDark ? '#FDA4AF' : '#9F1239' }}>{review.error}</Text>}
+                        <View style={styles.actions}>
+                          <TouchableOpacity accessibilityRole="button" disabled={review.saving}
+                            style={[styles.action, styles.secondary]} onPress={() => setReview(null)}>
+                            <Text style={styles.secondaryText}>Cancel</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity accessibilityRole="button" disabled={review.saving}
+                            style={[styles.action, review.decision === 'rejected' && styles.reject]} onPress={confirmReview}>
+                            <Text style={styles.actionText}>{review.saving ? 'Saving…' : 'Confirm'}</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ) : (
+                      <View style={styles.actions}>
+                        {(['accepted', 'rejected'] as const).map((decision) => (
+                          <TouchableOpacity key={decision} accessibilityRole="button"
+                            accessibilityLabel={`${decision === 'accepted' ? 'Accept' : 'Reject'} ${farmerName}'s request`}
+                            disabled={review?.saving}
+                            style={[styles.action, decision === 'rejected' && styles.reject]}
+                            onPress={() => setReview({ id: application.id, decision })}>
+                            <Text style={styles.actionText}>{decision === 'accepted' ? 'Accept' : 'Reject'}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
                   </View>
                 </View>
               );
@@ -192,7 +254,7 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
                 activeOpacity={0.8}
               >
                 <Text style={[styles.expandText, isDark && styles.highlightDark]}>
-                  {isExpanded ? 'Show less' : `Show all ${group.applications.length} selections`}
+                  {isExpanded ? 'Show less' : `Show all ${group.applications.length} requests`}
                 </Text>
                 <MaterialCommunityIcons
                   name={isExpanded ? 'chevron-up' : 'chevron-down'}
@@ -209,6 +271,13 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
 };
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  action: { flexGrow: 1, minWidth: 82, minHeight: 44, justifyContent: 'center', alignItems: 'center', backgroundColor: '#21663D', borderRadius: 12 },
+  reject: { backgroundColor: '#A63439' },
+  secondary: { backgroundColor: '#E6EDE6' },
+  secondaryText: { fontWeight: '700', color: '#254632' },
+  actionText: { fontWeight: '700', color: '#FFFFFF' },
+  result: { marginTop: 10, fontWeight: '700', color: '#284A31' },
   cardDark: { backgroundColor: '#17261B', borderColor: '#253B2A' },
   textDark: { color: '#F0F5F1' },
   mutedDark: { color: '#98B39B' },

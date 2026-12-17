@@ -1,6 +1,6 @@
+import { AppModal as Modal } from '@/components/ui/Popup';
 import React, { useState } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,

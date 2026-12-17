@@ -1,3 +1,5 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -5,10 +7,8 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   RefreshControl,
   ScrollView,
@@ -23,7 +23,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 
 import { useLanguage } from '../../../src/i18n/languageStore';
-import { AppLanguage, SUPPORTED_LANGUAGES } from '../../../src/i18n/translations';
 import { useSupplierProfile, loadSupplierProfile } from '../../../src/store/supplierProfileStore';
 import { toggleDarkMode, useDarkMode } from '../../../src/store/uiStore';
 import { authService } from '../../../src/services/auth.service';
@@ -49,7 +48,7 @@ const GREENHOUSE_BG = require('../../../assets/images/supplier_profile_greenhous
 export default function SupplierProfileScreen() {
   const [isDark] = useDarkMode();
   const [profile, updateProfile] = useSupplierProfile();
-  const { language, setLanguage, t, currentOption } = useLanguage();
+  const { t } = useLanguage();
 
   // Active navigation tab
   const [activeTab, setActiveTab] = useState<ProfileTab>('About');
@@ -106,8 +105,6 @@ export default function SupplierProfileScreen() {
   const [editLicence, setEditLicence] = useState(profile.licence || '');
   const [editBio, setEditBio] = useState(profile.bio || '');
 
-  // Language Picker Modal State
-  const [isLanguageModalVisible, setIsLanguageModalVisible] = useState(false);
 
   // Resolved location metrics for main screen
   const coords = tryParseCoordinates(profile.coordinates, profile.district);
@@ -414,11 +411,6 @@ export default function SupplierProfileScreen() {
     ]);
   };
 
-  const handleSelectLanguage = (code: AppLanguage) => {
-    setLanguage(code);
-    updateProfile({ language: code === 'en' ? 'English' : code === 'si' ? 'Sinhala' : 'Tamil' });
-    setIsLanguageModalVisible(false);
-  };
 
   return (
     <SafeAreaView
@@ -869,7 +861,10 @@ export default function SupplierProfileScreen() {
               style={[
                 styles.detailsValue,
                 isDark && styles.detailsValueDark,
+                styles.emailValue,
               ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
             >
               {profile.email}
             </Text>
@@ -1066,74 +1061,6 @@ export default function SupplierProfileScreen() {
               />
             </View>
 
-            <View
-              style={[
-                styles.detailsDivider,
-                isDark && styles.detailsDividerDark,
-              ]}
-            />
-
-            {/* Setting 3: Language Button (interactive) */}
-            <TouchableOpacity
-              activeOpacity={0.75}
-              onPress={() => setIsLanguageModalVisible(true)}
-              style={styles.settingItemRow}
-              accessibilityRole="button"
-              accessibilityLabel="Change Language"
-            >
-              <View
-                style={[
-                  styles.settingIconCircle,
-                  isDark && styles.settingIconCircleDark,
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name="translate"
-                  size={18}
-                  color={isDark ? '#8ED697' : '#395E3F'}
-                />
-              </View>
-
-              <View style={styles.settingTextColumn}>
-                <Text
-                  style={[
-                    styles.settingTitle,
-                    isDark && styles.settingTitleDark,
-                  ]}
-                >
-                  {t('language')}
-                </Text>
-                <Text
-                  style={[
-                    styles.settingSubtitle,
-                    isDark && styles.settingSubtitleDark,
-                  ]}
-                >
-                  {currentOption.nativeName}
-                </Text>
-              </View>
-
-              <View
-                style={[
-                  styles.languagePill,
-                  isDark && styles.languagePillDark,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.languagePillText,
-                    isDark && styles.languagePillTextDark,
-                  ]}
-                >
-                  {currentOption.name}
-                </Text>
-                <MaterialCommunityIcons
-                  name="chevron-down"
-                  size={16}
-                  color={isDark ? '#A2B9A5' : '#4D6250'}
-                />
-              </View>
-            </TouchableOpacity>
           </View>
         </View>
 
@@ -1204,147 +1131,6 @@ export default function SupplierProfileScreen() {
           </View>
         )}
       </ScrollView>
-
-      {/* LANGUAGE SELECTION MODAL */}
-      <Modal
-        visible={isLanguageModalVisible}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setIsLanguageModalVisible(false)}
-      >
-        <View style={styles.languageModalOverlay}>
-          <TouchableOpacity
-            style={styles.languageModalBackdrop}
-            activeOpacity={1}
-            onPress={() => setIsLanguageModalVisible(false)}
-          />
-
-          <View
-            style={[
-              styles.languageModalSheet,
-              isDark && styles.languageModalSheetDark,
-            ]}
-          >
-            {/* Sheet Handle */}
-            <View
-              style={[
-                styles.sheetHandle,
-                isDark && styles.sheetHandleDark,
-              ]}
-            />
-
-            {/* Header */}
-            <View style={styles.languageModalHeader}>
-              <View>
-                <Text
-                  style={[
-                    styles.languageModalTitle,
-                    isDark && styles.languageModalTitleDark,
-                  ]}
-                >
-                  {t('selectLanguage')}
-                </Text>
-                <Text
-                  style={[
-                    styles.languageModalSubtitle,
-                    isDark && styles.languageModalSubtitleDark,
-                  ]}
-                >
-                  {t('chooseLanguageSubtitle')}
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => setIsLanguageModalVisible(false)}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <MaterialCommunityIcons
-                  name="close"
-                  size={22}
-                  color={isDark ? '#F0F5F1' : '#162C1A'}
-                />
-              </TouchableOpacity>
-            </View>
-
-            {/* Languages List */}
-            <View style={styles.languageOptionsList}>
-              {SUPPORTED_LANGUAGES.map((item) => {
-                const isSelected = language === item.code;
-                return (
-                  <TouchableOpacity
-                    key={item.code}
-                    activeOpacity={0.8}
-                    onPress={() => handleSelectLanguage(item.code)}
-                    style={[
-                      styles.languageOptionRow,
-                      isSelected &&
-                        (isDark
-                          ? styles.languageOptionRowSelectedDark
-                          : styles.languageOptionRowSelected),
-                      isDark && styles.languageOptionRowDark,
-                    ]}
-                  >
-                    <View style={styles.languageOptionLeft}>
-                      <View
-                        style={[
-                          styles.languageFlagCircle,
-                          isDark && styles.languageFlagCircleDark,
-                        ]}
-                      >
-                        <Text style={styles.languageCodeBadge}>
-                          {item.code.toUpperCase()}
-                        </Text>
-                      </View>
-                      <View style={{ marginLeft: 12 }}>
-                        <Text
-                          style={[
-                            styles.languageOptionName,
-                            isSelected && styles.languageOptionNameSelected,
-                            isDark && styles.languageOptionNameDark,
-                          ]}
-                        >
-                          {item.name}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.languageOptionNative,
-                            isDark && styles.languageOptionNativeDark,
-                          ]}
-                        >
-                          {item.nativeName}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {isSelected ? (
-                      <View
-                        style={[
-                          styles.checkCircle,
-                          isDark && styles.checkCircleDark,
-                        ]}
-                      >
-                        <MaterialCommunityIcons
-                          name="check"
-                          size={16}
-                          color="#FFFFFF"
-                        />
-                      </View>
-                    ) : (
-                      <View
-                        style={[
-                          styles.emptyCheckCircle,
-                          isDark && styles.emptyCheckCircleDark,
-                        ]}
-                      />
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       {/* EDIT PROFILE MODAL */}
       <Modal
@@ -2243,6 +2029,12 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '700',
     color: '#1C3723',
+  },
+  emailValue: {
+    flex: 1,
+    minWidth: 0,
+    marginLeft: 8,
+    textAlign: 'right',
   },
   detailsValueDark: {
     color: '#F0F5F1',

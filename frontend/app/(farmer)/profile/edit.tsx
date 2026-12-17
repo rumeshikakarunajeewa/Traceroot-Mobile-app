@@ -1,3 +1,5 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
@@ -7,10 +9,8 @@ import {
   TouchableOpacity,
   TextInput,
   Image,
-  Alert,
   BackHandler,
   ActivityIndicator,
-  Modal,
   Platform,
   KeyboardAvoidingView,
 } from 'react-native';
