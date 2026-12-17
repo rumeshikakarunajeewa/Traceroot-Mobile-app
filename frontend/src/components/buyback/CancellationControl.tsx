@@ -2,12 +2,12 @@
 // Shows the latest request's state (waiting for admin, rejected, approved) and
 // lets the farmer / supplier send a request with a reason or withdraw their own.
 
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal, PopupCard } from '@/components/ui/Popup';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -200,7 +200,7 @@ export function CancellationControl({
       <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={() => setModalOpen(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => !submitting && setModalOpen(false)} />
-          <View style={[styles.sheet, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
+          <PopupCard compact tone="warning" dark={!!isDark}>
             <Text style={[styles.sheetTitle, { color: main }]}>Request cancellation</Text>
             <Text style={[styles.sheetText, { color: muted }]}>
               {`An admin will review your request to cancel ${targetLabel}. It stays active until the request is approved.`}
@@ -249,7 +249,7 @@ export function CancellationControl({
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </PopupCard>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -290,10 +290,9 @@ const styles = StyleSheet.create({
   requestBtnDark: { backgroundColor: '#2A1515', borderColor: '#7F1D1D' },
   requestBtnText: { color: '#B91C1C', fontSize: 14, fontWeight: '700' },
   hint: { fontSize: 11, textAlign: 'center', marginTop: 6, lineHeight: 15 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
-  sheet: { borderRadius: 20, padding: 18 },
-  sheetTitle: { fontSize: 18, fontWeight: '800', marginBottom: 6 },
-  sheetText: { fontSize: 13, lineHeight: 19, marginBottom: 12 },
+  overlay: { flex: 1, backgroundColor: 'rgba(6, 22, 18, 0.62)', justifyContent: 'center', padding: 20 },
+  sheetTitle: { textAlign: 'center', fontSize: 20, fontWeight: '800', marginBottom: 6 },
+  sheetText: { textAlign: 'center', fontSize: 14, lineHeight: 21, marginBottom: 12 },
   input: {
     minHeight: 96,
     borderWidth: 1,

@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -5,7 +6,6 @@ import { uniqueChannelName } from '../../../../src/lib/realtimeChannelName';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Linking,
   RefreshControl,

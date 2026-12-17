@@ -316,6 +316,9 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.admin_overview_snapshot(timestamptz,int,int) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_overview_snapshot(timestamptz,int,int) TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.admin_role_processes(
   p_since TIMESTAMPTZ DEFAULT date_trunc('day', NOW()),
   p_recent_limit INT DEFAULT 3

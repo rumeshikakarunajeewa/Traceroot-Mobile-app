@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -7,7 +8,6 @@ import {
   TouchableOpacity,
   Platform,
   Image,
-  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';

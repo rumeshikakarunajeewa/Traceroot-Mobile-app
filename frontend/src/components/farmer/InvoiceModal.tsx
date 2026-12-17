@@ -1,12 +1,21 @@
+<<<<<<< HEAD
 import React, { useState } from 'react';
+=======
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
+import React from 'react';
+>>>>>>> 7a2ef967f4a43414d875cc97673c438b3fce9ad6
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+<<<<<<< HEAD
   Alert,
+=======
+  Share,
+>>>>>>> 7a2ef967f4a43414d875cc97673c438b3fce9ad6
 } from 'react-native';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Order } from '../../lib/api/orders';

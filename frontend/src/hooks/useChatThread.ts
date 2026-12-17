@@ -50,6 +50,7 @@ export function useChatThread({
 
   const pendingOptimisticRef = useRef<Map<string, ChatBubbleItem>>(new Map());
   const inFlightSendCountRef = useRef(0);
+  const history = useRef({ requested: 0, applied: 0 });
   const [isSending, setIsSending] = useState(false);
 
   const userId = authUserId || resolvedUserId;
@@ -92,6 +93,7 @@ export function useChatThread({
   }, []);
 
   const loadHistory = useCallback(async () => {
+    const version = ++history.current.requested;
     const activeId = userId || (await authService.getSession())?.user?.id;
     if (!activeId || !otherUserId) {
       setIsLoading(false);
@@ -99,6 +101,8 @@ export function useChatThread({
     }
     try {
       const items = await messagesService.fetchMessagesBetween(activeId, otherUserId);
+      if (version <= history.current.applied) return;
+      history.current.applied = version;
       const serverBubbles = items.map((m) => toBubble(m, activeId));
       setMessages(mergeWithPending(serverBubbles));
 
@@ -139,6 +143,7 @@ export function useChatThread({
       }
     });
 
+    const versions = history.current;
     const unsubscribe = messagesService.subscribeToMessages(userId, (newMsg: any) => {
       if (newMsg?.sender_id === otherUserId || newMsg?.receiver_id === otherUserId) {
         void loadHistory();
@@ -147,6 +152,7 @@ export function useChatThread({
 
     return () => {
       active = false;
+      versions.applied = versions.requested;
       unsubscribe();
     };
   }, [userId, otherUserId, loadHistory]);
@@ -212,9 +218,12 @@ export function useChatThread({
 
     pendingOptimisticRef.current.delete(tempId);
     if (res.message) {
+      // A poll started before this send may still return the old history.
+      history.current.applied = history.current.requested;
       const confirmedBubble = toBubble(res.message, activeSenderId);
-      setMessages((prev) =>
-        prev.map((m) => (m.id === tempId ? confirmedBubble : m))
+      setMessages((prev) => prev.some((m) => m.id === confirmedBubble.id)
+        ? prev.filter((m) => m.id !== tempId)
+        : prev.map((m) => (m.id === tempId ? confirmedBubble : m))
       );
     } else {
       void loadHistory();

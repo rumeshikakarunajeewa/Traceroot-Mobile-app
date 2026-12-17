@@ -1,3 +1,5 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -5,10 +7,8 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   RefreshControl,
   ScrollView,
@@ -861,7 +861,10 @@ export default function SupplierProfileScreen() {
               style={[
                 styles.detailsValue,
                 isDark && styles.detailsValueDark,
+                styles.emailValue,
               ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
             >
               {profile.email}
             </Text>
@@ -2026,6 +2029,12 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     fontWeight: '700',
     color: '#1C3723',
+  },
+  emailValue: {
+    flex: 1,
+    minWidth: 0,
+    marginLeft: 8,
+    textAlign: 'right',
   },
   detailsValueDark: {
     color: '#F0F5F1',

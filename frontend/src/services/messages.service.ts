@@ -47,6 +47,7 @@ class MessagesService {
           content,
           is_read,
           created_at,
+          hidden_for,
           sender:profiles!messages_sender_id_fkey(id, full_name, avatar_url, role),
           receiver:profiles!messages_receiver_id_fkey(id, full_name, avatar_url, role)
         `)
@@ -60,13 +61,12 @@ class MessagesService {
         console.warn('[MessagesService] Joined fetchConversations fallback:', error?.message);
         const { data: rawRows, error: rawErr } = await supabase
           .from('messages')
-          .select('id, sender_id, receiver_id, content, is_read, created_at')
+          .select('id, sender_id, receiver_id, content, is_read, created_at, hidden_for')
           .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
           .order('created_at', { ascending: false });
 
         if (rawErr || !rawRows) {
-          console.warn('[MessagesService] fetchConversations raw fallback error:', rawErr?.message);
-          return [];
+          throw rawErr ?? new Error('Could not load conversations.');
         }
 
         const partnerIds = Array.from(
@@ -101,6 +101,8 @@ class MessagesService {
       const threadsMap = new Map<string, BuyerMessageThread>();
 
       for (const row of rows) {
+        if (Array.isArray(row.hidden_for) && row.hidden_for.includes(userId)) continue;
+
         const isSentByMe = row.sender_id === userId;
         const otherParty = isSentByMe ? (row.receiver as any) : (row.sender as any);
         const partnerId = isSentByMe ? row.receiver_id : row.sender_id;
@@ -142,7 +144,7 @@ class MessagesService {
       return Array.from(threadsMap.values());
     } catch (err) {
       console.warn('[MessagesService] fetchConversations exception:', err);
-      return [];
+      throw err;
     }
   }
 
@@ -155,28 +157,47 @@ class MessagesService {
 
       const { data, error } = await supabase
         .from('messages')
-        .select('id, sender_id, receiver_id, content, is_read, created_at')
+        .select('id, sender_id, receiver_id, content, is_read, created_at, hidden_for')
         .or(
           `and(sender_id.eq.${userId},receiver_id.eq.${otherUserId}),and(sender_id.eq.${otherUserId},receiver_id.eq.${userId})`
         )
         .order('created_at', { ascending: true });
 
       if (error || !data) {
-        console.warn('[MessagesService] fetchMessagesBetween error:', error);
-        return [];
+        throw error ?? new Error('Could not load chat history.');
       }
 
-      return data.map((m) => ({
-        id: m.id,
-        senderId: m.sender_id,
-        receiverId: m.receiver_id,
-        content: m.content,
-        isRead: m.is_read ?? false,
-        createdAt: m.created_at,
-      }));
+      return data
+        .filter((m) => !Array.isArray(m.hidden_for) || !m.hidden_for.includes(userId))
+        .map((m) => ({
+          id: m.id,
+          senderId: m.sender_id,
+          receiverId: m.receiver_id,
+          content: m.content,
+          isRead: m.is_read ?? false,
+          createdAt: m.created_at,
+        }));
     } catch (err) {
       console.warn('[MessagesService] fetchMessagesBetween exception:', err);
-      return [];
+      throw err;
+    }
+  }
+
+  /**
+   * Hide a conversation from the current user's inbox without deleting the other user's history.
+   */
+  async hideConversation(partnerId: string): Promise<void> {
+    if (!isValidUuid(partnerId)) {
+      throw new Error('A valid conversation participant is required.');
+    }
+
+    const { error } = await supabase.rpc('hide_message_conversation', {
+      p_partner_id: partnerId,
+    });
+
+    if (error) {
+      console.warn('[MessagesService] hideConversation error:', error.message);
+      throw error;
     }
   }
 
@@ -213,7 +234,8 @@ class MessagesService {
         .from('messages')
         .select('id', { count: 'exact', head: true })
         .eq('receiver_id', userId)
-        .eq('is_read', false);
+        .eq('is_read', false)
+        .not('hidden_for', 'cs', `{${userId}}`);
 
       if (error) {
         console.warn('[MessagesService] getUnreadCount error:', error.message);

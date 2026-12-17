@@ -79,11 +79,12 @@ const styles = StyleSheet.create({
   },
   gridRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 10,
   },
   actionCard: {
-    flex: 1,
+    width: '31%',
     height: 86,
     borderRadius: 20,
     alignItems: 'center',

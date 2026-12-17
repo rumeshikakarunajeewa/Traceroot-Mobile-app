@@ -24,6 +24,9 @@ type ActionButton = {
 /** What each side may do at each step. Mirrors the database transition rules. */
 export function getAgreementActions(agreement: Agreement, role: AgreementRole): ActionButton[] {
   const { status } = agreement;
+  const cancellationActions: ActionButton[] = agreement.cancellationPending
+    ? []
+    : [{ action: 'cancel', label: 'Request cancellation', icon: 'slash', kind: 'danger' }];
   if (role === 'farmer') {
     if (status === 'pending') {
       return [
@@ -33,17 +36,14 @@ export function getAgreementActions(agreement: Agreement, role: AgreementRole): 
     }
     if (status === 'accepted') {
       return [
-        { action: 'cancel', label: 'Cancel', icon: 'slash', kind: 'danger' },
+        ...cancellationActions,
         { action: 'deliver', label: 'Mark delivered', icon: 'truck', kind: 'primary' },
       ];
     }
     return [];
   }
-  if (status === 'pending') {
-    return [{ action: 'cancel', label: 'Withdraw request', icon: 'corner-up-left', kind: 'danger' }];
-  }
-  if (status === 'accepted') {
-    return [{ action: 'cancel', label: 'Cancel agreement', icon: 'slash', kind: 'danger' }];
+  if (status === 'pending' || status === 'accepted') {
+    return cancellationActions;
   }
   if (status === 'delivered') {
     return [{ action: 'complete', label: 'Confirm received', icon: 'check-circle', kind: 'primary' }];
@@ -102,10 +102,7 @@ export function ContractCard({ agreement, role, isDark, busy, onAction }: Props)
             {counterpart.district ? ` · ${counterpart.district}` : ''}
           </Text>
           <Text style={[styles.total, isDark && styles.accentDark]}>
-            LKR {formatAmount(agreement.total)}
-          </Text>
-          <Text style={[styles.meta, isDark && styles.mutedDark]}>
-            {formatAmount(agreement.quantity)} {agreement.unit} × LKR {formatAmount(agreement.pricePerUnit)}
+            {formatAmount(agreement.quantity)} {agreement.unit}
           </Text>
         </View>
       </View>
@@ -145,9 +142,22 @@ export function ContractCard({ agreement, role, isDark, busy, onAction }: Props)
       <ContractProgressTracker status={agreement.status} wasAccepted={!!agreement.acceptedAt} isDark={isDark} />
 
       {hint ? <Text style={[styles.hint, isDark && styles.mutedDark]}>{hint}</Text> : null}
+      {agreement.cancellationPending ? (
+        <Text style={[styles.hint, isDark && styles.mutedDark]}>
+          Cancellation awaiting admin approval.
+          {agreement.cancellation?.status === 'pending' ? ` Your reason: ${agreement.cancellation.reason}` : ''}
+        </Text>
+      ) : null}
+      {!agreement.cancellationPending && agreement.status !== 'cancelled' && agreement.cancellation?.status === 'rejected' ? (
+        <Text style={[styles.hint, isDark && styles.mutedDark]}>
+          Cancellation rejected. {agreement.cancellation.admin_notes}
+        </Text>
+      ) : null}
       {agreement.status === 'cancelled' && agreement.cancelledBy ? (
         <Text style={[styles.hint, isDark && styles.mutedDark]}>
-          Cancelled by {agreement.cancelledBy === agreement.farmer.id ? 'the farmer' : 'the buyer'}.
+          {agreement.cancelledBy === agreement.farmer.id ? 'Cancelled by the farmer.'
+            : agreement.cancelledBy === agreement.buyer.id ? 'Cancelled by the buyer.'
+            : 'Cancellation approved by admin.'} {agreement.cancellation?.status === 'approved' && agreement.cancellation.admin_notes}
         </Text>
       ) : null}
 
@@ -189,7 +199,7 @@ export function ContractCard({ agreement, role, isDark, busy, onAction }: Props)
                   a.kind === 'primary' && styles.btnTextPrimary,
                   a.kind === 'danger' && styles.btnTextDanger,
                 ]}
-                numberOfLines={1}
+                numberOfLines={2}
               >
                 {a.label}
               </Text>
@@ -272,7 +282,7 @@ const styles = StyleSheet.create({
   btnPrimary: { backgroundColor: '#1E462C' },
   btnDanger: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FECACA' },
   btnDangerDark: { backgroundColor: '#2A1616', borderColor: '#5B2424' },
-  btnText: { fontSize: 13, fontWeight: '700', color: '#1E462C' },
+  btnText: { flexShrink: 1, textAlign: 'center', fontSize: 13, fontWeight: '700', color: '#1E462C' },
   btnTextPrimary: { color: '#FFFFFF' },
   btnTextDanger: { color: '#B91C1C' },
 

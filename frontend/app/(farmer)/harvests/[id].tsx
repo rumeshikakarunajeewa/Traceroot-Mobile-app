@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
@@ -6,7 +7,6 @@ import {
   Image,
   TouchableOpacity,
   Animated,
-  Alert,
   Platform,
   useWindowDimensions,
 } from 'react-native';

@@ -1,9 +1,9 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal, PopupCard } from '@/components/ui/Popup';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -131,7 +131,7 @@ export default function AdminCancellationsScreen() {
     if (decision.kind === 'reject' && notes.trim().length === 0) return;
     setSubmitting(true);
     try {
-      const res = await cancellationService.adminReview(decision.request.id, decision.kind, notes);
+      const res = await cancellationService.adminReview(decision.request, decision.kind, notes);
       if (!res.success) {
         Alert.alert('Decision not saved', res.error || 'Please try again.');
         return;
@@ -140,7 +140,11 @@ export default function AdminCancellationsScreen() {
       setDecision(null);
       Alert.alert(
         decision.kind === 'approve' ? 'Cancellation approved' : 'Cancellation rejected',
-        decision.kind === 'approve'
+        r.targetType === 'agreement'
+          ? decision.kind === 'approve'
+            ? `Agreement ${r.targetCode} has been cancelled. The buyer and farmer have been notified.`
+            : `The agreement stays in place. The ${r.requesterRole} can see your reason.`
+          : decision.kind === 'approve'
           ? r.targetType === 'application'
             ? `The farmer's selection for project ${r.targetCode} has been cancelled.`
             : `Project ${r.targetCode} is closed.`
@@ -181,7 +185,7 @@ export default function AdminCancellationsScreen() {
             <Feather name="chevron-left" size={20} color={main} />
           </TouchableOpacity>
           <View style={styles.headerText}>
-            <Text style={[styles.headerSub, { color: muted }]}>Buy-back governance</Text>
+            <Text style={[styles.headerSub, { color: muted }]}>Projects and long-term agreements</Text>
             <Text style={[styles.headerTitle, { color: isDark ? '#F0F5F1' : '#114B25' }]}>Cancellation requests</Text>
           </View>
         </View>
@@ -189,7 +193,7 @@ export default function AdminCancellationsScreen() {
         <View style={[styles.liveBadge, { backgroundColor: isDark ? '#1C3122' : '#E8F5E9' }]}>
           <View style={[styles.liveDot, isLive && styles.liveDotOn]} />
           <Text style={[styles.liveText, { color: isDark ? '#A2BBA6' : '#2E5E3A' }]}>
-            {isLive ? 'Live' : 'Connecting…'} · Started projects can only be cancelled with your approval
+            {isLive ? 'Live' : 'Connecting…'} · Review project and agreement cancellations
           </Text>
         </View>
 
@@ -243,7 +247,7 @@ export default function AdminCancellationsScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.cardTitle, { color: main }]}>
-                      {r.targetType === 'application' ? 'Farmer application · ' : 'Project '}
+                      {r.targetType === 'agreement' ? 'Agreement ' : r.targetType === 'application' ? 'Farmer application · ' : 'Project '}
                       {r.targetCode} · {r.cropName}
                     </Text>
                     <Text style={[styles.cardSub, { color: muted }]}>
@@ -260,10 +264,14 @@ export default function AdminCancellationsScreen() {
                     Requested by <Text style={styles.bold}>{r.requesterName}</Text> ({r.requesterRole})
                   </Text>
                   <Text style={[styles.detail, { color: muted }]}>
-                    Supplier: {r.supplierName}
+                    {r.targetType === 'agreement'
+                      ? r.requesterRole === 'farmer' ? `Buyer: ${r.buyerName}` : `Farmer: ${r.farmerName}`
+                      : `Supplier: ${r.supplierName}`}
                   </Text>
                     <Text style={[styles.detail, { color: muted }]}>
-                      {lkr(r.price)}/{r.unit}
+                      {r.targetType === 'agreement'
+                        ? `${r.quantity} ${r.unit} · Delivery ${r.deliveryDate}`
+                        : `${lkr(r.price)}/${r.unit}`}
                     </Text>
                   <Text style={[styles.detail, { color: muted }]}>Current status: {r.targetStatus}</Text>
                 </View>
@@ -310,19 +318,21 @@ export default function AdminCancellationsScreen() {
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => !submitting && setDecision(null)} />
           {decision && (
-            <View style={[styles.sheet, { backgroundColor: card }]}>
+            <PopupCard compact tone="warning" dark={!!isDark}>
               <Text style={[styles.sheetTitle, { color: main }]}>
                 {decision.kind === 'approve' ? 'Approve cancellation?' : 'Reject cancellation?'}
               </Text>
               <Text style={[styles.sheetText, { color: muted }]}>
                 {decision.kind === 'approve'
-                  ? `Project ${decision.request.targetCode} will be closed. This cannot be undone.`
+                  ? decision.request.targetType === 'agreement'
+                    ? `Agreement ${decision.request.targetCode} will be cancelled. This cannot be undone.`
+                    : `Project ${decision.request.targetCode} will be closed. This cannot be undone.`
                   : `${decision.request.targetCode} stays active. Tell the ${decision.request.requesterRole} why.`}
               </Text>
               <TextInput
                 value={notes}
                 onChangeText={setNotes}
-                placeholder={decision.kind === 'approve' ? 'Note for both parties (optional)' : 'Reason for rejecting (required)'}
+                placeholder={decision.kind === 'approve' ? decision.request.targetType === 'agreement' ? `Note for the ${decision.request.requesterRole} (optional)` : 'Note for both parties (optional)' : 'Reason for rejecting (required)'}
                 placeholderTextColor={muted}
                 multiline
                 maxLength={500}
@@ -359,7 +369,7 @@ export default function AdminCancellationsScreen() {
                   )}
                 </TouchableOpacity>
               </View>
-            </View>
+            </PopupCard>
           )}
         </KeyboardAvoidingView>
       </Modal>
@@ -440,9 +450,8 @@ const styles = StyleSheet.create({
   approveBtn: { backgroundColor: '#1E3523', borderColor: '#1E3523' },
   dangerBtn: { backgroundColor: '#B91C1C', borderColor: '#B91C1C' },
   actionText: { fontSize: 13, fontWeight: '700' },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
-  sheet: { borderRadius: 20, padding: 18 },
-  sheetTitle: { fontSize: 18, fontWeight: '800', marginBottom: 6 },
-  sheetText: { fontSize: 13, lineHeight: 19, marginBottom: 12 },
+  overlay: { flex: 1, backgroundColor: 'rgba(6, 22, 18, 0.62)', justifyContent: 'center', padding: 20 },
+  sheetTitle: { textAlign: 'center', fontSize: 20, fontWeight: '800', marginBottom: 6 },
+  sheetText: { textAlign: 'center', fontSize: 14, lineHeight: 21, marginBottom: 12 },
   input: { minHeight: 90, borderWidth: 1, borderRadius: 12, padding: 12, fontSize: 14, textAlignVertical: 'top' },
 });

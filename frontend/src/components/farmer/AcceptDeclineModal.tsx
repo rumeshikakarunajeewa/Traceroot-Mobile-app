@@ -1,6 +1,6 @@
+import { AppModal as Modal, PopupCard } from '@/components/ui/Popup';
 import React, { useState } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -9,7 +9,7 @@ import {
   TouchableWithoutFeedback,
   Keyboard,
 } from 'react-native';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { useDarkMode } from '../../store/uiStore';
 import { Order } from '../../lib/api/orders';
 
 interface AcceptDeclineModalProps {
@@ -27,6 +27,7 @@ export default function AcceptDeclineModal({
 }: AcceptDeclineModalProps) {
   const [reason, setReason] = useState('');
 
+  const [dark] = useDarkMode();
   const isAccept = action === 'accept';
 
   const handleConfirm = () => {
@@ -41,42 +42,28 @@ export default function AcceptDeclineModal({
     <Modal transparent animationType="fade" visible onRequestClose={onCancel}>
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <View style={styles.backdrop}>
-          <View style={styles.container}>
-            {/* Header Icon */}
-            <View
-              style={[
-                styles.iconWrapper,
-                { backgroundColor: isAccept ? '#E1EFE3' : '#FDE8E8' },
-              ]}
-            >
-              <Feather
-                name={isAccept ? 'check-circle' : 'alert-circle'}
-                size={28}
-                color={isAccept ? '#225129' : '#9B1C1C'}
-              />
-            </View>
-
-            <Text style={styles.title}>
+          <PopupCard dark={dark} tone={isAccept ? 'confirm' : 'warning'}>
+            <Text style={[styles.title, dark && styles.lightText]}>
               {isAccept ? 'Accept Buyer Order' : 'Decline Buyer Order'}
             </Text>
 
-            <Text style={styles.subtitle}>
+            <Text style={[styles.subtitle, dark && styles.lightText]}>
               {order.id} • {order.crop_name} ({order.quantity} {order.unit})
             </Text>
 
-            <Text style={styles.buyerInfo}>
+            <Text style={[styles.buyerInfo, dark && styles.lightText]}>
               Buyer: {order.buyer_name} • Total: LKR {order.total_price.toLocaleString()}
             </Text>
 
             {isAccept ? (
-              <Text style={styles.confirmPrompt}>
+              <Text style={[styles.confirmPrompt, dark && styles.darkField]}>
                 By accepting this order, you commit to preparing and packaging the requested quantity for delivery.
               </Text>
             ) : (
               <View style={styles.inputWrapper}>
-                <Text style={styles.inputLabel}>Reason for declining (optional):</Text>
+                <Text style={[styles.inputLabel, dark && styles.lightText]}>Reason for declining (optional):</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, dark && styles.darkField]}
                   placeholder="e.g. Stock exhausted, weather delay..."
                   placeholderTextColor="#9AADA0"
                   value={reason}
@@ -109,7 +96,7 @@ export default function AcceptDeclineModal({
                 </Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </PopupCard>
         </View>
       </TouchableWithoutFeedback>
     </Modal>
@@ -124,27 +111,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
   },
-  container: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    width: '100%',
-    maxWidth: 360,
-    padding: 22,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  iconWrapper: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
+  lightText: { color: '#EEF8F1' },
+  darkField: { backgroundColor: '#22372E', color: '#EEF8F1', borderColor: '#405E50' },
   title: {
     fontSize: 18,
     fontWeight: '700',
