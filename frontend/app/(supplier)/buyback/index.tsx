@@ -399,7 +399,7 @@ export default function SupplierBuybackScreen() {
               try {
                 await contractsService.reviewProjectApplication(id, decision);
                 setProjectApplications((rows) => rows.map((row) =>
-                  row.id === id ? { ...row, status: decision } : row
+                  row.id === id ? { ...row, status: decision as 'accepted' | 'rejected' } : row
                 ));
               } finally {
                 await loadData(true);

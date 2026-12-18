@@ -45,6 +45,7 @@ import { useFarmerProfile, refreshFarmerProfile, watchFarmerName } from '../../s
 import { useDarkMode } from '../../src/store/uiStore';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useAuth as useAuthState } from '../../src/store/authStore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function FarmerHomeScreen() {
   const [isDark] = useDarkMode();
@@ -69,7 +70,15 @@ export default function FarmerHomeScreen() {
   const [photoModalVisible, setPhotoModalVisible] = useState(false);
   const [selectedFieldForPhoto, setSelectedFieldForPhoto] = useState<FieldItem | null>(null);
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const { farmerId } = useAuth();
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    AsyncStorage.getItem(`farmer-notifications-read:${farmerId || 'farmer-1'}`).then((value) => {
+      if (active) setHasUnreadNotifications(value !== 'true');
+    });
+    return () => { active = false; };
+  }, [farmerId]));
   const displayName = [
     farmerId === farmerProfile.id ? farmerProfile.fullName : '',
     authProfile && authProfile.id === farmerId ? authProfile.full_name : '',
@@ -123,22 +132,24 @@ export default function FarmerHomeScreen() {
 
   // force = true starts a new request even if one is in flight (e.g. the saved location changed);
   // only the latest request's result is applied.
-  const refreshWeather = useCallback(async (force = false) => {
+  const refreshWeather = useCallback(async (
+    force = false,
+    profile = weatherProfileRef.current
+  ) => {
     if (weatherRefreshing.current && !force) return;
     weatherRefreshing.current = true;
     const requestId = ++weatherRequestId.current;
     const isLatest = () => requestId === weatherRequestId.current;
     try {
-      const p = weatherProfileRef.current;
       const result = await getWeatherForFarmerProfile({
-        farmerType: p.farmerType,
-        latitude: p.latitude,
-        longitude: p.longitude,
-        coordinates: p.coordinates,
-        location: p.location,
-        district: p.district,
-        province: p.province,
-        country: p.country,
+        farmerType: profile.farmerType,
+        latitude: profile.latitude,
+        longitude: profile.longitude,
+        coordinates: profile.coordinates,
+        location: profile.location,
+        district: profile.district,
+        province: profile.province,
+        country: profile.country,
       });
       if (!weatherScreenActive.current || !isLatest()) return;
       if (result.status === 'ok') {
@@ -172,9 +183,11 @@ export default function FarmerHomeScreen() {
   ].join('|');
   useEffect(() => {
     if (weatherScreenActive.current) {
-      void refreshWeather(true);
+      // Pass this render's profile directly so a just-loaded/saved farm location
+      // cannot be missed while the profile ref is catching up.
+      void refreshWeather(true, farmerProfile);
     }
-  }, [weatherLocationKey, refreshWeather]);
+  }, [weatherLocationKey, refreshWeather, farmerProfile]);
 
   useFocusEffect(
     useCallback(() => {
@@ -365,7 +378,9 @@ export default function FarmerHomeScreen() {
   };
 
   const handleNotificationPress = () => {
-    Alert.alert('Notifications', 'You have 1 harvest alert and 2 new orders waiting for review.');
+    void AsyncStorage.setItem(`farmer-notifications-read:${farmerId || 'farmer-1'}`, 'true');
+    setHasUnreadNotifications(false);
+    router.push('/(farmer)/notifications');
   };
 
   const handleSearchPress = () => {
@@ -545,7 +560,7 @@ export default function FarmerHomeScreen() {
             >
               <Feather name="bell" size={16} color={isDark ? '#E5EFE7' : '#203E26'} />
               {/* Notification orange indicator dot */}
-              <View style={styles.notifDot} />
+              {hasUnreadNotifications && <View style={styles.notifDot} />}
             </TouchableOpacity>
           </View>
         </Animated.View>

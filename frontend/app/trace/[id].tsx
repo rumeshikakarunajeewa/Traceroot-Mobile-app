@@ -13,6 +13,7 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { supabase } from '../../src/lib/supabase';
 import { resolveCultivationPhotoUrl } from '../../src/services/storage.service';
+import { traceQrService } from '../../src/services/traceQr.service';
 import {
   verifyJourneyHashChain,
   JourneyVerificationResult,
@@ -47,6 +48,20 @@ export default function TraceabilityReportScreen() {
       try {
         setLoading(true);
         setError(null);
+
+        // Only admin-approved QR traceability codes may open the public report.
+        const qrStatus = await traceQrService.getStatus(id).catch(() => 'none' as const);
+        if (qrStatus !== 'approved') {
+          if (active) {
+            setError(
+              qrStatus === 'revoked'
+                ? 'This traceability code was revoked by TraceRoot and can no longer be verified.'
+                : 'This traceability code has not been approved by TraceRoot yet.'
+            );
+            setLoading(false);
+          }
+          return;
+        }
 
         const { data: harvest, error: harvestErr } = await supabase
           .from('harvests')

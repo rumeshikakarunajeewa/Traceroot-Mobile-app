@@ -101,12 +101,13 @@ export default function NewFarmingRecordScreen() {
 
   // Keep selectedCrop synced if fields load or change
   useEffect(() => {
-    if (!selectedCrop && fields.length > 0) {
-      setSelectedCrop(fields[0]);
-    } else if (selectedCrop && !fields.some((f) => f.id === selectedCrop.id)) {
-      setSelectedCrop(fields[0] || null);
-    }
-  }, [fields]);
+    const nextCrop = !selectedCrop && fields.length > 0
+      ? fields[0]
+      : selectedCrop && !fields.some((f) => f.id === selectedCrop.id)
+        ? fields[0] || null
+        : selectedCrop;
+    if (nextCrop !== selectedCrop) void Promise.resolve().then(() => setSelectedCrop(nextCrop));
+  }, [fields, selectedCrop]);
 
   const handleSelectCrop = (crop: FieldItem) => {
     setSelectedCrop(crop);

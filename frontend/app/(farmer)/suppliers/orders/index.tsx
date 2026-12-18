@@ -60,7 +60,7 @@ export default function FarmerSuppliesOrdersScreen() {
   }, [farmerId]);
 
   useEffect(() => {
-    loadOrders();
+    void Promise.resolve().then(() => loadOrders());
 
     const unsubscribe = supplierOrdersService.subscribeToSupplierOrders(
       { farmerId: farmerId || undefined },

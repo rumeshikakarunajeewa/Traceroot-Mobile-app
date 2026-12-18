@@ -164,21 +164,6 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
       console.warn('[ProfileStore] Error fetching profile:', profileErr.message);
     }
 
-    // 2. Fetch live crops count from harvests table
-    const { count: liveCropsCount } = await supabase
-      .from('harvests')
-      .select('*', { count: 'exact', head: true })
-      .eq('farmer_id', userId);
-
-    // 3. Fetch live orders count from orders table
-    const { count: liveOrdersCount } = await supabase
-      .from('orders')
-      .select('*', { count: 'exact', head: true })
-      .eq('farmer_id', userId);
-
-    // 4. Fetch live rating summary from user_ratings
-    const ratingSummary = await ratingsService.getUserRatingSummary(userId);
-
     if (revision !== profileRevision) return currentProfile;
     if (dbProfile) {
       const fp = Array.isArray(dbProfile.farmer_profiles)
@@ -214,21 +199,40 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
         deliveryAvailable: currentProfile.deliveryAvailable ?? true,
         farmingExperience: fp?.description?.match(/Experience:\s*([^,]+)/)?.[1] || '',
         farmingMethod: fp?.farming_method || 'Natural',
+        // Show the farm's real location as soon as its profile arrives. Counts and
+        // ratings are fetched below and must not hold up the dashboard weather.
         rating:
-          ratingSummary.totalRatings > 0
-            ? ratingSummary.averageRating
-            : typeof fp?.rating === 'number'
+          typeof fp?.rating === 'number'
             ? Number(fp.rating)
             : typeof dbProfile.rating === 'number'
             ? Number(dbProfile.rating)
             : 0,
-        ratingCount: ratingSummary.totalRatings,
-        cropsCount: typeof liveCropsCount === 'number' ? liveCropsCount : 0,
-        ordersCount: typeof liveOrdersCount === 'number' ? liveOrdersCount : 0,
+        ratingCount: currentProfile.id === userId ? currentProfile.ratingCount : 0,
+        cropsCount: currentProfile.id === userId ? currentProfile.cropsCount : 0,
+        ordersCount: currentProfile.id === userId ? currentProfile.ordersCount : 0,
       };
 
-      await persist();
       notify();
+      void persist();
+
+      // Dashboard location/weather can render now. Fetch nonessential summary
+      // data concurrently and merge it in once available.
+      const [cropsResult, ordersResult, ratingSummary] = await Promise.all([
+        supabase.from('harvests').select('*', { count: 'exact', head: true }).eq('farmer_id', userId),
+        supabase.from('orders').select('*', { count: 'exact', head: true }).eq('farmer_id', userId),
+        ratingsService.getUserRatingSummary(userId),
+      ]);
+
+      if (revision !== profileRevision || currentProfile.id !== userId) return currentProfile;
+      currentProfile = {
+        ...currentProfile,
+        rating: ratingSummary.totalRatings > 0 ? ratingSummary.averageRating : currentProfile.rating,
+        ratingCount: ratingSummary.totalRatings,
+        cropsCount: typeof cropsResult.count === 'number' ? cropsResult.count : 0,
+        ordersCount: typeof ordersResult.count === 'number' ? ordersResult.count : 0,
+      };
+      notify();
+      void persist();
     } else if (authName && (currentProfile.id !== userId || !currentProfile.fullName)) {
       currentProfile = {
         ...currentProfile,

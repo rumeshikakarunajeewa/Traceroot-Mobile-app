@@ -253,7 +253,7 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
                 ) : null}
                 {item.projectStatus ? (
                   <Text style={detail}>
-                    {`${application.status === 'accepted' ? 'Accepted' : application.status === 'rejected' ? 'Rejected' : 'Pending review'} · ${application.requestedQuantity} ${item.unit} requested`}
+                    {`${item.status === 'accepted' ? 'Accepted' : item.status === 'rejected' ? 'Rejected' : 'Pending review'} · ${item.requestedQuantity} ${item.unit} requested`}
                   </Text>
                 ) : null}
                 <Text style={detail}>
