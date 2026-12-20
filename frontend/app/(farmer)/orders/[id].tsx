@@ -51,7 +51,7 @@ export default function OrderDetailsScreen() {
             id, created_at, crop_id, quantity, unit, unit_price, status, status_timestamps,
             decline_reason, deadline, buyer_notes, linked_crop_batch, crop_route_id, invoice_number, buyer_id,
             crops(name, image_url, farming_type),
-            buyers(name, verified, phone, email, avatar_url)
+            buyers(name, phone, email, avatar_url)
           `)
           .eq('id', orderId)
           .single();
@@ -71,8 +71,7 @@ export default function OrderDetailsScreen() {
             quantity: qty,
             unit: data.unit || 'kg',
             buyer_id: data.buyer_id || '',
-            buyer_name: buyer?.name || 'Verified Buyer',
-            buyer_verified: Boolean(buyer?.verified),
+            buyer_name: buyer?.name || 'Buyer',
             unit_price: price,
             total_price: qty * price,
             status: (data.status as OrderStatus) || 'new',
@@ -244,14 +243,6 @@ export default function OrderDetailsScreen() {
                   <Text style={[styles.buyerNameText, isDark && styles.buyerNameTextDark]}>{order.buyer_name}</Text>
                   <Feather name="chevron-right" size={15} color={isDark ? '#4ADE80' : '#718475'} style={{ marginLeft: 4 }} />
                 </View>
-                {order.buyer_verified ? (
-                  <View style={styles.verifiedTag}>
-                    <Ionicons name="shield-checkmark" size={13} color="#2E6838" style={{ marginRight: 3 }} />
-                    <Text style={styles.verifiedTagText}>Verified Organic Buyer</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.unverifiedText}>Community Buyer</Text>
-                )}
               </View>
             </TouchableOpacity>
             <TouchableOpacity

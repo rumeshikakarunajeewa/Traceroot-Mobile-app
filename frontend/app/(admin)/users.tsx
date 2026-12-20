@@ -113,6 +113,7 @@ export default function AdminUsersScreen() {
   };
 
   const renderStatusPill = (member: AdminMemberItem) => {
+    if (member.role !== 'supplier') return null;
     if (member.isVerified) {
       return (
         <View style={styles.activeStatusPill}>
@@ -240,7 +241,7 @@ export default function AdminUsersScreen() {
                     <Text style={styles.memberCountSubtext}>
                       {counts.joinedLast7Days > 0
                         ? `+${counts.joinedLast7Days} this week`
-                        : `${counts.verified.toLocaleString()} verified`}
+                        : `${counts.suppliers.toLocaleString()} suppliers`}
                     </Text>
                   )}
                 </View>

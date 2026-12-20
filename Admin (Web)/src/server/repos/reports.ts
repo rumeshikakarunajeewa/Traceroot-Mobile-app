@@ -40,7 +40,7 @@ export async function getReportSummary(from: string, to: string): Promise<Report
     sql`
       SELECT COUNT(*) AS n, COUNT(*) FILTER (WHERE status = 'approved') AS approved,
              COUNT(*) FILTER (WHERE status = 'rejected') AS rejected
-      FROM public.verification_requests WHERE submitted_at >= ${from} AND submitted_at < ${to}`,
+      FROM public.verification_requests WHERE role = 'supplier' AND submitted_at >= ${from} AND submitted_at < ${to}`,
     sql<{ crop: string; n: string; value: string }[]>`
       SELECT COALESCE(h.crop_name, 'Unknown') AS crop, COUNT(*) AS n, COALESCE(SUM(o.total_price), 0) AS value
       FROM public.orders o LEFT JOIN public.harvests h ON h.id = o.crop_id

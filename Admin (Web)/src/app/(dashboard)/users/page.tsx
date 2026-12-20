@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Members" };
 export default async function UsersPage(props: PageProps<"/users">) {
   const sp = await props.searchParams;
   const role = oneOf(sp, "role", ["", "farmer", "buyer", "supplier"] as const, "");
-  const verified = oneOf(sp, "verified", ["", "yes", "no", "pending"] as const, "");
+  const verified = role === "farmer" || role === "buyer" ? "" : oneOf(sp, "verified", ["", "yes", "no", "pending"] as const, "");
   const q = str(sp, "q");
   const page = pageOf(sp);
 
@@ -29,7 +29,7 @@ export default async function UsersPage(props: PageProps<"/users">) {
         <StatCard label="Farmers" value={counts.farmers} href="/users?role=farmer" />
         <StatCard label="Buyers" value={counts.buyers} href="/users?role=buyer" />
         <StatCard label="Suppliers" value={counts.suppliers} href="/users?role=supplier" />
-        <StatCard label="Verified" value={counts.verified} href="/users?verified=yes" />
+        <StatCard label="Verified suppliers" value={counts.verified} href="/users?role=supplier&verified=yes" />
         <StatCard label="Joined · 7 days" value={counts.joined7d} />
       </div>
       <Filters
@@ -46,16 +46,16 @@ export default async function UsersPage(props: PageProps<"/users">) {
               { value: "supplier", label: "Suppliers" },
             ],
           },
-          {
+          ...(role === "farmer" || role === "buyer" ? [] : [{
             name: "verified",
-            label: "Verification",
+            label: "Supplier verification",
             options: [
               { value: "", label: "Any" },
               { value: "yes", label: "Verified" },
               { value: "no", label: "Not verified" },
               { value: "pending", label: "Pending request" },
             ],
-          },
+          }]),
         ]}
       />
       <DataTable<Member>
@@ -89,8 +89,8 @@ export default async function UsersPage(props: PageProps<"/users">) {
             header: "Status",
             cell: (m) => (
               <div className="flex flex-col items-start gap-1">
-                {m.is_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="gray">Unverified</Badge>}
-                {m.has_pending_verification ? <Badge tone="amber">Request pending</Badge> : null}
+                {m.role === "supplier" && (m.is_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="gray">Unverified</Badge>)}
+                {m.role === "supplier" && m.has_pending_verification ? <Badge tone="amber">Request pending</Badge> : null}
               </div>
             ),
           },
@@ -98,7 +98,7 @@ export default async function UsersPage(props: PageProps<"/users">) {
           {
             header: "Last active",
             cell: (m) => <span className="text-xs">{timeAgo(m.last_activity_at ?? m.last_sign_in_at)}</span>,
-          },
+          }]),
         ]}
       />
       <Pagination sp={sp} page={page} total={members.length} basePath="/users" />

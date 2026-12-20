@@ -71,7 +71,6 @@ export default async function HarvestPage(props: PageProps<"/harvests/[id]">) {
                   </Link>
                 ),
               },
-              { label: "Farmer verified", value: h.farmer_verified ? "Yes" : "No" },
               { label: "Orders", value: `${data.orders.count} · ${formatLKR(data.orders.value)}` },
               { label: "Agreements", value: data.contracts },
             ]}

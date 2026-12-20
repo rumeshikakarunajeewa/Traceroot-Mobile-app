@@ -60,7 +60,6 @@ export default async function QrCodesPage(props: PageProps<"/qr-codes">) {
               records === 0 && "No cultivation records yet",
               valid < records && `${records - valid} record(s) with an invalid hash`,
               records > 0 && photos === 0 && "No photo evidence",
-              !r.farmer_verified && "Farmer is not verified",
             ].filter(Boolean) as string[];
             const url = traceUrlFor(r);
             return (
@@ -91,7 +90,6 @@ export default async function QrCodesPage(props: PageProps<"/qr-codes">) {
                       {valid}/{records} valid hashes
                     </Badge>
                     {Number(r.corrections) > 0 ? <Badge tone="amber">{r.corrections} corrections</Badge> : null}
-                    {r.farmer_verified ? <Badge tone="green">Verified farmer</Badge> : <Badge tone="gray">Unverified farmer</Badge>}
                   </div>
                   {warnings.length && r.status === "pending" ? (
                     <ul className="mt-3 list-inside list-disc text-xs text-amber-800">

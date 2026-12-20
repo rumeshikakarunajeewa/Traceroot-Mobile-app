@@ -136,7 +136,7 @@ export default function SupplierDashboardScreen() {
       'Supplier',
     contactName: profile.contactName?.trim() || undefined,
     category: profile.store?.trim() || profile.district?.trim() || 'Agricultural Supplier',
-    role: 'Verified Wholesale Supplier',
+    role: 'Wholesale Supplier',
     avatarUrl:
       typeof profile.avatarUrl === 'string'
         ? profile.avatarUrl
@@ -232,7 +232,7 @@ export default function SupplierDashboardScreen() {
     Alert.alert(
       profile.name?.trim() || 'AgriSupply Co.',
       profile.bio?.trim() ||
-        'Verified wholesale supplier of high-grade agrochemicals, certified hybrid seeds, and biological crop protection.',
+        'Wholesale supplier of high-grade agrochemicals, certified hybrid seeds, and biological crop protection.',
       [{ text: 'OK' }]
     );
   };

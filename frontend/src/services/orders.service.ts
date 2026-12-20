@@ -318,12 +318,12 @@ class OrdersService {
       const buyerIds = Array.from(
         new Set(data.map((r: any) => r.buyer_id).filter(Boolean))
       ) as string[];
-      const buyerMap: Record<string, { full_name?: string; is_verified?: boolean }> = {};
+      const buyerMap: Record<string, { full_name?: string }> = {};
 
       if (buyerIds.length > 0) {
         const { data: profilesData } = await supabase
           .from('profiles')
-          .select('id, full_name, is_verified')
+          .select('id, full_name')
           .in('id', buyerIds);
         if (Array.isArray(profilesData)) {
           for (const p of profilesData) {
@@ -346,8 +346,7 @@ class OrdersService {
           quantity: qty,
           unit: row.unit || 'kg',
           buyer_id: row.buyer_id || '',
-          buyer_name: buyerProfile?.full_name || 'Verified Buyer',
-          buyer_verified: Boolean(buyerProfile?.is_verified),
+          buyer_name: buyerProfile?.full_name || 'Buyer',
           unit_price: price,
           total_price: qty * price,
           status: (row.status as OrderStatus) || 'new',
@@ -643,7 +642,7 @@ class OrdersService {
       currency: 'LKR',
       imageUrl: getCropImageUrl(crop?.name || row.linked_crop_batch, crop?.image_url),
       farmerId: row.farmer_id || '',
-      farmerName: farmer?.full_name || farmer?.farm_name || 'Verified Farmer',
+      farmerName: farmer?.full_name || farmer?.farm_name || 'Farmer',
       location: farmer?.district || farmer?.province || 'Sri Lanka',
       recordsCount: 10,
       stagesCount: 4,

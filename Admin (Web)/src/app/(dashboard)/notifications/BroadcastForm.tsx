@@ -47,7 +47,7 @@ export function BroadcastForm({ sizes }: { sizes: Sizes }) {
     >
       <label className="block">
         <span className="label">Audience</span>
-        <select name="role" value={role} onChange={(e) => setRole(e.target.value)} className="input">
+        <select name="role" value={role} onChange={(e) => { setRole(e.target.value); setVerifiedOnly(false); }} className="input">
           {AUDIENCES.map((a) => (
             <option key={a.value} value={a.value}>
               {a.label}
@@ -55,7 +55,7 @@ export function BroadcastForm({ sizes }: { sizes: Sizes }) {
           ))}
         </select>
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      {role === "supplier" && <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
           name="verifiedOnly"
@@ -63,8 +63,8 @@ export function BroadcastForm({ sizes }: { sizes: Sizes }) {
           onChange={(e) => setVerifiedOnly(e.target.checked)}
           className="size-4 accent-brand-600"
         />
-        Verified accounts only
-      </label>
+        Verified suppliers only
+      </label>}
       <label className="block">
         <span className="label">Title</span>
         <input

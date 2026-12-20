@@ -41,7 +41,7 @@ export default async function MemberPage(props: PageProps<"/users/[id]">) {
         title={String(p.full_name || "Unnamed member")}
         description={`${humanize(String(p.role))} · joined ${formatDateTime(p.created_at as string)}`}
         actions={
-          canEdit && p.role !== "admin" ? (
+          canEdit && p.role === "supplier" ? (
             p.is_verified ? (
               <ActionForm
                 action={setVerifiedAction}
@@ -67,7 +67,7 @@ export default async function MemberPage(props: PageProps<"/users/[id]">) {
 
       <div className="flex flex-wrap gap-2">
         <StatusBadge status={String(p.role)} />
-        {p.is_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="gray">Unverified</Badge>}
+        {p.role === "supplier" && (p.is_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="gray">Unverified</Badge>)}
         <Badge tone="blue">Trust {m.extra.trustScore}</Badge>
         <Badge tone="purple">
           Rating {m.extra.rating.toFixed(1)} ({m.extra.ratingCount})
@@ -105,7 +105,7 @@ export default async function MemberPage(props: PageProps<"/users/[id]">) {
               ]}
             />
           </Card>
-          <Card title="Verification">
+          {p.role === "supplier" && <Card title="Verification">
             {m.verification ? (
               <DetailList
                 items={[
@@ -122,7 +122,7 @@ export default async function MemberPage(props: PageProps<"/users/[id]">) {
             <Link href={`/verifications?q=${encodeURIComponent(String(p.email ?? p.full_name ?? ""))}`} className="mt-3 inline-block text-xs text-brand-600 hover:underline">
               Open verification queue
             </Link>
-          </Card>
+          </Card>}
           {canEdit && p.role !== "admin" ? (
             <Card title="Trust score">
               <TrustScoreForm userId={id} current={m.extra.trustScore} />

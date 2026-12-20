@@ -84,7 +84,7 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
               <View style={styles.entityCol}>
                 <Text style={styles.entityLabel}>BILLED TO (BUYER)</Text>
                 <Text style={styles.entityName}>{order.buyer_name}</Text>
-                <Text style={styles.entitySub}>{order.buyer_verified ? 'Verified buyer' : 'Buyer'}</Text>
+                <Text style={styles.entitySub}>Buyer</Text>
               </View>
 
               <View style={styles.entityColRight}>

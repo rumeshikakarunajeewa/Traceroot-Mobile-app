@@ -28,10 +28,12 @@ export async function listMembers(opts: { role?: string; search?: string; verifi
     `;
     const raw = (row.v as any) ?? {};
     let members: Member[] = Array.isArray(raw.members) ? raw.members : [];
+    if (opts.verified) members = members.filter((m) => m.role === "supplier");
     if (opts.verified === "yes") members = members.filter((m) => m.is_verified);
     if (opts.verified === "no") members = members.filter((m) => !m.is_verified);
     if (opts.verified === "pending") members = members.filter((m) => m.has_pending_verification);
     const c = raw.counts ?? {};
+    const [verified] = await tx`SELECT count(*) AS n FROM public.profiles WHERE role = 'supplier' AND is_verified`;
     return {
       members,
       counts: {
@@ -39,7 +41,7 @@ export async function listMembers(opts: { role?: string; search?: string; verifi
         farmers: num(c.farmers),
         buyers: num(c.buyers),
         suppliers: num(c.suppliers),
-        verified: num(c.verified),
+        verified: num(verified.n),
         joined7d: num(c.joined_7d),
       },
     };

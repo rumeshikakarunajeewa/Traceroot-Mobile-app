@@ -465,7 +465,7 @@ export default function FarmerSupplierMarketplaceScreen() {
                       {selectedProduct.title}
                     </Text>
                     <Text style={[styles.modalProductSupplier, isDark && styles.modalProductSupplierDark]}>
-                      {selectedProduct.supplierName || 'Verified Supplier'}
+                      {selectedProduct.supplierName || 'Supplier'}
                     </Text>
                     <Text style={[styles.modalProductPrice, isDark && styles.modalProductPriceDark]}>
                       Rs. {selectedProduct.price.toLocaleString()} / {selectedProduct.soldPer || 'unit'}

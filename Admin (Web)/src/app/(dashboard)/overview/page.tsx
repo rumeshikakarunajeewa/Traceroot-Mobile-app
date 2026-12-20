@@ -95,7 +95,6 @@ export default async function OverviewPage(props: PageProps<"/overview">) {
           title="Farmers"
           rows={[
             ["Registered", r.farmers?.registered],
-            ["Verified", r.farmers?.verified],
             ["Active journeys", r.farmers?.active_journeys],
             ["Harvested", r.farmers?.harvested],
             ["Listed", r.farmers?.listed],
@@ -108,7 +107,6 @@ export default async function OverviewPage(props: PageProps<"/overview">) {
           title="Buyers"
           rows={[
             ["Registered", r.buyers?.registered],
-            ["Verified", r.buyers?.verified],
             ["Orders placed (open)", r.buyers?.orders_placed],
             ["Confirmed", r.buyers?.orders_confirmed],
             ["Shipping", r.buyers?.orders_shipping],

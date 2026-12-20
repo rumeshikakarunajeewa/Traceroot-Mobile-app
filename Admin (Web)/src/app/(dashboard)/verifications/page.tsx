@@ -16,10 +16,9 @@ export const metadata: Metadata = { title: "Verifications" };
 export default async function VerificationsPage(props: PageProps<"/verifications">) {
   const sp = await props.searchParams;
   const status = oneOf(sp, "status", ["pending", "more_info_needed", "approved", "rejected", "all"] as const, "pending");
-  const role = oneOf(sp, "role", ["", "farmer", "buyer", "supplier"] as const, "");
   const page = pageOf(sp);
   const [{ rows, total }, admin] = await Promise.all([
-    listVerifications({ status: status === "all" ? "" : status, role, q: str(sp, "q"), page }),
+    listVerifications({ status: status === "all" ? "" : status, q: str(sp, "q"), page }),
     getCurrentAdmin(),
   ]);
   const canEdit = admin?.role !== "viewer";
@@ -29,7 +28,7 @@ export default async function VerificationsPage(props: PageProps<"/verifications
     <div>
       <PageHeader
         title="Verification requests"
-        description="Members submit NIC, business registration, land deeds or organic certificates. Approving one marks the account as verified in the app."
+        description="Review supplier business registration details and approve or decline verification requests."
       />
       <Filters
         sp={sp}
@@ -44,16 +43,6 @@ export default async function VerificationsPage(props: PageProps<"/verifications
               { value: "approved", label: "Approved" },
               { value: "rejected", label: "Rejected" },
               { value: "all", label: "All" },
-            ],
-          },
-          {
-            name: "role",
-            label: "Role",
-            options: [
-              { value: "", label: "All roles" },
-              { value: "farmer", label: "Farmers" },
-              { value: "buyer", label: "Buyers" },
-              { value: "supplier", label: "Suppliers" },
             ],
           },
         ]}

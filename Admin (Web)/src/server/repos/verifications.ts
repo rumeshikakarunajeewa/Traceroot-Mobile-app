@@ -20,14 +20,13 @@ export interface VerificationRow {
   reviewer_name: string | null;
 }
 
-export async function listVerifications(opts: { status: string; role: string; q: string; page: number }) {
+export async function listVerifications(opts: { status: string; q: string; page: number }) {
   const sql = db();
   const status = opts.status || null;
-  const role = opts.role || null;
   const like = opts.q ? likePattern(opts.q) : null;
   const where = sql`
     WHERE (${status}::text IS NULL OR vr.status = ${status})
-      AND (${role}::text IS NULL OR vr.role = ${role})
+      AND vr.role = 'supplier' AND p.role = 'supplier'
       AND (${like}::text IS NULL OR p.full_name ILIKE ${like} OR p.email ILIKE ${like}
            OR p.farm_name ILIKE ${like} OR vr.document_number ILIKE ${like})
   `;

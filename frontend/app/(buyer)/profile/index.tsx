@@ -61,7 +61,7 @@ export default function BuyerProfileScreen() {
     ordersCount: 0,
     kgSourced: '0 kg',
     trustScore: 85,
-    trustScoreLabel: 'Verified Buyer',
+    trustScoreLabel: 'Buyer',
     rating: 0,
     ratingCount: 0,
     trustScoreDetail: 'Active account on TraceRoot',
@@ -330,16 +330,12 @@ export default function BuyerProfileScreen() {
             <View style={styles.heroOverlay}>
               {/* Top Row: Avatar & Bio Info */}
               <View style={styles.heroTopRow}>
-                {/* Avatar with Verified Checkmark Badge */}
                 <View style={styles.avatarWrapper}>
                   <Image
                     source={{ uri: profile.avatarUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80' }}
                     style={styles.avatarImage}
                     resizeMode="cover"
                   />
-                  <View style={styles.verifiedCheckBadge}>
-                    <MaterialCommunityIcons name="check" size={13} color="#FFFFFF" />
-                  </View>
                 </View>
 
                 {/* Name, Role & Location */}

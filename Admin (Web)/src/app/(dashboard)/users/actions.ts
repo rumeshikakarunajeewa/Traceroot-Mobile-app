@@ -11,6 +11,8 @@ export async function setVerifiedAction(_prev: ActionState, formData: FormData):
   const verified = formText(formData, "verified") === "true";
   const reason = formText(formData, "reason") || null;
   return runAdminAction(async (tx) => {
+    const [supplier] = await tx`SELECT id FROM public.profiles WHERE id = ${userId.data}::uuid AND role = 'supplier' FOR UPDATE`;
+    if (!supplier) throw new Error("Only suppliers can be verified.");
     await tx`SELECT public.admin_set_user_verified(${userId.data}::uuid, ${verified}, ${reason})`;
     return verified ? "Member verified." : "Verification removed.";
   });

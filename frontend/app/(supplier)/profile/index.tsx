@@ -1,3 +1,4 @@
+import { supabase } from '@/lib/supabase';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -52,6 +53,47 @@ export default function SupplierProfileScreen() {
 
   // Active navigation tab
   const [activeTab, setActiveTab] = useState<ProfileTab>('About');
+  const [request, setRequest] = useState<{ status: string; reviewer_notes: string | null } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (activeTab !== 'Documents' || !profile.id || profile.isVerified) return;
+    let active = true;
+    void supabase.from('verification_requests')
+      .select('status, reviewer_notes')
+      .eq('user_id', profile.id).eq('role', 'supplier')
+      .order('submitted_at', { ascending: false }).limit(1).maybeSingle()
+      .then(({ data, error }) => {
+        if (active) setRequest(error ? { status: 'unavailable', reviewer_notes: null } :
+          data ?? { status: 'none', reviewer_notes: null });
+      });
+    return () => { active = false; };
+  }, [activeTab, profile.id, profile.isVerified]);
+
+  const submitVerification = async () => {
+    const number = profile.licence?.trim();
+    if (!number) {
+      Alert.alert('Business registration required', 'Add your licence or BR number in Edit Profile first.');
+      return;
+    }
+    if (submitting || !profile.id || profile.isVerified || request?.status === 'pending') return;
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.from('verification_requests').insert({
+        user_id: profile.id,
+        role: 'supplier',
+        document_type: 'business_registration',
+        document_number: number,
+      });
+      if (error) throw error;
+      setRequest({ status: 'pending', reviewer_notes: null });
+    } catch {
+      Alert.alert('Could not submit request', 'Check your connection and reopen Documents to see the latest status.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const [reviews, setReviews] = useState<UserRatingItem[]>([]);
   const [liveRating, setLiveRating] = useState<number>(profile.rating ?? 0);
 
@@ -513,7 +555,7 @@ export default function SupplierProfileScreen() {
               {/* Company Info */}
               <View style={styles.companyInfoColumn}>
                 {/* Verified Supplier Pill Tag */}
-                <View style={styles.verifiedPill}>
+                {profile.isVerified && <View style={styles.verifiedPill}>
                   <MaterialCommunityIcons
                     name="shield-check"
                     size={13}
@@ -521,7 +563,7 @@ export default function SupplierProfileScreen() {
                     style={{ marginRight: 3 }}
                   />
                   <Text style={styles.verifiedPillText}>{t('verifiedSupplier')}</Text>
-                </View>
+                </View>}
 
                 {/* Company Name */}
                 <Text style={styles.companyNameText} numberOfLines={1}>
@@ -1125,9 +1167,29 @@ export default function SupplierProfileScreen() {
                 Verification
               </Text>
               <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
-                {profile.isVerified ? 'Verified' : 'Pending'}
+                {profile.isVerified ? 'Verified' : !request ? 'Loading...' :
+                  request.status === 'pending' ? 'Pending' :
+                  request.status === 'more_info_needed' ? 'More information needed' :
+                  request.status === 'rejected' ? 'Rejected' :
+                  request.status === 'unavailable' ? 'Unavailable' : 'Not verified'}
               </Text>
             </View>
+            {!profile.isVerified && request && request.status !== 'unavailable' && request.status !== 'pending' && (
+              <>
+                {request.reviewer_notes && request.status !== 'approved' && (
+                  <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>{request.reviewer_notes}</Text>
+                )}
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  disabled={submitting}
+                  onPress={submitVerification}
+                  style={{ backgroundColor: '#275739', padding: 14, borderRadius: 12, marginTop: 12 }}>
+                  <Text style={{ textAlign: 'center', color: 'white', fontWeight: '600' }}>
+                    {submitting ? 'Submitting...' : 'Request verification'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         )}
       </ScrollView>

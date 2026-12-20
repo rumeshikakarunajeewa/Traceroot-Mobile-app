@@ -16,7 +16,7 @@ export async function sendBroadcastAction(_prev: ActionState, formData: FormData
     body: formText(formData, "body"),
   });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the form." };
-  const verifiedOnly = formData.get("verifiedOnly") === "on";
+  const verifiedOnly = parsed.data.role === "supplier" && formData.get("verifiedOnly") === "on";
   const { role, title, body } = parsed.data;
   return runAdminAction(async (tx) => {
     const [row] = await tx<{ result: { recipients: number } }[]>`

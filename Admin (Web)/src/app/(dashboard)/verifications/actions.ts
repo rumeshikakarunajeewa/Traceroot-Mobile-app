@@ -21,6 +21,11 @@ export async function reviewVerificationAction(_prev: ActionState, formData: For
     return { ok: false, error: "Explain what is wrong or missing (3+ characters)." };
   }
   return runAdminAction(async (tx) => {
+    const [request] = await tx`
+      SELECT vr.id FROM public.verification_requests vr JOIN public.profiles p ON p.id = vr.user_id
+      WHERE vr.id = ${requestId}::uuid AND vr.role = 'supplier' AND p.role = 'supplier' FOR UPDATE OF vr
+    `;
+    if (!request) throw new Error("Only supplier requests can be reviewed.");
     await tx`SELECT public.admin_review_verification(${requestId}::uuid, ${decision}, ${reason || null})`;
     return decision === "approved"
       ? "Approved — the member is now verified."

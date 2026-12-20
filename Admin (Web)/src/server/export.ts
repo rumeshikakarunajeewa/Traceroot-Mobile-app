@@ -27,7 +27,7 @@ export const DATASETS: Record<string, Dataset> = {
     ],
     query: (sql, r, limit) => sql<Row[]>`
       SELECT COALESCE(p.farm_name, p.full_name) AS full_name, p.email, p.phone, p.role, p.district,
-             COALESCE(p.is_verified, FALSE) AS is_verified, p.created_at
+             CASE WHEN p.role = 'supplier' THEN COALESCE(p.is_verified, FALSE) END AS is_verified, p.created_at
       FROM public.profiles p
       WHERE p.role IN ('farmer', 'buyer', 'supplier') AND p.created_at >= ${r.from} AND p.created_at < ${r.to}
       ORDER BY p.created_at DESC LIMIT ${limit}`,
@@ -197,7 +197,7 @@ export const DATASETS: Record<string, Dataset> = {
       FROM public.verification_requests vr
       LEFT JOIN public.profiles p ON p.id = vr.user_id
       LEFT JOIN public.profiles rv ON rv.id = vr.reviewed_by
-      WHERE vr.submitted_at >= ${r.from} AND vr.submitted_at < ${r.to}
+      WHERE vr.role = 'supplier' AND p.role = 'supplier' AND vr.submitted_at >= ${r.from} AND vr.submitted_at < ${r.to}
       ORDER BY vr.submitted_at DESC LIMIT ${limit}`,
   },
   disputes: {

@@ -412,9 +412,9 @@ class SupplierOrdersService {
     return {
       id: shortId,
       dbId: row.id,
-      farmerName: profile?.full_name || profile?.farm_name || 'Verified Farmer',
+      farmerName: profile?.full_name || profile?.farm_name || 'Farmer',
       farmerAvatar: avatar,
-      supplierName: profile?.farm_name || profile?.full_name || 'Verified Supplier',
+      supplierName: profile?.farm_name || profile?.full_name || 'Supplier',
       supplierAvatar: avatar,
       district: profile?.district || profile?.province || 'Sri Lanka',
       timeAgo: this.formatTimeAgo(row.created_at),
