@@ -19,6 +19,7 @@ export interface BuybackCancellationRow {
   crop_name: string | null;
   supplier_name: string | null;
   program_status: string | null;
+  farmer_name: string | null;
   application_status: string | null;
   active_agreements: string;
 }
@@ -33,13 +34,14 @@ export async function listBuybackCancellations(opts: { status: string; page: num
              cr.created_at, cr.reviewed_at, cr.requester_role, cr.requested_by,
              COALESCE(rq.farm_name, rq.full_name) AS requester_name, rv.full_name AS reviewer_name,
              b.program_code, b.crop_name, sp.full_name AS supplier_name,
-             b.status AS program_status, a.status AS application_status,
+             f.full_name AS farmer_name, b.status AS program_status, a.status AS application_status,
              (SELECT COUNT(*) FROM public.buyback_agreements g
                WHERE g.program_id = b.id AND g.status IN ('pending', 'active')) AS active_agreements
       FROM public.cancellation_requests cr
       LEFT JOIN public.buyback_project_applications a ON a.id = cr.application_id
       LEFT JOIN public.buyback_agreements ag ON ag.id = cr.agreement_id
       LEFT JOIN public.buyback_programs b ON b.id = COALESCE(cr.program_id, a.program_id, ag.program_id)
+      LEFT JOIN public.profiles f ON f.id = a.farmer_id
       LEFT JOIN public.profiles sp ON sp.id = b.supplier_id
       LEFT JOIN public.profiles rq ON rq.id = cr.requested_by
       LEFT JOIN public.profiles rv ON rv.id = cr.reviewed_by

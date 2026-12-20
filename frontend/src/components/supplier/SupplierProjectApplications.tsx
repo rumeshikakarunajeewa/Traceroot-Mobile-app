@@ -2,6 +2,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
+import { CancellationControl } from '../buyback/CancellationControl';
+import type { CancellationRequest } from '../../services/cancellation.service';
 import { BuybackProgram, BuybackProjectApplication } from '../../services/contracts.service';
 
 const VISIBLE_APPLICATIONS = 3;
@@ -10,6 +12,9 @@ interface SupplierProjectApplicationsProps {
   programs: BuybackProgram[];
   applications: BuybackProjectApplication[];
   onReview: (id: string, decision: 'accepted' | 'rejected') => Promise<void>;
+  requests: Record<string, CancellationRequest>;
+  onChanged: () => void;
+  onDelete: (id: string) => Promise<void>;
   isDark?: boolean;
 }
 
@@ -41,13 +46,16 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
   programs,
   applications,
   onReview,
+  requests,
+  onChanged,
+  onDelete,
   isDark = false,
 }) => {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const [review, setReview] = useState<{
     id: string;
-    decision: 'accepted' | 'rejected';
+    decision: 'accepted' | 'rejected' | 'delete';
     saving?: boolean;
     error?: string;
   } | null>(null);
@@ -56,7 +64,8 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
     if (!review || review.saving) return;
     setReview({ ...review, saving: true, error: undefined });
     try {
-      await onReview(review.id, review.decision);
+      if (review.decision === 'delete') await onDelete(review.id);
+      else await onReview(review.id, review.decision);
       setReview(null);
     } catch (error) {
       setReview({
@@ -206,15 +215,29 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
                         {application.notes}
                       </Text>
                     ) : null}
-                    {application.status !== 'pending' || program?.status !== 'active' ? (
+                    {application.status === 'accepted' ? (
+                      <View>
+                        <Text style={[styles.result, isDark && styles.textDark]}>Accepted</Text>
+                        <CancellationControl
+                          supplierRejection
+                          targetType="application"
+                          targetId={application.id}
+                          targetLabel={`${farmerName}'s application`}
+                          request={requests[application.id]}
+                          currentUserId={application.supplierId}
+                          isDark={isDark}
+                          onChanged={onChanged}
+                        />
+                      </View>
+                    ) : application.status !== 'rejected' && (application.status !== 'pending' || program?.status !== 'active') ? (
                       <Text style={[styles.result, isDark && styles.textDark]}>
-                        {application.status === 'accepted' ? 'Accepted' :
-                          application.status === 'rejected' ? 'Rejected' : 'Review unavailable'}
+                        Review unavailable
                       </Text>
                     ) : review?.id === application.id ? (
                       <View>
                         <Text style={[styles.result, isDark && styles.textDark]}>
-                          {review.decision === 'accepted' ? 'Accept this request?' : 'Reject and release this slot?'}
+                          {review.decision === 'delete' ? 'Delete this rejected request from your list?' :
+                            review.decision === 'accepted' ? 'Accept this request?' : 'Reject and release this slot?'}
                           {' '}This decision is final.
                         </Text>
                         {review.error && <Text accessibilityRole="alert" style={{ color: isDark ? '#FDA4AF' : '#9F1239' }}>{review.error}</Text>}
@@ -224,8 +247,21 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
                             <Text style={styles.secondaryText}>Cancel</Text>
                           </TouchableOpacity>
                           <TouchableOpacity accessibilityRole="button" disabled={review.saving}
-                            style={[styles.action, review.decision === 'rejected' && styles.reject]} onPress={confirmReview}>
+                            style={[styles.action, review.decision !== 'accepted' && styles.reject]} onPress={confirmReview}>
                             <Text style={styles.actionText}>{review.saving ? 'Saving…' : 'Confirm'}</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ) : application.status === 'rejected' ? (
+                      <View>
+                        <Text style={[styles.result, isDark && styles.textDark]}>Rejected</Text>
+                        <View style={styles.actions}>
+                          <TouchableOpacity accessibilityRole="button"
+                            accessibilityLabel={`Delete ${farmerName}'s rejected request`}
+                            disabled={review?.saving}
+                            style={[styles.action, styles.reject]}
+                            onPress={() => setReview({ id: application.id, decision: 'delete' })}>
+                            <Text style={styles.actionText}>Delete</Text>
                           </TouchableOpacity>
                         </View>
                       </View>

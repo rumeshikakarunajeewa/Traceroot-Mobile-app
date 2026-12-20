@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { cancellationService, type CancellationRequest } from '../../../src/services/cancellation.service';
 import { SupplierProjectApplications } from '../../../src/components/supplier/SupplierProjectApplications';
 import {
   BuybackProgram,
@@ -59,6 +60,7 @@ export default function SupplierBuybackScreen() {
   const userId = user?.id;
 
   const [programs, setPrograms] = useState<BuybackProgram[]>([]);
+  const [requests, setRequests] = useState<Record<string, CancellationRequest>>({});
   const [projectApplications, setProjectApplications] = useState<BuybackProjectApplication[]>([]);
   const [section, setSection] = useState<'programs' | 'requests'>('programs');
   const pending = projectApplications.filter((a) => a.status === 'pending').length;
@@ -91,6 +93,9 @@ export default function SupplierBuybackScreen() {
         if (request !== latestLoad.current) return;
         setPrograms(programRows);
         setProjectApplications(applicationRows);
+        const latest = await cancellationService.getLatestRequests('application',
+          applicationRows.filter((row) => row.status === 'accepted').map((row) => row.id));
+        if (request === latestLoad.current) setRequests(latest);
       } catch (err) {
         if (request !== latestLoad.current) return;
         console.warn('[SupplierBuyback] Error loading buyback data:', err);
@@ -117,6 +122,7 @@ export default function SupplierBuybackScreen() {
     const unsubPrograms = contractsService.subscribeToPrograms(userId, () => {
       void loadData(true);
     });
+    const unsubRequests = cancellationService.subscribe(() => void loadData(true));
     const unsubApplications = contractsService.subscribeToProjectApplications(userId, () => {
       void loadData(true);
     });
@@ -124,6 +130,7 @@ export default function SupplierBuybackScreen() {
     return () => {
       unsubPrograms();
       unsubApplications();
+      unsubRequests();
     };
   }, [userId, loadData]);
 
@@ -394,7 +401,13 @@ export default function SupplierBuybackScreen() {
           <SupplierProjectApplications
             programs={programs}
             applications={projectApplications}
+            requests={requests}
+            onChanged={() => void loadData(true)}
             isDark={isDark}
+            onDelete={async (id) => {
+              await contractsService.deleteRejectedRequest(id);
+              setProjectApplications((rows) => rows.filter((row) => row.id !== id));
+            }}
             onReview={async (id, decision) => {
               try {
                 await contractsService.reviewProjectApplication(id, decision);

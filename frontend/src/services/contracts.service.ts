@@ -263,6 +263,7 @@ class ContractsService {
       `)
       .eq('supplier_id', supplierId)
       .neq('status', 'cancelled')
+      .is('supplier_deleted_at', null)
       .order('created_at', { ascending: false });
     if (error) throw error;
 
@@ -281,6 +282,13 @@ class ContractsService {
         buybackPrice: program?.buyback_price == null ? undefined : Number(program.buyback_price),
       };
     });
+  }
+
+  async deleteRejectedRequest(applicationId: string) {
+    const { error } = await supabase.rpc('delete_rejected_buyback_request', {
+      p_application_id: applicationId,
+    });
+    if (error) throw new Error(error.message);
   }
 
   async reviewProjectApplication(applicationId: string, decision: 'accepted' | 'rejected') {

@@ -110,7 +110,7 @@ export default async function CancellationsPage(props: PageProps<"/cancellations
                   <div>
                     <p className="font-mono text-xs font-semibold">{r.request_code}</p>
                     <Badge tone={r.target_type === "program" ? "purple" : "blue"}>
-                      {r.target_type === "program" ? "Whole project" : r.target_type === "application" ? "Farmer application" : "Agreement"}
+                      {r.target_type === "program" ? "Whole project" : r.target_type === "application" ? (r.requester_role === "supplier" ? "Supplier rejection" : "Farmer application") : "Agreement"}
                     </Badge>
                   </div>
                 ),
@@ -121,7 +121,7 @@ export default async function CancellationsPage(props: PageProps<"/cancellations
                   <div>
                     <p className="font-semibold">{r.crop_name ?? "—"}</p>
                     <p className="text-xs text-muted">
-                      {r.program_code} · {r.supplier_name ?? "Supplier"}
+                      {r.farmer_name && `Farmer ${r.farmer_name} · `}{r.program_code} · {r.supplier_name ?? "Supplier"}
                     </p>
                     {r.target_type === "program" && r.status === "pending" ? (
                       <p className="text-xs text-amber-700">{r.active_agreements} open agreement(s)</p>
@@ -158,7 +158,9 @@ export default async function CancellationsPage(props: PageProps<"/cancellations
                         approveHint={
                           r.target_type === "program"
                             ? "Approving closes the whole project. Add a note (optional)."
-                            : "Approving withdraws this farmer from the project. Add a note (optional)."
+                            : r.requester_role === "supplier"
+                              ? "Approving rejects the accepted application and releases the farmer’s slot."
+                              : "Approving withdraws this farmer from the project. Add a note (optional)."
                         }
                       />
                     )

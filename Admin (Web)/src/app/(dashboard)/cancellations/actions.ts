@@ -21,7 +21,7 @@ export async function reviewBuybackCancellationAction(_prev: ActionState, formDa
   if ("error" in input) return { ok: false, error: input.error };
   return runAdminAction(async (tx) => {
     await tx`SELECT public.admin_review_cancellation(${input.requestId}::uuid, ${input.decision}, ${input.notes})`;
-    return input.decision === "approve" ? "Cancellation approved." : "Cancellation rejected.";
+    return input.decision === "approve" ? "Request approved." : "Request denied.";
   });
 }
 

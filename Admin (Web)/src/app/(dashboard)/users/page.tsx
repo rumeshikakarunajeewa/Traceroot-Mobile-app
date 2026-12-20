@@ -98,7 +98,7 @@ export default async function UsersPage(props: PageProps<"/users">) {
           {
             header: "Last active",
             cell: (m) => <span className="text-xs">{timeAgo(m.last_activity_at ?? m.last_sign_in_at)}</span>,
-          }]),
+          },
         ]}
       />
       <Pagination sp={sp} page={page} total={members.length} basePath="/users" />
