@@ -6,6 +6,7 @@ import { DataTable, Filters, Pagination } from "@/components/DataTable";
 import { Badge, PageHeader, StatusBadge, Tabs } from "@/components/ui";
 import { getCurrentAdmin } from "@/server/auth";
 import {
+  cancellationCounts,
   listAgreementCancellations,
   listBuybackCancellations,
   type AgreementCancellationRow,
@@ -59,9 +60,10 @@ export default async function CancellationsPage(props: PageProps<"/cancellations
   const statusParam = oneOf(sp, "status", ["all", "pending", "approved", "rejected", "withdrawn"] as const, "pending");
   const status = statusParam === "all" ? "" : statusParam;
   const page = pageOf(sp);
-  const [buyback, agreements, admin] = await Promise.all([
-    listBuybackCancellations({ status: tab === "buyback" ? status : "pending", page: tab === "buyback" ? page : 1 }),
-    listAgreementCancellations({ status: tab === "agreements" ? status : "pending", page: tab === "agreements" ? page : 1 }),
+  const [buyback, agreements, counts, admin] = await Promise.all([
+    tab === "buyback" ? listBuybackCancellations({ status, page }) : [],
+    tab === "agreements" ? listAgreementCancellations({ status, page }) : [],
+    cancellationCounts(tab, status),
     getCurrentAdmin(),
   ]);
   const canEdit = admin?.role !== "viewer";
@@ -75,8 +77,8 @@ export default async function CancellationsPage(props: PageProps<"/cancellations
       <Tabs
         active={tab}
         tabs={[
-          { key: "buyback", label: "Buy-back projects", href: "/cancellations?tab=buyback", count: buyback.pending },
-          { key: "agreements", label: "Farmer–buyer agreements", href: "/cancellations?tab=agreements", count: agreements.pending },
+          { key: "buyback", label: "Buy-back projects", href: "/cancellations?tab=buyback", count: counts.buyback },
+          { key: "agreements", label: "Farmer–buyer agreements", href: "/cancellations?tab=agreements", count: counts.agreements },
         ]}
       />
       <Filters
@@ -100,7 +102,7 @@ export default async function CancellationsPage(props: PageProps<"/cancellations
       {tab === "buyback" ? (
         <>
           <DataTable<BuybackCancellationRow>
-            rows={buyback.rows}
+            rows={buyback}
             rowKey={(r) => r.id}
             empty="No buy-back cancellation requests here."
             columns={[
@@ -170,12 +172,12 @@ export default async function CancellationsPage(props: PageProps<"/cancellations
               },
             ]}
           />
-          <Pagination sp={sp} page={page} total={buyback.total} basePath="/cancellations" />
+          <Pagination sp={sp} page={page} total={counts.total} basePath="/cancellations" />
         </>
       ) : (
         <>
           <DataTable<AgreementCancellationRow>
-            rows={agreements.rows}
+            rows={agreements}
             rowKey={(r) => r.id}
             empty="No agreement cancellation requests here."
             columns={[
@@ -222,7 +224,7 @@ export default async function CancellationsPage(props: PageProps<"/cancellations
               },
             ]}
           />
-          <Pagination sp={sp} page={page} total={agreements.total} basePath="/cancellations" />
+          <Pagination sp={sp} page={page} total={counts.total} basePath="/cancellations" />
         </>
       )}
     </div>

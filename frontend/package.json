@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "dependencies": {
     "@expo/ngrok": "4.1.0",
-    "@expo/ui": "~58.1.2",
+    "@expo/ui": "~58.2.0",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.118.0",
@@ -23,7 +23,7 @@
     "expo-linking": "~58.0.16",
     "expo-location": "~58.0.24",
     "expo-print": "~58.0.9",
-    "expo-router": "~58.1.0",
+    "expo-router": "~58.1.1",
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
@@ -38,7 +38,7 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-web": "~0.21.0",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
