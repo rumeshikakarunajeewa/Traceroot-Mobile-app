@@ -86,10 +86,6 @@ export const CropSummaryCard: React.FC<CropSummaryCardProps> = ({
               </Text>
             </View>
 
-            {/* Percentage on bottom right */}
-            <View style={styles.percentageGroup}>
-              <Text style={styles.percentageText}>{crop.growthPercentage}%</Text>
-            </View>
           </View>
         </View>
 
