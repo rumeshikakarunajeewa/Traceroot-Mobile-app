@@ -22,6 +22,7 @@ import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { FarmerWeatherCard, WeatherStatus } from '../../src/components/farmer/FarmerWeatherCard';
 import { getWeatherForFarmerProfile, getFarmerProfileLocationLabel } from '../../src/services/weather.service';
+import { supabase } from '../../src/lib/supabase';
 import { WeatherMetrics } from '../../src/types/farmer.types';
 import { FieldCard } from '../../src/components/farmer/FieldCard';
 import { ActiveJourneyCard } from '../../src/components/farmer/ActiveJourneyCard';
@@ -209,6 +210,40 @@ export default function FarmerHomeScreen() {
         appStateSubscription.remove();
       };
     }, [refreshWeather])
+  );
+
+  const [catalogueCount, setCatalogueCount] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from('supplier_catalogue')
+      .select('*', { count: 'exact', head: true })
+      .then(({ count, error }) => {
+        if (active && !error && typeof count === 'number') {
+          setCatalogueCount(count);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const quickFeatures = useMemo(
+    () =>
+      mockQuickFeatures.map((item) => {
+        if (item.title === 'Crops') {
+          return { ...item, subtext: `${fields.length} ${fields.length === 1 ? 'field' : 'fields'}` };
+        }
+        if (item.title === 'Trace') {
+          return { ...item, subtext: `${records.length} ${records.length === 1 ? 'record' : 'records'}` };
+        }
+        if (item.title === 'Supplier catalogue') {
+          return { ...item, subtext: `${catalogueCount} ${catalogueCount === 1 ? 'supply' : 'supplies'}` };
+        }
+        return item;
+      }),
+    [fields.length, records.length, catalogueCount]
   );
 
   // Staggered Entrance Animations
@@ -476,9 +511,30 @@ export default function FarmerHomeScreen() {
 
   // Active journeys filter: Crops that are actively growing/in progress (not harvested)
   // TODO: Fetch active cultivation cycles directly from Supabase query where status = 'active'
-  const activeCrops = fields.filter(
-    (f) => f.statusBadge === 'Healthy' || f.statusBadge === 'Growing' || f.statusBadge === 'Attention'
-  );
+  const activeCrops = useMemo(() => {
+    return fields
+      .filter((f) => f.statusBadge === 'Healthy' || f.statusBadge === 'Growing' || f.statusBadge === 'Attention')
+      .map((f) => {
+        const cropRecs = records.filter((r) => r.cropId === f.id);
+        const evidenceRecs = cropRecs.filter((r) => Boolean(r.photoEvidenceAttached || r.photoUrl));
+        const daysCount = f.startDate
+          ? Math.max(1, Math.floor((Date.now() - new Date(f.startDate).getTime()) / 86400000) + 1)
+          : f.daysCount || 1;
+        const stageIdx = f.currentStageIndex ?? 1;
+        const growthPercentage =
+          f.growthPercentage && f.growthPercentage > 0
+            ? f.growthPercentage
+            : Math.min(100, Math.round(((stageIdx - 1) / 4) * 100));
+
+        return {
+          ...f,
+          daysCount,
+          recordCount: cropRecs.length,
+          evidenceCount: evidenceRecs.length,
+          growthPercentage,
+        };
+      });
+  }, [fields, records]);
 
   return (
     <SafeAreaView style={[styles.safeArea, isDark && styles.safeAreaDark]} edges={['top', 'left', 'right']}>
@@ -660,7 +716,7 @@ export default function FarmerHomeScreen() {
             },
           ]}
         >
-          {mockQuickFeatures.map((item) => {
+          {quickFeatures.map((item) => {
             const cardScale = new Animated.Value(1);
 
             const handlePressIn = () => {
@@ -718,12 +774,6 @@ export default function FarmerHomeScreen() {
                     <Text style={[styles.featureTitle, isDark && styles.featureTitleDark]} numberOfLines={2}>
                       {item.title}
                     </Text>
-                    <View style={styles.subtextRow}>
-                      {item.badgeDotColor ? (
-                        <View style={[styles.statusDot, { backgroundColor: item.badgeDotColor }]} />
-                      ) : null}
-                      <Text style={[styles.featureSubtext, isDark && styles.featureSubtextDark]}>{item.subtext}</Text>
-                    </View>
                   </View>
                 </TouchableOpacity>
               </Animated.View>

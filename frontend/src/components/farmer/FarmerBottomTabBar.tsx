@@ -6,6 +6,8 @@ import { router } from 'expo-router';
 import { useDarkMode } from '../../store/uiStore';
 import { useAuth } from '../../store/authStore';
 import { messagesService } from '../../services/messages.service';
+import { ordersService } from '../../services/orders.service';
+import { supabase } from '../../lib/supabase';
 
 export interface FarmerBottomTabBarProps {
   state?: any;
@@ -25,6 +27,7 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
   const [isDark] = useDarkMode();
   const { user } = useAuth();
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
+  const [newOrdersCount, setNewOrdersCount] = useState(0);
   const insets = useSafeAreaInsets();
   const bottomMargin = Platform.OS === 'ios' ? Math.max(insets.bottom, 12) : 16;
 
@@ -44,9 +47,28 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
       refreshUnread();
     });
 
+    const refreshOrdersCount = () => {
+      supabase
+        .from('orders')
+        .select('*', { count: 'exact', head: true })
+        .eq('farmer_id', uid)
+        .eq('status', 'new')
+        .then(({ count, error }) => {
+          if (mounted && !error && typeof count === 'number') {
+            setNewOrdersCount(count);
+          }
+        });
+    };
+
+    refreshOrdersCount();
+    const unsubscribeOrders = ordersService.subscribeToOrders({ farmerId: uid }, () => {
+      if (mounted) refreshOrdersCount();
+    });
+
     return () => {
       mounted = false;
       unsubscribe();
+      unsubscribeOrders();
     };
   }, [user?.id]);
 
@@ -235,9 +257,11 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
               size={20}
               color={isOrdersFocused ? '#FFFFFF' : '#88A38E'}
             />
-            <View style={styles.badgePill}>
-              <Text style={styles.badgeText}>2</Text>
-            </View>
+            {newOrdersCount > 0 && (
+              <View style={styles.badgePill}>
+                <Text style={styles.badgeText}>{newOrdersCount}</Text>
+              </View>
+            )}
           </View>
           <Text
             style={[
