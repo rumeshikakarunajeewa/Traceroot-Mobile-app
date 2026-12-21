@@ -87,10 +87,13 @@ class CancellationService {
   async requestCancellation(
     targetType: CancellationTargetType,
     targetId: string,
-    reason: string
+    reason: string,
+    supplierRejection = false
   ): Promise<{ success: boolean; request?: CancellationRequest; error?: string }> {
     try {
-      const { data, error } = await supabase.rpc('request_buyback_cancellation', {
+      const { data, error } = supplierRejection
+        ? await supabase.rpc('request_supplier_rejection', { p_target_id: targetId, p_reason: reason.trim() })
+        : await supabase.rpc('request_buyback_cancellation', {
         p_target_type: targetType,
         p_target_id: targetId,
         p_reason: reason.trim(),

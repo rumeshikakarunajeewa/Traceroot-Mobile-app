@@ -301,24 +301,15 @@ export default function FarmerProfileScreen() {
           <View style={styles.heroOverlay} />
 
           <View style={styles.heroContent}>
-            {/* Top row: Avatar + Verified Farmer badge + Name + Location */}
             <View style={styles.heroTopRow}>
               <View style={styles.avatarContainer}>
                 <Image
                   source={{ uri: profile.avatarUrl }}
                   style={styles.heroAvatar}
                 />
-                {/* Orange verified checkmark badge */}
-                <View style={styles.verifiedCheckBadge}>
-                  <Ionicons name="checkmark" size={13} color="#FFFFFF" />
-                </View>
               </View>
 
               <View style={styles.heroInfoCol}>
-                <View style={styles.verifiedPill}>
-                  <MaterialCommunityIcons name="shield-check" size={12} color="#24542B" style={{ marginRight: 3 }} />
-                  <Text style={styles.verifiedPillText}>Verified Farmer</Text>
-                </View>
 
                 <Text style={styles.farmerNameText} numberOfLines={1}>
                   {profile.fullName}

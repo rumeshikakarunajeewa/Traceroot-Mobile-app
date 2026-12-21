@@ -134,3 +134,4 @@ console.log('\n========================================');
 console.log('ALL 20 TEST VERIFICATION CRITERIA PASSED!');
 console.log('========================================');
 
+/* global __dirname */

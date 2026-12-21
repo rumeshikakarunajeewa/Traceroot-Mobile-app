@@ -102,7 +102,7 @@ export const BuyerHeroBanner: React.FC<BuyerHeroBannerProps> = ({
 
             <View style={styles.statDivider} />
 
-            {/* Stat 3: Verified Farms */}
+            {/* Stat 3: Farms */}
             <View style={styles.statCol}>
               <MaterialCommunityIcons
                 name="shield-check-outline"
@@ -111,7 +111,7 @@ export const BuyerHeroBanner: React.FC<BuyerHeroBannerProps> = ({
                 style={styles.statIcon}
               />
               <Text style={styles.statNumber}>{stats.verifiedFarmsCount}</Text>
-              <Text style={styles.statLabel}>Verified Farms</Text>
+              <Text style={styles.statLabel}>Farms</Text>
             </View>
           </View>
         </View>

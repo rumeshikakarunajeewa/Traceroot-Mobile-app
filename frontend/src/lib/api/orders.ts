@@ -21,7 +21,6 @@ export interface Order {
   unit: string;
   buyer_id: string;
   buyer_name: string;
-  buyer_verified: boolean;
   unit_price: number;
   total_price: number;
   status: OrderStatus;
@@ -45,7 +44,6 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     unit: 'kg',
     buyer_id: 'buyer-saman',
     buyer_name: 'Saman Perera',
-    buyer_verified: true,
     unit_price: 180,
     total_price: 9000,
     status: 'accepted',
@@ -69,7 +67,6 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     unit: 'kg',
     buyer_id: 'buyer-nimal',
     buyer_name: 'Nimal Silva',
-    buyer_verified: true,
     unit_price: 160,
     total_price: 3200,
     status: 'new',
@@ -92,7 +89,6 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     unit: 'kg',
     buyer_id: 'buyer-kamal',
     buyer_name: 'Kamal Jayasuriya',
-    buyer_verified: true,
     unit_price: 200,
     total_price: 2800,
     status: 'delivered',
@@ -118,7 +114,6 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     unit: 'kg',
     buyer_id: 'buyer-sunil',
     buyer_name: 'Sunil Fernando',
-    buyer_verified: false,
     unit_price: 150,
     total_price: 5250,
     status: 'cancelled',

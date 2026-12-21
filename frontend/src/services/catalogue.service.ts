@@ -374,7 +374,7 @@ class CatalogueService {
       suitableFor: ['Tomato', 'Rice', 'Chilli', 'Cabbage'],
       isOrganicCertified: true,
       supplierId: row.supplier_id,
-      supplierName: profile?.farm_name || profile?.full_name || 'Verified Supplier',
+      supplierName: profile?.farm_name || profile?.full_name || 'Supplier',
     };
   }
 }

@@ -66,7 +66,7 @@ export default function FarmerOrdersScreen() {
 
   useEffect(() => {
     if (!farmerId) {
-      setIsLoading(false);
+      void Promise.resolve().then(() => setIsLoading(false));
       return;
     }
     let active = true;

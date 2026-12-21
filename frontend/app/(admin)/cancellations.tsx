@@ -146,10 +146,10 @@ export default function AdminCancellationsScreen() {
             : `The agreement stays in place. The ${r.requesterRole} can see your reason.`
           : decision.kind === 'approve'
           ? r.targetType === 'application'
-            ? `The farmer's selection for project ${r.targetCode} has been cancelled.`
+            ? r.requesterRole === 'supplier' ? 'The application was rejected and the slot released.' : `The farmer's selection for project ${r.targetCode} has been cancelled.`
             : `Project ${r.targetCode} is closed.`
           : r.targetType === 'application'
-            ? `The farmer's selection for project ${r.targetCode} remains active. The farmer can see your reason.`
+            ? `The farmer's selection for project ${r.targetCode} remains active. The ${r.requesterRole} can see your reason.`
             : `${r.targetCode} stays active. The ${r.requesterRole} can see your reason.`
       );
       void load();
@@ -247,7 +247,7 @@ export default function AdminCancellationsScreen() {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.cardTitle, { color: main }]}>
-                      {r.targetType === 'agreement' ? 'Agreement ' : r.targetType === 'application' ? 'Farmer application · ' : 'Project '}
+                      {r.targetType === 'agreement' ? 'Agreement ' : r.targetType === 'application' ? (r.requesterRole === 'supplier' ? 'Supplier rejection · ' : 'Farmer application · ') : 'Project '}
                       {r.targetCode} · {r.cropName}
                     </Text>
                     <Text style={[styles.cardSub, { color: muted }]}>

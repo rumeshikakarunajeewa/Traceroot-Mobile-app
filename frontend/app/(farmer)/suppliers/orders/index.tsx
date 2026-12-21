@@ -60,7 +60,7 @@ export default function FarmerSuppliesOrdersScreen() {
   }, [farmerId]);
 
   useEffect(() => {
-    loadOrders();
+    void Promise.resolve().then(() => loadOrders());
 
     const unsubscribe = supplierOrdersService.subscribeToSupplierOrders(
       { farmerId: farmerId || undefined },
@@ -180,7 +180,7 @@ export default function FarmerSuppliesOrdersScreen() {
         <View style={styles.supplierRow}>
           <MaterialCommunityIcons name="storefront-outline" size={14} color={isDark ? '#7E9F85' : '#666'} />
           <Text style={[styles.supplierName, isDark && styles.supplierNameDark]}>
-            {item.supplierName || 'Verified Supplier'}
+            {item.supplierName || 'Supplier'}
           </Text>
           {item.district && (
             <Text style={[styles.supplierDistrict, isDark && styles.supplierDistrictDark]}>

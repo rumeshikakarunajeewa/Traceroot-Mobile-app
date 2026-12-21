@@ -69,9 +69,11 @@ export default function CropFarmingJourneyScreen() {
 
   // Sync image if external store changes
   useEffect(() => {
-    if (field?.imageUrl !== currentImageUri) {
-      setCurrentImageUri(field?.imageUrl);
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active && field?.imageUrl !== currentImageUri) setCurrentImageUri(field?.imageUrl);
+    });
+    return () => { active = false; };
   }, [field?.imageUrl]);
 
   // Animated scroll tracking for parallax hero & collapsing header

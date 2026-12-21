@@ -87,7 +87,7 @@ export default function FarmerSupplyOrderDetailScreen() {
       dbId: row.id,
       farmerName: 'You',
       farmerAvatar: null,
-      supplierName: profile?.farm_name || profile?.full_name || 'Verified Supplier',
+      supplierName: profile?.farm_name || profile?.full_name || 'Supplier',
       supplierAvatar: avatar,
       district: profile?.district || profile?.province || 'Sri Lanka',
       timeAgo: formatDate(row.created_at),

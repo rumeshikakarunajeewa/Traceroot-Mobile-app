@@ -21,6 +21,7 @@ import { useDarkMode } from '../../../src/store/uiStore';
 import { authService } from '../../../src/services/auth.service';
 import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
 import { RateUserModal } from '../../../src/components/common/RateUserModal';
+import { shareOrderInvoice } from '../../../src/services/orderInvoice.service';
 
 export default function OrderDetailScreen() {
   const [isDark] = useDarkMode();
@@ -31,6 +32,7 @@ export default function OrderDetailScreen() {
   const [rateModalVisible, setRateModalVisible] = useState(false);
   const [myFarmerRating, setMyFarmerRating] = useState<{ rating: number; reviewText: string } | null>(null);
   const [isSubmittingRating, setIsSubmittingRating] = useState(false);
+  const [isPreparingInvoice, setIsPreparingInvoice] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -164,12 +166,30 @@ export default function OrderDetailScreen() {
     }
   };
 
-  const handleDownloadInvoice = () => {
-    Alert.alert(
-      'Tax Invoice & Trace Certificate',
-      `Digital invoice for order ${order.orderNumber} and traceability report have been prepared for export.`,
-      [{ text: 'OK' }]
-    );
+  const handleDownloadInvoice = async () => {
+    if (!order || isPreparingInvoice) return;
+    setIsPreparingInvoice(true);
+    try {
+      await shareOrderInvoice({
+        invoiceNumber: `INV-${order.orderNumber}`,
+        orderNumber: order.orderNumber,
+        issueDate: order.createdAt,
+        buyerName: 'Buyer',
+        farmerName: order.farmerName,
+        cropName: order.cropName,
+        quantity: order.quantityKg,
+        unit: 'kg',
+        unitPrice: order.pricePerKg,
+        total: order.totalPrice,
+        currency: order.currency,
+        status: order.status,
+        batch: order.batchId,
+      });
+    } catch {
+      Alert.alert('Invoice unavailable', 'Could not generate or share the PDF. Please try again.');
+    } finally {
+      setIsPreparingInvoice(false);
+    }
   };
 
   return (
@@ -588,13 +608,14 @@ export default function OrderDetailScreen() {
           <TouchableOpacity
             activeOpacity={0.88}
             onPress={handleDownloadInvoice}
+            disabled={isPreparingInvoice}
             style={[
               styles.downloadInvoiceBtn,
               isDark && styles.downloadInvoiceBtnDark,
             ]}
           >
             <MaterialCommunityIcons name="download-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.downloadInvoiceBtnText}>Get Invoice & Seal</Text>
+            <Text style={styles.downloadInvoiceBtnText}>{isPreparingInvoice ? 'Preparing PDF…' : 'Share PDF Bill'}</Text>
           </TouchableOpacity>
         </View>
 

@@ -118,9 +118,6 @@ export default function OrderCard({
               <Text style={[styles.buyerName, isDark && styles.buyerNameDark]} numberOfLines={1}>{order.buyer_name}</Text>
             </View>
 
-            {order.buyer_verified && (
-              <Text style={[styles.verifiedText, isDark && styles.verifiedTextDark]}>Verified Buyer</Text>
-            )}
           </TouchableOpacity>
         </View>
 
