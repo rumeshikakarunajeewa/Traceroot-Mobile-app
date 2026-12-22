@@ -170,47 +170,54 @@ class SupplierOrdersService {
   /**
    * Fetch all supply orders placed by a specific Farmer.
    */
-  async getFarmerOrders(farmerId: string): Promise<SupplierOrderRequest[]> {
-    try {
-      if (!farmerId) return [];
-
-      const { data, error } = await supabase
-        .from('supplier_orders')
-        .select(`
+  async getFarmerOrders(farmerId: string, signal?: AbortSignal): Promise<SupplierOrderRequest[]> {
+    if (!farmerId) return [];
+    const query = supabase
+      .from('supplier_orders')
+      .select(`
+        id,
+        resent_order_id,
+        farmer_id,
+        supplier_id,
+        items,
+        total_amount,
+        status,
+        notes,
+        created_at,
+        profiles!supplier_orders_supplier_id_fkey (
           id,
-          farmer_id,
-          supplier_id,
-          items,
-          total_amount,
-          status,
-          notes,
-          created_at,
-          profiles!supplier_orders_supplier_id_fkey (
-            id,
-            full_name,
-            farm_name,
-            district,
-            province,
-            avatar_url
-          )
-        `)
-        .eq('farmer_id', farmerId)
-        .order('created_at', { ascending: false });
+          full_name,
+          farm_name,
+          district,
+          province,
+          avatar_url
+        )
+      `)
+      .eq('farmer_id', farmerId)
+      .is('farmer_deleted_at', null)
+      .order('created_at', { ascending: false });
 
-      if (error) {
-        console.warn('[SupplierOrdersService] Error fetching farmer orders:', error.message);
-        return [];
-      }
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    if (error) throw error;
+    return (data ?? []).map((row) => this.mapDbRowToOrderRequest(row));
+  }
 
-      if (!Array.isArray(data) || data.length === 0) {
-        return [];
-      }
-
-      return data.map((row) => this.mapDbRowToOrderRequest(row));
-    } catch (err) {
-      console.warn('[SupplierOrdersService] getFarmerOrders exception:', err);
-      return [];
+  async resendDeclinedFarmerOrder(orderId: string, total: number): Promise<string> {
+    const { data, error } = await supabase.rpc('resend_declined_farmer_order', {
+      p_order_id: orderId,
+      p_expected_total: total,
+    });
+    if (error || !data) {
+      throw new Error(error?.code === 'P0001' ? error.message : 'Check your connection and try again.');
     }
+    return data;
+  }
+
+  async removeDeclinedFarmerOrder(orderId: string): Promise<void> {
+    const { error } = await supabase.rpc('remove_declined_farmer_order', {
+      p_order_id: orderId,
+    });
+    if (error) throw error;
   }
 
   /**
@@ -435,6 +442,7 @@ class SupplierOrdersService {
     return {
       id: shortId,
       dbId: row.id,
+      resentOrderId: row.resent_order_id ?? undefined,
       farmerName: profile?.full_name || profile?.farm_name || 'Farmer',
       farmerAvatar: avatar,
       supplierName: profile?.farm_name || profile?.full_name || 'Supplier',

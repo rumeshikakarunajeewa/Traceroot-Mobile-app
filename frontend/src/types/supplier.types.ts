@@ -86,6 +86,7 @@ export interface SupplierOrderItem {
 }
 
 export interface SupplierOrderRequest {
+  resentOrderId?: string;
   id: string; // e.g. 'REQ-2041' or UUID
   dbId?: string; // Supabase UUID
   farmerName: string;

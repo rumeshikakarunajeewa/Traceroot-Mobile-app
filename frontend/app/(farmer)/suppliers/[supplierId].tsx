@@ -1,3 +1,4 @@
+import { showSupplierOrderSuccess } from '@/utils/showSupplierOrderSuccess';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -301,20 +302,9 @@ export default function SupplierStorefrontScreen() {
         )
       );
 
-      setOrderModalVisible(false);
-      Alert.alert(
-        'Order Placed Successfully!',
+      showSupplierOrderSuccess(
         `Your request for ${orderQty} ${selectedProduct.soldPer || 'pack'} of "${selectedProduct.title}" has been sent to ${supplier?.farmName || supplier?.name || 'the supplier'}.`,
-        [
-          {
-            text: 'View My Orders',
-            onPress: () => router.push('/(farmer)/suppliers/orders'),
-          },
-          {
-            text: 'Done',
-            style: 'cancel',
-          },
-        ]
+        () => setOrderModalVisible(false)
       );
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'An unexpected error occurred.');
