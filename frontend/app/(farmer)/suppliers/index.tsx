@@ -4,7 +4,7 @@ import { showSupplierOrderSuccess } from '@/utils/showSupplierOrderSuccess';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -34,7 +34,8 @@ export default function FarmerSupplierMarketplaceScreen() {
   const [isDark] = useDarkMode();
   const { farmerId } = useAuth();
 
-  const [showOrders, setShowOrders] = useState(false);
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const showOrders = () => router.setParams({ section: 'orders' });
   const [products, setProducts] = useState<CatalogueProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -194,7 +195,8 @@ export default function FarmerSupplierMarketplaceScreen() {
 
       showSupplierOrderSuccess(
         `Your request for ${orderQty} ${selectedProduct.soldPer || 'pack'} of "${selectedProduct.title}" has been sent to the supplier.`,
-        () => setOrderModalVisible(false)
+        () => setOrderModalVisible(false),
+        showOrders
       );
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'An unexpected error occurred.');
@@ -298,15 +300,15 @@ export default function FarmerSupplierMarketplaceScreen() {
     );
   };
 
-  if (showOrders) {
-    return <FarmerSupplyOrders onBrowse={() => setShowOrders(false)} />;
+  if (section === 'orders') {
+    return <FarmerSupplyOrders onBrowse={() => router.setParams({ section: 'products' })} />;
   }
 
   return (
     <SafeAreaView style={[styles.safeArea, isDark && styles.safeAreaDark]} edges={['top', 'left', 'right']}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      <SupplierCatalogueHeader active="Products" onSwitch={() => setShowOrders(true)} />
+      <SupplierCatalogueHeader active="Products" onSwitch={showOrders} />
 
       {/* Search Input */}
       <View style={[styles.searchContainer, isDark && styles.searchContainerDark]}>

@@ -1,4 +1,4 @@
-import { showSupplierOrderSuccess } from '@/utils/showSupplierOrderSuccess';
+import { openSupplierOrders, showSupplierOrderSuccess } from '@/utils/showSupplierOrderSuccess';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -304,7 +304,8 @@ export default function SupplierStorefrontScreen() {
 
       showSupplierOrderSuccess(
         `Your request for ${orderQty} ${selectedProduct.soldPer || 'pack'} of "${selectedProduct.title}" has been sent to ${supplier?.farmName || supplier?.name || 'the supplier'}.`,
-        () => setOrderModalVisible(false)
+        () => setOrderModalVisible(false),
+        openSupplierOrders
       );
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'An unexpected error occurred.');
@@ -409,7 +410,7 @@ export default function SupplierStorefrontScreen() {
 
             <TouchableOpacity
               style={[styles.contactButton, isDark && styles.contactButtonDark]}
-              onPress={() => router.push('/(farmer)/suppliers/orders')}
+              onPress={openSupplierOrders}
             >
               <Feather name="package" size={14} color={isDark ? '#4ADE80' : '#255D35'} />
               <Text style={[styles.contactButtonText, isDark && styles.contactButtonTextDark]}>
@@ -615,7 +616,7 @@ export default function SupplierStorefrontScreen() {
           {supplier?.farmName || supplier?.name || 'Supplier Storefront'}
         </Text>
         <TouchableOpacity
-          onPress={() => router.push('/(farmer)/suppliers/orders')}
+          onPress={openSupplierOrders}
           style={[styles.myOrdersIconBtn, isDark && styles.myOrdersIconBtnDark]}
         >
           <Feather name="package" size={18} color={isDark ? '#4ADE80' : '#255D35'} />

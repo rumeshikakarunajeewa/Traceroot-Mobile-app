@@ -1,7 +1,7 @@
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
 import {
@@ -33,6 +33,12 @@ type FilterTab = 'All' | 'New' | 'Packing' | 'Completed';
 const SHELF_BANNER_IMAGE = require('../../../assets/images/supplier_shelf_banner.jpg');
 
 export default function SupplierOrdersScreen() {
+  // A dashboard View All opens an unfiltered list, even when this tab is mounted.
+  const { viewAll } = useLocalSearchParams<{ viewAll?: string }>();
+  return <SupplierOrdersList key={viewAll} />;
+}
+
+function SupplierOrdersList() {
   const [isDark] = useDarkMode();
   const { t } = useLanguage();
   const [orders, updateOrderStatus] = useSupplierOrders();

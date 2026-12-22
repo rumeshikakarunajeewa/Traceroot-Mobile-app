@@ -100,7 +100,8 @@ class SupplierOrdersService {
             avatar_url
           )
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false, nullsFirst: false })
+        .order('id', { ascending: false });
 
       if (supplierId) {
         query = query.eq('supplier_id', supplierId);
