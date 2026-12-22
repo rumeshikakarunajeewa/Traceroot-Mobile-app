@@ -76,6 +76,7 @@ class SupplierOrdersService {
           items,
           total_amount,
           status,
+          supplier_deleted_at,
           notes,
           created_at,
           profiles!supplier_orders_farmer_id_fkey (
@@ -92,6 +93,7 @@ class SupplierOrdersService {
       if (supplierId) {
         query = query.eq('supplier_id', supplierId);
       }
+      query = query.is('supplier_deleted_at', null);
 
       const { data, error } = await query;
 
@@ -344,6 +346,27 @@ class SupplierOrdersService {
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed to update order' };
+    }
+  }
+
+  /**
+   * Hide a completed order from the supplier without deleting it or
+   * affecting the farmer's order history.
+   */
+  async removeCompletedOrder(orderId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      if (!orderId) return { success: false, error: 'Order ID is required' };
+
+      const { error } = await supabase.rpc('remove_completed_supplier_order', {
+        p_order_id: orderId,
+      });
+
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to remove order' };
     }
   }
 

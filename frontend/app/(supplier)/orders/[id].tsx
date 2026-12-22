@@ -15,7 +15,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useSupplierOrders, updateOrderStatus, declineOrder } from '../../../src/store/supplierOrdersStore';
+import {
+  useSupplierOrders,
+  updateOrderStatus,
+  declineOrder,
+  removeCompletedOrder,
+} from '../../../src/store/supplierOrdersStore';
 import { supplierOrdersService } from '../../../src/services/supplierOrders.service';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { SupplierOrderRequest } from '../../../src/types/supplier.types';
@@ -102,6 +107,28 @@ export default function SupplierOrderDetailScreen() {
           onPress: () => {
             declineOrder(order.id);
             setFetchedOrder((prev) => (prev ? { ...prev, status: 'Declined' } : null));
+          },
+        },
+      ]
+    );
+  };
+
+  const handleRemoveCompletedOrder = () => {
+    Alert.alert(
+      'Remove Completed Order',
+      `Remove ${order.id} from your completed orders?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            const removed = await removeCompletedOrder(order.id);
+            if (!removed) {
+              Alert.alert('Remove Failed', 'Could not remove this completed order. Please try again.');
+              return;
+            }
+            router.back();
           },
         },
       ]
@@ -288,6 +315,16 @@ export default function SupplierOrderDetailScreen() {
           >
             <MaterialCommunityIcons name="check-circle-outline" size={18} color="#FFF" />
             <Text style={styles.primaryBtnText}>Mark Delivered to Farmer</Text>
+          </TouchableOpacity>
+        )}
+        {order.status === 'Completed' && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleRemoveCompletedOrder}
+            style={styles.removeBtn}
+          >
+            <MaterialCommunityIcons name="trash-can-outline" size={18} color="#B91C1C" />
+            <Text style={styles.removeBtnText}>Remove Completed Order</Text>
           </TouchableOpacity>
         )}
       </ScrollView>
@@ -573,6 +610,22 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  removeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: 22,
+    paddingVertical: 14,
+    gap: 8,
+  },
+  removeBtnText: {
+    color: '#B91C1C',
     fontSize: 15,
     fontWeight: '700',
   },

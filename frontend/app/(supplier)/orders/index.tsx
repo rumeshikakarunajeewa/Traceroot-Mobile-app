@@ -20,6 +20,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   acceptAndPackOrder,
   declineOrder,
+  removeCompletedOrder,
   useSupplierOrders,
   loadSupplierOrders,
 } from '../../../src/store/supplierOrdersStore';
@@ -157,6 +158,26 @@ export default function SupplierOrdersScreen() {
         {
           text: 'Confirm Delivered',
           onPress: () => updateOrderStatus(order.id, 'Completed'),
+        },
+      ]
+    );
+  };
+
+  const handleRemoveCompletedOrder = (order: SupplierOrderRequest) => {
+    Alert.alert(
+      'Remove Completed Order',
+      `Remove ${order.id} for ${order.farmerName} from your completed orders?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            const removed = await removeCompletedOrder(order.id);
+            if (!removed) {
+              Alert.alert('Remove Failed', 'Could not remove this completed order. Please try again.');
+            }
+          },
         },
       ]
     );
@@ -1027,6 +1048,34 @@ export default function SupplierOrdersScreen() {
                           </Text>
                         </TouchableOpacity>
                       )}
+
+                      {isCompleted && (
+                        <TouchableOpacity
+                          activeOpacity={0.88}
+                          onPress={() => handleRemoveCompletedOrder(order)}
+                          style={[
+                            styles.removeCompletedButton,
+                            isDark && styles.removeCompletedButtonDark,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove completed request ${order.id}`}
+                        >
+                          <MaterialCommunityIcons
+                            name="trash-can-outline"
+                            size={18}
+                            color={isDark ? '#FCA5A5' : '#B91C1C'}
+                            style={{ marginRight: 6 }}
+                          />
+                          <Text
+                            style={[
+                              styles.removeCompletedButtonText,
+                              isDark && styles.removeCompletedButtonTextDark,
+                            ]}
+                          >
+                            Remove Completed Order
+                          </Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   )}
                 </View>
@@ -1741,6 +1790,29 @@ const styles = StyleSheet.create({
   },
   fullWidthActionButtonDark: {
     backgroundColor: '#264B30',
+  },
+  removeCompletedButton: {
+    width: '100%',
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeCompletedButtonDark: {
+    backgroundColor: '#3A2222',
+    borderColor: '#7F1D1D',
+  },
+  removeCompletedButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#B91C1C',
+  },
+  removeCompletedButtonTextDark: {
+    color: '#FCA5A5',
   },
   farmerNotesCard: {
     backgroundColor: '#FAF7EE',
