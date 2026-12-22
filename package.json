@@ -5,6 +5,7 @@
   "description": "TraceRoot Monorepo: Frontend (Mobile), Backend (Edge Functions), and Database (PostgreSQL)",
   "scripts": {
     "start": "npm start --prefix frontend",
+    "start:tunnel": "npm run start:tunnel --prefix frontend",
     "android": "npm run android --prefix frontend",
     "ios": "npm run ios --prefix frontend",
     "web": "npm run web --prefix frontend",
