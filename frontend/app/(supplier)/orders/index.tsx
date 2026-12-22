@@ -915,7 +915,7 @@ export default function SupplierOrdersScreen() {
                               isDark && styles.infoTileValueDark,
                             ]}
                           >
-                            {order.deliveryMethod === 'Farm delivery'
+                            {order.deliveryMethod === 'Farm Delivery'
                               ? t('farmDelivery')
                               : order.deliveryMethod}
                           </Text>
@@ -961,7 +961,7 @@ export default function SupplierOrdersScreen() {
                       </View>
 
                       {/* Farmer Notes if present */}
-                      {order.notes ? (
+                      {order.notes?.trim() ? (
                         <View style={[styles.farmerNotesCard, isDark && styles.farmerNotesCardDark]}>
                           <View style={styles.farmerNotesHeader}>
                             <MaterialCommunityIcons

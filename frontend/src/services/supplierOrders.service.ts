@@ -9,6 +9,18 @@ import {
   SupplierOrderItem,
 } from '../types/supplier.types';
 
+// Older orders stored the delivery method alone when the farmer left notes blank.
+const deliveryMethods = ['Farm Delivery', 'Supplier Pickup', 'Standard Delivery'];
+
+export function parseSupplierOrderNotes(raw?: string | null) {
+  const value = (raw ?? '').split(/(?:^|\r?\n)Cancelled by admin: /, 1)[0].trim();
+  const prefix = value.match(/^\[([^\]]+)\]/);
+  const label = (prefix?.[1] ?? value).trim().toLowerCase();
+  const method = deliveryMethods.find(option => option.toLowerCase() === label);
+  const text = method ? value.slice(prefix?.[0].length ?? value.length).trim() : value;
+  return { deliveryMethod: method ?? 'Farm Delivery', notes: text || undefined };
+}
+
 export interface PlaceSupplierOrderParams {
   farmerId: string;
   supplierId: string;
@@ -188,6 +200,7 @@ class SupplierOrdersService {
         created_at,
         profiles!supplier_orders_supplier_id_fkey (
           id,
+          phone,
           full_name,
           farm_name,
           district,
@@ -285,7 +298,7 @@ class SupplierOrdersService {
           items: formattedItems,
           total_amount: totalAmount,
           status: 'pending',
-          notes: notes ? `${deliveryMethod ? `[${deliveryMethod}] ` : ''}${notes}` : (deliveryMethod || 'Standard Delivery'),
+          notes: `[${deliveryMethod || 'Standard Delivery'}] ${notes?.trim() ?? ''}`.trimEnd(),
         })
         .select()
         .single();
@@ -406,7 +419,7 @@ class SupplierOrdersService {
 
   private mapDbRowToOrderRequest(row: any): SupplierOrderRequest {
     const { status, stepperStage } = this.toUiStatus(row.status);
-    const profile = row.profiles as any;
+    const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
 
     let parsedItems: SupplierOrderItem[] = [];
     if (Array.isArray(row.items)) {
@@ -433,14 +446,6 @@ class SupplierOrdersService {
 
     const shortId = `REQ-${row.id ? row.id.substring(0, 4).toUpperCase() : '0000'}`;
 
-    let deliveryMethod = 'Farm delivery';
-    let cleanNotes = row.notes || undefined;
-    if (row.notes && row.notes.includes('[')) {
-      const parts = row.notes.split(']');
-      deliveryMethod = parts[0].replace('[', '').trim();
-      cleanNotes = parts.slice(1).join(']').trim() || undefined;
-    }
-
     return {
       id: shortId,
       dbId: row.id,
@@ -448,6 +453,9 @@ class SupplierOrdersService {
       farmerName: profile?.full_name || profile?.farm_name || 'Farmer',
       farmerAvatar: avatar,
       supplierName: profile?.farm_name || profile?.full_name || 'Supplier',
+      supplierContact: profile?.full_name,
+      supplierPhone: profile?.phone,
+      supplierLocation: [profile?.district, profile?.province].filter(Boolean).join(', '),
       supplierAvatar: avatar,
       district: profile?.district || profile?.province || 'Sri Lanka',
       timeAgo: this.formatTimeAgo(row.created_at),
@@ -455,8 +463,7 @@ class SupplierOrdersService {
       stepperStage,
       items: parsedItems,
       totalAmount: Number(row.total_amount) || 0,
-      deliveryMethod,
-      notes: cleanNotes,
+      ...parseSupplierOrderNotes(row.notes),
       farmerId: row.farmer_id,
       supplierId: row.supplier_id,
       createdAt: row.created_at,

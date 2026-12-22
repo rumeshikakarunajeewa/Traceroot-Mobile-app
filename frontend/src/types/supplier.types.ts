@@ -101,6 +101,9 @@ export interface SupplierOrderRequest {
   farmerId?: string;
   supplierId?: string;
   supplierName?: string;
+  supplierContact?: string;
+  supplierPhone?: string;
+  supplierLocation?: string;
   supplierAvatar?: any;
   createdAt?: string;
   notes?: string;

@@ -18,7 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { supabase } from '../../../../src/lib/supabase';
-import { supplierOrdersService } from '../../../../src/services/supplierOrders.service';
+import { parseSupplierOrderNotes, supplierOrdersService } from '../../../../src/services/supplierOrders.service';
 import { useDarkMode } from '../../../../src/store/uiStore';
 import { SupplierOrderRequest } from '../../../../src/types/supplier.types';
 
@@ -95,10 +95,7 @@ export default function FarmerSupplyOrderDetailScreen() {
       stepperStage,
       items: parsedItems,
       totalAmount: Number(row.total_amount) || 0,
-      deliveryMethod: row.notes?.includes('[')
-        ? row.notes.split(']')[0].replace('[', '')
-        : 'Farm delivery',
-      notes: row.notes ? row.notes.replace(/\[.*?\]\s*/, '') : undefined,
+      ...parseSupplierOrderNotes(row.notes),
       farmerId: row.farmer_id,
       supplierId: row.supplier_id,
       createdAt: row.created_at,

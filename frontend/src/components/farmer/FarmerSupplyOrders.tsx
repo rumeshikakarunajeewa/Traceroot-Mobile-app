@@ -45,6 +45,7 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
   const [orders, setOrders] = useState<SupplierOrderRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<OrderFilter>('All');
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -208,81 +209,87 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
   const renderOrderItem = ({ item }: { item: SupplierOrderRequest }) => {
     const badge = getStatusBadge(item.status);
     const declined = item.status === 'Declined';
+    const delivered = item.status === 'Completed';
     const deleteColor = isDark ? '#FCA5A5' : '#B42318';
     const firstItem = item.items?.[0];
 
+    const orderId = item.dbId || item.id;
+    const expanded = !declined && expandedId === orderId;
+    const actionLabel = delivered ? 'Supplier Details' : 'Track Order';
+    const openOrder = () => router.push({
+      pathname: '/(farmer)/suppliers/orders/[id]',
+      params: { id: orderId },
+    });
+
     return (
-      <TouchableOpacity
-        style={[styles.orderCard, isDark && styles.orderCardDark]}
-        accessible={!declined}
-        onPress={() => {
-          router.push({
-            pathname: '/(farmer)/suppliers/orders/[id]',
-            params: { id: item.dbId || item.id },
-          });
-        }}
-        activeOpacity={0.8}
-      >
-        {/* Card Header: Order ID & Status Badge */}
-        <View style={styles.cardHeader}>
-          <View style={styles.orderIdRow}>
-            <MaterialCommunityIcons
-              name="package-variant-closed"
-              size={18}
-              color={isDark ? '#4ADE80' : '#255D35'}
-            />
-            <Text style={[styles.orderIdText, isDark && styles.orderIdTextDark]}>
-              {item.id}
-            </Text>
-            <Text style={[styles.orderTimeText, isDark && styles.orderTimeTextDark]}>
-              • {item.timeAgo}
-            </Text>
-          </View>
-
-          <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
-            <Text style={[styles.statusBadgeText, { color: badge.text }]}>
-              {badge.label}
-            </Text>
-          </View>
-        </View>
-
-        {/* Supplier details */}
-        <View style={styles.supplierRow}>
-          <MaterialCommunityIcons name="storefront-outline" size={14} color={isDark ? '#7E9F85' : '#666'} />
-          <Text style={[styles.supplierName, isDark && styles.supplierNameDark]}>
-            {item.supplierName || 'Supplier'}
-          </Text>
-          {item.district && (
-            <Text style={[styles.supplierDistrict, isDark && styles.supplierDistrictDark]}>
-              ({item.district})
-            </Text>
-          )}
-        </View>
-
-        {/* Items Summary */}
-        <View style={[styles.itemsContainer, isDark && styles.itemsContainerDark]}>
-          {firstItem && (
-            <View style={styles.itemRow}>
-              <Image
-                source={
-                  typeof firstItem.imageUrl === 'string'
-                    ? { uri: firstItem.imageUrl }
-                    : firstItem.imageUrl || require('../../../assets/images/supplier_seed_sack.jpg')
-                }
-                style={styles.itemThumb}
+      <View style={[styles.orderCard, isDark && styles.orderCardDark]}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`Order details for ${item.id}`}
+          onPress={openOrder}
+          activeOpacity={0.8}
+        >
+          {/* Card Header: Order ID & Status Badge */}
+          <View style={styles.cardHeader}>
+            <View style={styles.orderIdRow}>
+              <MaterialCommunityIcons
+                name="package-variant-closed"
+                size={18}
+                color={isDark ? '#4ADE80' : '#255D35'}
               />
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={[styles.itemTitle, isDark && styles.itemTitleDark]} numberOfLines={1}>
-                  {firstItem.title}
-                </Text>
-                <Text style={[styles.itemQty, isDark && styles.itemQtyDark]}>
-                  Qty: {firstItem.quantity}
-                  {item.items.length > 1 && ` (+${item.items.length - 1} more items)`}
-                </Text>
-              </View>
+              <Text style={[styles.orderIdText, isDark && styles.orderIdTextDark]}>
+                {item.id}
+              </Text>
+              <Text style={[styles.orderTimeText, isDark && styles.orderTimeTextDark]}>
+                • {item.timeAgo}
+              </Text>
             </View>
-          )}
-        </View>
+
+            <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
+              <Text style={[styles.statusBadgeText, { color: badge.text }]}>
+                {badge.label}
+              </Text>
+            </View>
+          </View>
+
+          {/* Supplier details */}
+          <View style={styles.supplierRow}>
+            <MaterialCommunityIcons name="storefront-outline" size={14} color={isDark ? '#7E9F85' : '#666'} />
+            <Text style={[styles.supplierName, isDark && styles.supplierNameDark]}>
+              {item.supplierName || 'Supplier'}
+            </Text>
+            {item.district && (
+              <Text style={[styles.supplierDistrict, isDark && styles.supplierDistrictDark]}>
+                ({item.district})
+              </Text>
+            )}
+          </View>
+
+          {/* Items Summary */}
+          <View style={[styles.itemsContainer, isDark && styles.itemsContainerDark]}>
+            {firstItem && (
+              <View style={styles.itemRow}>
+                <Image
+                  source={
+                    typeof firstItem.imageUrl === 'string'
+                      ? { uri: firstItem.imageUrl }
+                      : firstItem.imageUrl || require('../../../assets/images/supplier_seed_sack.jpg')
+                  }
+                  style={styles.itemThumb}
+                />
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={[styles.itemTitle, isDark && styles.itemTitleDark]} numberOfLines={1}>
+                    {firstItem.title}
+                  </Text>
+                  <Text style={[styles.itemQty, isDark && styles.itemQtyDark]}>
+                    Qty: {firstItem.quantity}
+                    {item.items.length > 1 && ` (+${item.items.length - 1} more items)`}
+                  </Text>
+                </View>
+              </View>
+            )}
+          </View>
+        </TouchableOpacity>
 
         {/* Card Footer: Total Price & Chevron */}
         <View style={styles.cardFooter}>
@@ -297,14 +304,66 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
             <Text style={[styles.viewDetailsText, isDark && styles.viewDetailsTextDark]}>Order resent</Text>
           ) : null}
           {!declined && (
-            <View style={styles.viewDetailsBtn}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={actionLabel}
+              style={[styles.viewDetailsBtn, styles.expandButton]}
+              accessibilityState={{ expanded }}
+              onPress={() => setExpandedId(current => current === orderId ? null : orderId)}
+            >
+              <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={isDark ? '#4ADE80' : '#255D35'} />
               <Text style={[styles.viewDetailsText, isDark && styles.viewDetailsTextDark]}>
-                Track Order
+                {actionLabel}
               </Text>
-              <Feather name="chevron-right" size={16} color={isDark ? '#4ADE80' : '#255D35'} />
-            </View>
+            </TouchableOpacity>
           )}
         </View>
+        {expanded && !delivered && (
+          <View style={[styles.detailsPanel, isDark && styles.detailsPanelDark]}>
+            <Text style={[styles.detailHeading, isDark && styles.totalValueDark]}>
+              {item.status === 'New' ? 'Waiting for supplier approval' : 'Supplier accepted your order'}
+            </Text>
+            {['Order placed', 'Packing', 'Delivered'].map((step, index) => {
+              const packing = index === 1 && item.status === 'Packing';
+              const reached = index === 0 || packing;
+              return (
+                <View key={step} style={styles.detailRow}>
+                  <Feather
+                    name={index === 0 ? 'check-circle' : packing ? 'package' : 'circle'}
+                    size={16}
+                    color={reached ? (isDark ? '#86EFAC' : '#21643B') : (isDark ? '#9EB3A5' : '#738378')}
+                  />
+                  <Text style={[styles.detailValue, isDark && styles.detailValueDark]}>
+                    {step}
+                    {index === 0 && item.createdAt ? ` · ${new Date(item.createdAt).toLocaleString()}` : ''}
+                    {packing ? ' · In progress' : index > 0 ? ' · Pending' : ''}
+                  </Text>
+                </View>
+              );
+            })}
+            <View style={styles.detailRow}>
+              <Feather name="truck" size={16} color={isDark ? '#A7DAB3' : '#356446'} />
+              <Text style={[styles.detailValue, isDark && styles.detailValueDark]}>{item.deliveryMethod}</Text>
+            </View>
+          </View>
+        )}
+        {expanded && delivered && (
+          <View style={[styles.detailsPanel, isDark && styles.detailsPanelDark]}>
+            <Text style={[styles.detailHeading, isDark && styles.totalValueDark]}>
+              {item.supplierName || 'Supplier'}
+            </Text>
+            {([
+              { icon: 'user', value: item.supplierContact !== item.supplierName ? item.supplierContact : undefined },
+              { icon: 'phone', value: item.supplierPhone || 'Phone number unavailable' },
+              { icon: 'map-pin', value: item.supplierLocation || 'Location unavailable' },
+            ] as const).map(({ icon, value }) => value ? (
+              <View key={icon} style={styles.detailRow}>
+                <Feather name={icon} size={15} color={isDark ? '#A7DAB3' : '#356446'} />
+                <Text selectable style={[styles.detailValue, isDark && styles.detailValueDark]}>{value}</Text>
+              </View>
+            ) : null)}
+          </View>
+        )}
         {declined && (
           <View style={styles.declinedActions}>
             <TouchableOpacity
@@ -341,7 +400,7 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
             )}
           </View>
         )}
-      </TouchableOpacity>
+      </View>
     );
   };
 
@@ -434,6 +493,7 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
         <FlatList
           data={filteredOrders}
           keyExtractor={(item) => item.dbId || item.id}
+          extraData={expandedId}
           renderItem={renderOrderItem}
           contentContainerStyle={[styles.listContent, { paddingBottom: occupiedHeight + 16 }]}
           showsVerticalScrollIndicator={false}
@@ -671,6 +731,7 @@ const styles = StyleSheet.create({
   },
   cardFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingTop: 8,
@@ -697,6 +758,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
+  detailsPanel: { marginTop: 10, padding: 14, gap: 10, borderRadius: 12, backgroundColor: '#EFF6EF' },
+  detailsPanelDark: { backgroundColor: '#203B2B' },
+  detailHeading: { color: '#1C3723', fontSize: 15, fontWeight: '700' },
+  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  detailValue: { flex: 1, color: '#365240', fontSize: 14 },
+  detailValueDark: { color: '#E2F2E6' },
+  expandButton: { minHeight: 44, paddingHorizontal: 6 },
   declinedActions: {
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, marginTop: 10,
   },
