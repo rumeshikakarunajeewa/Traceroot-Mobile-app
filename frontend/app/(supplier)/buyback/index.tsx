@@ -379,16 +379,14 @@ export default function SupplierBuybackScreen() {
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={openCreateProgramScreen}
-            style={[styles.newPillBtn, isDark && styles.newPillBtnDark]}
+            accessibilityRole="button"
+            accessibilityLabel="Create buy-back project"
+            style={styles.newPillBtn}
           >
-            <Text style={[styles.newPillText, isDark && styles.newPillTextDark]}>
-              New
+            <MaterialCommunityIcons name="plus" size={19} color="#FFFFFF" />
+            <Text style={styles.newPillText}>
+              Create Project
             </Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={15}
-              color={isDark ? '#E8F3EA' : '#2E3F31'}
-            />
           </TouchableOpacity>
         </View>)}
 
@@ -759,6 +757,8 @@ const styles = StyleSheet.create({
   // ── Section Header ───────────────────────────────────────────────
   sectionHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
@@ -774,26 +774,18 @@ const styles = StyleSheet.create({
   newPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F4',
-    borderWidth: 1,
-    borderColor: '#DFDAD0',
-    borderRadius: 16,
-    paddingLeft: 12,
-    paddingRight: 8,
-    paddingVertical: 5,
-    gap: 2,
-  },
-  newPillBtnDark: {
-    backgroundColor: '#16271A',
-    borderColor: '#2A422F',
+    backgroundColor: '#237343',
+    borderRadius: 24,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 4,
   },
   newPillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2B3E2E',
-  },
-  newPillTextDark: {
-    color: '#E8F3EA',
+    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 
   loadingState: {

@@ -46,7 +46,7 @@ import { useFarmerProfile, refreshFarmerProfile, watchFarmerName } from '../../s
 import { useDarkMode } from '../../src/store/uiStore';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useAuth as useAuthState } from '../../src/store/authStore';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { notificationsService } from '../../src/services/notifications.service';
 
 export default function FarmerHomeScreen() {
   const [isDark] = useDarkMode();
@@ -73,13 +73,27 @@ export default function FarmerHomeScreen() {
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
   const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const { farmerId } = useAuth();
+  const userId = authUser?.id;
   useFocusEffect(useCallback(() => {
-    let active = true;
-    AsyncStorage.getItem(`farmer-notifications-read:${farmerId || 'farmer-1'}`).then((value) => {
-      if (active) setHasUnreadNotifications(value !== 'true');
-    });
-    return () => { active = false; };
-  }, [farmerId]));
+    setHasUnreadNotifications(false);
+    if (!userId) return;
+    let version = 0;
+    const refreshUnread = async () => {
+      const current = ++version;
+      try {
+        const count = await notificationsService.getUnreadCount(userId);
+        if (current === version) setHasUnreadNotifications(count > 0);
+      } catch {
+        // Retry on the next notification or screen focus.
+      }
+    };
+    void refreshUnread();
+    const unsubscribe = notificationsService.subscribeToBuyerNotifications(userId, refreshUnread);
+    return () => {
+      version++;
+      unsubscribe();
+    };
+  }, [userId]));
   const displayName = [
     farmerId === farmerProfile.id ? farmerProfile.fullName : '',
     authProfile && authProfile.id === farmerId ? authProfile.full_name : '',
@@ -413,8 +427,6 @@ export default function FarmerHomeScreen() {
   };
 
   const handleNotificationPress = () => {
-    void AsyncStorage.setItem(`farmer-notifications-read:${farmerId || 'farmer-1'}`, 'true');
-    setHasUnreadNotifications(false);
     router.push('/(farmer)/notifications');
   };
 

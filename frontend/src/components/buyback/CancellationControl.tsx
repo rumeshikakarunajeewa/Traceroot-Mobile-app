@@ -23,8 +23,6 @@ import {
   CancellationTargetType,
 } from '../../services/cancellation.service';
 
-const MIN_REASON = 10;
-
 interface Props {
   targetType: CancellationTargetType;
   targetId: string;
@@ -65,11 +63,12 @@ export function CancellationControl({
   const muted = isDark ? '#A2BBA6' : '#6B7E6C';
   const main = isDark ? '#F0F5F1' : '#16301A';
   const trimmed = reason.trim();
+  const canSubmit = trimmed.length > 0 && !submitting;
   const action = supplierRejection ? 'Request rejection' : 'Request cancellation';
   const kind = supplierRejection ? 'Rejection' : 'Cancellation';
 
   const submit = async () => {
-    if (trimmed.length < MIN_REASON || submitting) return;
+    if (!canSubmit) return;
     setSubmitting(true);
     try {
       const res = await cancellationService.requestCancellation(targetType, targetId, trimmed, supplierRejection);
@@ -224,10 +223,8 @@ export function CancellationControl({
               ]}
               accessibilityLabel={`Reason for ${kind.toLowerCase()}`}
             />
-            <Text style={[styles.counter, { color: trimmed.length < MIN_REASON ? '#B45309' : muted }]}>
-              {trimmed.length < MIN_REASON
-                ? `At least ${MIN_REASON} characters (${trimmed.length}/${MIN_REASON})`
-                : `${trimmed.length}/500`}
+            <Text style={[styles.counter, { color: muted }]}>
+              {reason.length}/500
             </Text>
             <View style={styles.sheetActions}>
               <TouchableOpacity
@@ -239,11 +236,11 @@ export function CancellationControl({
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={submit}
-                disabled={submitting || trimmed.length < MIN_REASON}
+                disabled={!canSubmit}
                 style={[
                   styles.sheetBtn,
                   styles.sheetBtnDanger,
-                  (submitting || trimmed.length < MIN_REASON) && styles.disabled,
+                  !canSubmit && styles.disabled,
                 ]}
               >
                 {submitting ? (

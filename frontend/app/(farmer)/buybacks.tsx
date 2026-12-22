@@ -1,7 +1,7 @@
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -39,7 +39,8 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
   const [projects, setProjects] = useState<BuybackProgram[]>([]);
   const [applications, setApplications] = useState<BuybackProjectApplication[]>([]);
   const [cancellationRequests, setCancellationRequests] = useState<Record<string, CancellationRequest>>({});
-  const [activeTab, setActiveTab] = useState<'applied' | 'available'>('available');
+  const { applicationId } = useLocalSearchParams<{ applicationId?: string }>();
+  const [activeTab, setActiveTab] = useState<'applied' | 'available'>(applicationId ? 'applied' : 'available');
   const [selectedProject, setSelectedProject] = useState<BuybackProgram | null>(null);
   const [requestedQuantity, setRequestedQuantity] = useState('');
   const [applicationNotes, setApplicationNotes] = useState('');
@@ -203,7 +204,9 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
 
         {activeTab === 'applied' ? (
           <FlatList
-            data={applications}
+            data={applicationId
+              ? [...applications].sort((a, b) => Number(b.id === applicationId) - Number(a.id === applicationId))
+              : applications}
             keyExtractor={(item) => item.id}
             refreshing={loading}
             onRefresh={refresh}
@@ -251,11 +254,16 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
                 {item.includedInputs && item.includedInputs.length > 0 ? (
                   <Text style={detail}>Supplied inputs · {item.includedInputs.join(', ')}</Text>
                 ) : null}
-                {item.projectStatus ? (
+                {item.status === 'accepted' || item.status === 'agreement_sent' ? (
+                  <View style={styles.approval}>
+                    <MaterialCommunityIcons name="check-circle" size={20} color="#216339" />
+                    <Text style={styles.approvalText}>The supplier approved your request.</Text>
+                  </View>
+                ) : (
                   <Text style={detail}>
-                    {`${item.status === 'accepted' ? 'Accepted' : item.status === 'rejected' ? 'Rejected' : 'Pending review'} · ${item.requestedQuantity} ${item.unit} requested`}
+                    {item.status === 'rejected' ? 'Rejected' : item.status === 'cancelled' ? 'Cancelled' : 'Pending review'}
                   </Text>
-                ) : null}
+                )}
                 <Text style={detail}>
                   Your requested quantity · {item.requestedQuantity.toLocaleString()} {item.unit || 'kg'}
                 </Text>
@@ -433,6 +441,7 @@ function BuybackProjects({ isDark, farmerId }: { isDark: boolean; farmerId: stri
 }
 
 export default function FarmerBuybacksScreen() {
+  const { applicationId } = useLocalSearchParams<{ applicationId?: string }>();
   const [isDark] = useDarkMode();
   const { farmerId } = useAuth();
   return (
@@ -462,7 +471,7 @@ export default function FarmerBuybacksScreen() {
         </View>
       </View>
       {farmerId && farmerId !== 'farmer-1' ? (
-        <BuybackProjects isDark={isDark} farmerId={farmerId} />
+        <BuybackProjects key={applicationId} isDark={isDark} farmerId={farmerId} />
       ) : (
         <Text style={[styles.headerSubtitle, isDark && styles.headerSubtitleDark]}>
           Sign in as a farmer to view buyback projects.
@@ -473,6 +482,11 @@ export default function FarmerBuybacksScreen() {
 }
 
 const styles = StyleSheet.create({
+  approval: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: '#DCF5E3', borderRadius: 12, padding: 12, marginVertical: 6,
+  },
+  approvalText: { flex: 1, color: '#174D2A', fontWeight: '700', fontSize: 14 },
   projectContent: { flex: 1 },
   projectTabs: {
     flexDirection: 'row',

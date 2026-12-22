@@ -35,7 +35,7 @@ export default function FarmerNotificationsScreen() {
   const userId = user?.id;
   const [inbox, setInbox] = useState<BuyerNotification[]>([]);
 
-  // Admin decisions (QR approvals, verification, moderation) and broadcasts.
+  // Supplier decisions, admin updates and broadcasts.
   useEffect(() => {
     if (!userId) return;
     let active = true;
@@ -59,7 +59,9 @@ export default function FarmerNotificationsScreen() {
       if (userId && !item.inbox.is_read) {
         notificationsService.markAsRead(userId, item.inbox.id).catch(() => {});
       }
-      if (item.inbox.ref_key?.startsWith('trace_qr:') && item.inbox.ref_id) {
+      if (item.inbox.ref_key?.startsWith('application-approved:')) {
+        router.push({ pathname: '/(farmer)/buybacks', params: { applicationId: item.inbox.ref_id } });
+      } else if (item.inbox.ref_key?.startsWith('trace_qr:') && item.inbox.ref_id) {
         router.push({ pathname: '/(farmer)/contracts', params: { id: item.inbox.ref_id } });
       } else if (item.inbox.ref_key?.startsWith('order:')) {
         router.push('/(farmer)/orders');
