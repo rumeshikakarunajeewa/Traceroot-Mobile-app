@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FARMER_TAB_BAR_HEIGHT, useFarmerTabBarLayout } from '../../hooks/useFarmerTabBarLayout';
 import { router } from 'expo-router';
 import { useDarkMode } from '../../store/uiStore';
 import { useAuth } from '../../store/authStore';
@@ -28,8 +28,7 @@ export const FarmerBottomTabBar: React.FC<FarmerBottomTabBarProps> = ({
   const { user } = useAuth();
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [newOrdersCount, setNewOrdersCount] = useState(0);
-  const insets = useSafeAreaInsets();
-  const bottomMargin = Platform.OS === 'ios' ? Math.max(insets.bottom, 12) : 16;
+  const { bottomMargin } = useFarmerTabBarLayout();
 
   useEffect(() => {
     const uid = user?.id;
@@ -332,7 +331,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#183821', // Dark curved pill matching screenshot
     width: '92%',
-    height: 64,
+    height: FARMER_TAB_BAR_HEIGHT,
     borderRadius: 34,
     paddingHorizontal: 16,
     shadowColor: '#000',

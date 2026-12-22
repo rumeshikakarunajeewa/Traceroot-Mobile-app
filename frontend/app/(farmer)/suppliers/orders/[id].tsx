@@ -110,7 +110,7 @@ export default function FarmerSupplyOrderDetailScreen() {
 
     try {
       // Query supplier_orders with supplier profile
-      let query = supabase
+      const query = supabase
         .from('supplier_orders')
         .select(`
           id,
@@ -130,51 +130,27 @@ export default function FarmerSupplyOrderDetailScreen() {
             avatar_url,
             phone
           )
-        `);
+        `)
+        .is('farmer_deleted_at', null);
 
       if (id.startsWith('REQ-')) {
         // Query by substring if needed, or query recent orders
-        const { data: allRecent } = await supabase
-          .from('supplier_orders')
-          .select(`
-            id,
-            farmer_id,
-            supplier_id,
-            items,
-            total_amount,
-            status,
-            notes,
-            created_at,
-            profiles!supplier_orders_supplier_id_fkey (
-              id,
-              full_name,
-              farm_name,
-              district,
-              province,
-              avatar_url,
-              phone
-            )
-          `)
+        const { data: allRecent, error } = await query
           .order('created_at', { ascending: false })
           .limit(20);
 
         const match = allRecent?.find(
           (r: any) => `REQ-${r.id.substring(0, 4).toUpperCase()}` === id
         );
-        if (match) {
-          processOrderData(match);
-          return;
-        }
-      } else {
-        query = query.eq('id', id);
+        if (match) processOrderData(match);
+        else if (!error) setOrder(null);
+        return;
       }
 
-      const { data, error } = await query.single();
-      if (error || !data) {
-        console.warn('[FarmerSupplyOrderDetail] Order not found or query error:', error?.message);
-      } else {
-        processOrderData(data);
-      }
+      const { data, error } = await query.eq('id', id).maybeSingle();
+      if (error) throw error;
+      if (data) processOrderData(data);
+      else setOrder(null);
     } catch (err) {
       console.warn('[FarmerSupplyOrderDetail] loadOrderDetail exception:', err);
     } finally {

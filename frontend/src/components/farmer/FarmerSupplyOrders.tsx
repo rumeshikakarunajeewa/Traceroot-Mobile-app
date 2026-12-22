@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/store/authStore';
+import { useFarmerTabBarLayout } from '@/hooks/useFarmerTabBarLayout';
 import { supplierOrdersService } from '@/services/supplierOrders.service';
 import { useDarkMode } from '@/store/uiStore';
 import { SupplierOrderRequest, SupplierOrderStatus } from '@/types/supplier.types';
@@ -37,6 +38,7 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
   onBrowse?: () => void;
 }) {
   const [isDark] = useDarkMode();
+  const { occupiedHeight } = useFarmerTabBarLayout();
   const [failed, setFailed] = useState(false);
   const pending = React.useRef<AbortController | null>(null);
 
@@ -433,7 +435,7 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
           data={filteredOrders}
           keyExtractor={(item) => item.dbId || item.id}
           renderItem={renderOrderItem}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: occupiedHeight + 16 }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -558,7 +560,6 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: 16,
-    paddingBottom: 40,
     gap: 12,
   },
   orderCard: {

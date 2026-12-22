@@ -143,6 +143,7 @@ class SupplierOrdersService {
         const { data, error } = await supabase
           .from('supplier_orders')
           .select(selectClause)
+          .is('supplier_deleted_at', null)
           .order('created_at', { ascending: false });
 
         if (error || !Array.isArray(data)) return null;
@@ -155,6 +156,7 @@ class SupplierOrdersService {
         const { data, error } = await supabase
           .from('supplier_orders')
           .select(selectClause)
+          .is('supplier_deleted_at', null)
           .eq('id', orderId)
           .single();
 
