@@ -1,3 +1,4 @@
+import { validateProfileInputs } from '@/utils/profileValidation';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -187,16 +188,15 @@ export default function EditFarmerProfileScreen() {
   };
 
   const handleSave = async () => {
-    if (!fullName.trim()) {
-      Alert.alert('Validation Error', 'Full Name cannot be empty.');
+    const acres = farmSize.trim().replace(/(\d)\s*acres?$/i, '$1');
+    const validationError = validateProfileInputs({
+      fullName, phone, bio, farmName, district, province, farmSize: acres,
+    }, 'fullName');
+    if (validationError) {
+      Alert.alert('Check profile details', validationError);
       return;
     }
 
-    const acres = farmSize.trim().replace(/\s*acres?$/i, '');
-    if (acres && (!/^\d+(\.\d+)?$/.test(acres) || !Number.isFinite(Number(acres)))) {
-      Alert.alert('Check Farm Size', 'Enter the size in acres, for example 2.5.');
-      return;
-    }
     setIsSaving(true);
     try {
       let finalAvatarUrl = avatarUrl.trim();

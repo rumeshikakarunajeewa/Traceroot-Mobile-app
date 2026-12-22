@@ -1,8 +1,9 @@
+import { validateProfileInputs } from '@/utils/profileValidation';
+import { ProfileOverview } from '@/components/ProfileOverview';
 import { supabase } from '@/lib/supabase';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -11,10 +12,8 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
-  RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -42,7 +41,6 @@ import {
   UserRatingItem,
 } from '../../../src/services/ratings.service';
 
-type ProfileTab = 'About' | 'Products' | 'Reviews' | 'Documents';
 
 const GREENHOUSE_BG = require('../../../assets/images/supplier_profile_greenhouse.jpg');
 
@@ -52,12 +50,12 @@ export default function SupplierProfileScreen() {
   const { t } = useLanguage();
 
   // Active navigation tab
-  const [activeTab, setActiveTab] = useState<ProfileTab>('About');
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [request, setRequest] = useState<{ status: string; reviewer_notes: string | null } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (activeTab !== 'Documents' || !profile.id || profile.isVerified) return;
+    if (!detailsOpen || !profile.id || profile.isVerified) return;
     let active = true;
     void supabase.from('verification_requests')
       .select('status, reviewer_notes')
@@ -68,7 +66,7 @@ export default function SupplierProfileScreen() {
           data ?? { status: 'none', reviewer_notes: null });
       });
     return () => { active = false; };
-  }, [activeTab, profile.id, profile.isVerified]);
+  }, [detailsOpen, profile.id, profile.isVerified]);
 
   const submitVerification = async () => {
     const number = profile.licence?.trim();
@@ -359,8 +357,19 @@ export default function SupplierProfileScreen() {
   };
 
   const handleSaveProfile = async () => {
-    if (!editCompanyName.trim()) {
-      Alert.alert('Required Field', 'Please enter your Store / Company Name.');
+    const validationError = validateProfileInputs({
+      company: editCompanyName,
+      contactName: editContactName,
+      phone: editPhone,
+      email: editEmail,
+      district: editDistrict,
+      province: editProvince,
+      address: editStore,
+      licence: editLicence,
+      bio: editBio,
+    }, 'company');
+    if (validationError) {
+      Alert.alert('Check profile details', validationError);
       return;
     }
 
@@ -461,738 +470,215 @@ export default function SupplierProfileScreen() {
     >
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      <View style={styles.headerRow}>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => router.back()}
-          style={[styles.backCircle, isDark && styles.backCircleDark]}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <MaterialCommunityIcons
-            name="chevron-left"
-            size={24}
-            color={isDark ? '#E5EFE7' : '#2C402E'}
-          />
-        </TouchableOpacity>
+      <ProfileOverview
+        dark={isDark}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        onEdit={handleOpenEdit}
+        name={profile.name || profile.contactName || 'Supplier'}
+        avatar={typeof profile.avatarUrl === 'string' ? { uri: profile.avatarUrl } : profile.avatarUrl}
+        background={GREENHOUSE_BG}
+        role={profile.isVerified ? t('verifiedSupplier') : 'Supplier'}
+        verified={profile.isVerified}
+        subtitle={[profile.district?.trim(), t('buyBackPartner')].filter(Boolean).join(' · ')}
+        bio={profile.bio}
+        stats={[
+          { icon: 'package-variant-closed', label: t('products'), value: profile.productsCount },
+          { icon: 'account-group-outline', label: t('farmers'), value: profile.farmersCount },
+          { icon: 'star-outline', label: t('rating'), value: formatRatingScore(reviews.length > 0 ? liveRating : profile.rating) },
+        ]}
+        details={[
+          { icon: 'phone-outline', label: t('phone'), value: profile.phone },
+          { icon: 'email-outline', label: t('email'), value: profile.email },
+          { icon: 'storefront-outline', label: t('store'), value: profile.store },
+          { icon: 'shield-check-outline', label: t('licence'), value: profile.licence },
+        ]}
+        locating={isLocating || isSaving}
+        onExpand={setDetailsOpen}
+        notifications={profile.notificationsEnabled}
+        onDarkMode={() => toggleDarkMode()}
+        onNotifications={value => updateProfile({ notificationsEnabled: value })}
+        onLogout={handleLogOut}
+        onLocate={handleUpdateGpsLocation}
+        location={
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={handleOpenMap}
+            style={[styles.locationCard, isDark && styles.locationCardDark]}
+          >
+            {/* Left Column info */}
+            <View style={styles.locationContent}>
+              <View style={styles.locationTagRow}>
+                <MaterialCommunityIcons
+                  name="map-marker-radius-outline"
+                  size={15}
+                  color="#A6C5A8"
+                  style={styles.locPin}
+                />
+                <Text style={styles.locationTag}>Real Location</Text>
+              </View>
 
-        <View style={styles.titleBlock}>
-          <Text style={[styles.headerTagline, isDark && styles.headerTaglineDark]}>
-            {t('yourAccount')}
-          </Text>
-          <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>
-            {t('my')} {t('profile')}
-          </Text>
-        </View>
+              <Text style={styles.locationTitle}>{locationLabel}</Text>
+              {(profile.store?.trim() || profile.address?.trim()) ? (
+                <Text style={styles.locationSubtitle} numberOfLines={2}>
+                  {profile.store?.trim() || profile.address?.trim()}
+                </Text>
+              ) : null}
+              <Text style={styles.coordinates}>{displayCoords}</Text>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={handleOpenEdit}
-          style={[styles.editButton, isDark && styles.editButtonDark]}
-          accessibilityRole="button"
-          accessibilityLabel="Edit profile"
-        >
-          <Feather name="edit-3" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
-          <Text style={styles.editButtonText}>{t('edit')}</Text>
-        </TouchableOpacity>
-      </View>
+              <View style={styles.openMapActionRow}>
+                <Text style={styles.openMapActionText}>
+                  {hasCoordinates ? 'Open in Maps' : 'Add Location'}
+                </Text>
+                <MaterialCommunityIcons name="chevron-right" size={14} color="#A6C5A8" />
+              </View>
+            </View>
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={isDark ? '#4ADE80' : '#1B3220'}
-            colors={['#1B3220']}
-          />
+            {/* Right Column: Small Map Preview of Real Location */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleOpenMap}
+              style={styles.miniMapContainer}
+              accessibilityLabel={hasCoordinates ? 'Open small map in native maps' : 'Add location details'}
+            >
+              {staticMapUrl ? (
+                <>
+                  <Image
+                    source={{ uri: staticMapUrl }}
+                    style={styles.miniMapImage}
+                    resizeMode="cover"
+                  />
+                  <View style={styles.miniMapOverlay} />
+                  {/* Centered Location Pin Marker */}
+                  <View style={styles.miniMapPinWrapper}>
+                    <View style={styles.miniMapPinPulse} />
+                    <MaterialCommunityIcons name="map-marker" size={24} color="#F97316" />
+                  </View>
+                  {/* Small Map Tag Badge */}
+                  <View style={styles.miniMapBadge}>
+                    <MaterialCommunityIcons name="open-in-new" size={10} color="#FFFFFF" style={{ marginRight: 2 }} />
+                    <Text style={styles.miniMapBadgeText}>MAP</Text>
+                  </View>
+                </>
+              ) : (
+                <View style={styles.miniMapPinWrapper}>
+                  <MaterialCommunityIcons name="map-marker-plus-outline" size={28} color="#A6C5A8" />
+                  <Text style={[styles.miniMapBadgeText, { marginTop: 4 }]}>SET</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </TouchableOpacity>
         }
       >
-        {/* 2. HERO PROFILE CARD ("AgriSupply Co.") */}
-        <View style={styles.heroProfileCard}>
-          <Image
-            source={GREENHOUSE_BG}
-            style={styles.heroCardImage}
-            resizeMode="cover"
-          />
-
-          {/* Dark Atmospheric Gradient Overlay */}
-          <LinearGradient
-            colors={['rgba(15,35,20,0.45)', 'rgba(10,25,12,0.92)']}
-            style={styles.gradientOverlay}
-          />
-
-          <View style={styles.heroCardContent}>
-            {/* Top Row: Avatar & Company Info */}
-            <View style={styles.executiveRow}>
-              {/* Avatar with Verified Check Badge */}
-              <View style={styles.avatarWrapper}>
-                {profile.avatarUrl ? (
-                  <Image
-                    source={typeof profile.avatarUrl === 'string' ? { uri: profile.avatarUrl } : profile.avatarUrl}
-                    style={styles.avatarImage}
-                  />
-                ) : (
-                  <View style={[styles.avatarPlaceholder, isDark && styles.avatarPlaceholderDark]}>
-                    <Text style={styles.avatarInitials}>
-                      {(profile.name || profile.contactName || 'TR').trim().substring(0, 2).toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-                {profile.isVerified && (
-                  <View style={styles.verifiedBadge}>
-                    <MaterialCommunityIcons
-                      name="check"
-                      size={13}
-                      color="#FFFFFF"
-                    />
-                  </View>
-                )}
-              </View>
-
-              {/* Company Info */}
-              <View style={styles.companyInfoColumn}>
-                {/* Verified Supplier Pill Tag */}
-                {profile.isVerified && <View style={styles.verifiedPill}>
-                  <MaterialCommunityIcons
-                    name="shield-check"
-                    size={13}
-                    color="#395E3F"
-                    style={{ marginRight: 3 }}
-                  />
-                  <Text style={styles.verifiedPillText}>{t('verifiedSupplier')}</Text>
-                </View>}
-
-                {/* Company Name */}
-                <Text style={styles.companyNameText} numberOfLines={1}>
-                  {profile.name}
-                </Text>
-
-                {/* District & Partnership */}
-                <View style={styles.locationTagRow}>
-                  {profile.district?.trim() ? (
-                    <>
-                      <MaterialCommunityIcons
-                        name="map-marker-outline"
-                        size={13}
-                        color="rgba(255,255,255,0.75)"
-                        style={{ marginRight: 2 }}
-                      />
-                      <Text style={styles.districtText}>
-                        {profile.district.trim()} ·{' '}
-                      </Text>
-                    </>
-                  ) : null}
-                  <Text style={styles.partnerTagText}>
-                    {t('buyBackPartner')}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Bio Description Snippet */}
-            <Text style={styles.bioText} numberOfLines={3}>
-              {profile.bio}
-            </Text>
-
-            {/* Glassmorphic Stats Bar */}
-            <View style={styles.glassStatsBar}>
-              {/* Stat 1: Products */}
-              <View style={styles.statColumn}>
-                <MaterialCommunityIcons
-                  name="package-variant-closed"
-                  size={16}
-                  color="#A7CFA9"
-                  style={styles.statIcon}
-                />
-                <Text style={styles.statNumber}>{profile.productsCount}</Text>
-                <Text style={styles.statLabel}>{t('products')}</Text>
-              </View>
-
-              <View style={styles.statDivider} />
-
-              {/* Stat 2: Farmers */}
-              <View style={styles.statColumn}>
-                <MaterialCommunityIcons
-                  name="account-group-outline"
-                  size={16}
-                  color="#A7CFA9"
-                  style={styles.statIcon}
-                />
-                <Text style={styles.statNumber}>{profile.farmersCount}</Text>
-                <Text style={styles.statLabel}>{t('farmers')}</Text>
-              </View>
-
-              <View style={styles.statDivider} />
-
-              {/* Stat 3: Rating */}
-              <View style={styles.statColumn}>
-                <MaterialCommunityIcons
-                  name="white-balance-sunny"
-                  size={16}
-                  color="#A7CFA9"
-                  style={styles.statIcon}
-                />
-                <Text style={styles.statNumber}>
-                  {formatRatingScore(reviews.length > 0 ? liveRating : profile.rating)}
-                </Text>
-                <Text style={styles.statLabel}>{t('rating')}</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        {/* 3. NAVIGATION TAB PILLS */}
-        <View style={styles.tabsRow}>
-          {[
-            { key: 'About' as ProfileTab, label: t('tabAbout') },
-            { key: 'Products' as ProfileTab, label: t('tabProducts') },
-            { key: 'Reviews' as ProfileTab, label: t('tabReviews') },
-            { key: 'Documents' as ProfileTab, label: t('tabDocuments') },
-          ].map((item) => {
-            const isActive = activeTab === item.key;
-            return (
-              <TouchableOpacity
-                key={item.key}
-                activeOpacity={0.8}
-                onPress={() => setActiveTab(item.key)}
-                style={[
-                  styles.tabPill,
-                  isActive
-                    ? isDark
-                      ? styles.tabPillActiveDark
-                      : styles.tabPillActive
-                    : isDark
-                      ? styles.tabPillInactiveDark
-                      : styles.tabPillInactive,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Tab ${item.label}`}
-              >
-                <Text
-                  style={[
-                    styles.tabPillText,
-                    isActive
-                      ? styles.tabPillTextActive
-                      : isDark
-                        ? styles.tabPillTextInactiveDark
-                        : styles.tabPillTextInactive,
-                  ]}
-                >
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {activeTab === 'About' && (
-          <>
-        {/* 3. DEEP FOREST GREEN LOCATION CARD WITH REAL SMALL MAP */}
-        <TouchableOpacity
-          activeOpacity={0.88}
-          onPress={handleOpenMap}
-          style={[styles.locationCard, isDark && styles.locationCardDark]}
-        >
-          {/* Left Column info */}
-          <View style={styles.locationContent}>
-            <View style={styles.locationTagRow}>
-              <MaterialCommunityIcons
-                name="map-marker-radius-outline"
-                size={15}
-                color="#A6C5A8"
-                style={styles.locPin}
-              />
-              <Text style={styles.locationTag}>Real Location</Text>
-            </View>
-
-            <Text style={styles.locationTitle}>{locationLabel}</Text>
-            {(profile.store?.trim() || profile.address?.trim()) ? (
-              <Text style={styles.locationSubtitle} numberOfLines={2}>
-                {profile.store?.trim() || profile.address?.trim()}
-              </Text>
-            ) : null}
-            <Text style={styles.coordinates}>{displayCoords}</Text>
-
-            <View style={styles.openMapActionRow}>
-              <Text style={styles.openMapActionText}>
-                {hasCoordinates ? 'Open in Maps' : 'Add Location'}
-              </Text>
-              <MaterialCommunityIcons name="chevron-right" size={14} color="#A6C5A8" />
-            </View>
-          </View>
-
-          {/* Right Column: Small Map Preview of Real Location */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleOpenMap}
-            style={styles.miniMapContainer}
-            accessibilityLabel={hasCoordinates ? 'Open small map in native maps' : 'Add location details'}
-          >
-            {staticMapUrl ? (
-              <>
-                <Image
-                  source={{ uri: staticMapUrl }}
-                  style={styles.miniMapImage}
-                  resizeMode="cover"
-                />
-                <View style={styles.miniMapOverlay} />
-                {/* Centered Location Pin Marker */}
-                <View style={styles.miniMapPinWrapper}>
-                  <View style={styles.miniMapPinPulse} />
-                  <MaterialCommunityIcons name="map-marker" size={24} color="#F97316" />
-                </View>
-                {/* Small Map Tag Badge */}
-                <View style={styles.miniMapBadge}>
-                  <MaterialCommunityIcons name="open-in-new" size={10} color="#FFFFFF" style={{ marginRight: 2 }} />
-                  <Text style={styles.miniMapBadgeText}>MAP</Text>
-                </View>
-              </>
-            ) : (
-              <View style={styles.miniMapPinWrapper}>
-                <MaterialCommunityIcons name="map-marker-plus-outline" size={28} color="#A6C5A8" />
-                <Text style={[styles.miniMapBadgeText, { marginTop: 4 }]}>SET</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        </TouchableOpacity>
-
-        <View style={styles.gpsRefreshRow}>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleUpdateGpsLocation}
-            disabled={isLocating || isSaving}
-            style={[styles.gpsButton, isDark && styles.gpsButtonDark]}
-          >
-            {isLocating ? (
-              <ActivityIndicator size="small" color={isDark ? '#4ADE80' : '#1C3723'} />
-            ) : (
-              <>
-                <MaterialCommunityIcons
-                  name="crosshairs-gps"
-                  size={14}
-                  color={isDark ? '#4ADE80' : '#1C3723'}
-                  style={{ marginRight: 4 }}
-                />
-                <Text style={[styles.gpsButtonText, isDark && styles.gpsButtonTextDark]}>
-                  Use Current GPS
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-          </>
-        )}
-
-        {/* 4b. REVIEWS TAB CONTENT */}
-        {activeTab === 'Reviews' && (
-          <View style={[styles.detailsCard, isDark && styles.detailsCardDark, { marginBottom: 14 }]}>
-            <Text
-              style={[
-                styles.settingsSectionTitle,
-                isDark && styles.settingsSectionTitleDark,
-                { marginBottom: 10 },
-              ]}
-            >
-              Farmer Ratings & Reviews ({reviews.length})
-            </Text>
-            {reviews.length === 0 ? (
-              <Text style={[styles.settingSubtitle, isDark && styles.settingSubtitleDark]}>
-                No reviews yet.
-              </Text>
-            ) : (
-              reviews.map((rev, idx) => (
-                <React.Fragment key={rev.id}>
-                  {idx > 0 && (
-                    <View style={[styles.detailsDivider, isDark && styles.detailsDividerDark]} />
-                  )}
-                  <View style={{ paddingVertical: 8 }}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: 4,
-                      }}
-                    >
-                      <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
-                        {rev.reviewerName} ({rev.reviewerRole})
-                      </Text>
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#D97706' }}>
-                        ★ {rev.rating.toFixed(1)}
-                      </Text>
-                    </View>
-                    {rev.reviewText ? (
-                      <Text style={[styles.settingSubtitle, isDark && styles.settingSubtitleDark]}>
-                        {rev.reviewText}
-                      </Text>
-                    ) : null}
-                  </View>
-                </React.Fragment>
-              ))
-            )}
-          </View>
-        )}
-
-        {activeTab === 'About' && (
-          <>
-        {/* 5. CONTACT & BUSINESS DETAILS CARD */}
         <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
-          {/* Phone */}
+          <Text style={[styles.settingsSectionTitle, isDark && styles.settingsSectionTitleDark]}>
+            {t('products')}
+          </Text>
           <View style={styles.detailsRow}>
-            <View
-              style={[
-                styles.detailsIconCircle,
-                isDark && styles.detailsIconCircleDark,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="phone-outline"
-                size={18}
-                color={isDark ? '#8ED697' : '#395E3F'}
-              />
-            </View>
-            <Text
-              style={[
-                styles.detailsLabel,
-                isDark && styles.detailsLabelDark,
-              ]}
-            >
-              {t('phone')}
+            <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+              Listed products
             </Text>
-            <Text
-              style={[
-                styles.detailsValue,
-                isDark && styles.detailsValueDark,
-              ]}
-            >
-              {profile.phone}
+            <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+              {profile.productsCount}
             </Text>
           </View>
-
-          {/* Divider */}
-          <View
-            style={[styles.detailsDivider, isDark && styles.detailsDividerDark]}
-          />
-
-          {/* Email */}
           <View style={styles.detailsRow}>
-            <View
-              style={[
-                styles.detailsIconCircle,
-                isDark && styles.detailsIconCircleDark,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="email-outline"
-                size={18}
-                color={isDark ? '#8ED697' : '#395E3F'}
-              />
-            </View>
-            <Text
-              style={[
-                styles.detailsLabel,
-                isDark && styles.detailsLabelDark,
-              ]}
-            >
-              {t('email')}
+            <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+              Partner farmers
             </Text>
-            <Text
-              style={[
-                styles.detailsValue,
-                isDark && styles.detailsValueDark,
-                styles.emailValue,
-              ]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {profile.email}
-            </Text>
-          </View>
-
-          {/* Divider */}
-          <View
-            style={[styles.detailsDivider, isDark && styles.detailsDividerDark]}
-          />
-
-          {/* Store */}
-          <View style={styles.detailsRow}>
-            <View
-              style={[
-                styles.detailsIconCircle,
-                isDark && styles.detailsIconCircleDark,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="storefront-outline"
-                size={18}
-                color={isDark ? '#8ED697' : '#395E3F'}
-              />
-            </View>
-            <Text
-              style={[
-                styles.detailsLabel,
-                isDark && styles.detailsLabelDark,
-              ]}
-            >
-              {t('store')}
-            </Text>
-            <Text
-              style={[
-                styles.detailsValue,
-                isDark && styles.detailsValueDark,
-              ]}
-            >
-              {profile.store}
-            </Text>
-          </View>
-
-          {/* Divider */}
-          <View
-            style={[styles.detailsDivider, isDark && styles.detailsDividerDark]}
-          />
-
-          {/* Licence */}
-          <View style={styles.detailsRow}>
-            <View
-              style={[
-                styles.detailsIconCircle,
-                isDark && styles.detailsIconCircleDark,
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="shield-check-outline"
-                size={18}
-                color={isDark ? '#8ED697' : '#395E3F'}
-              />
-            </View>
-            <Text
-              style={[
-                styles.detailsLabel,
-                isDark && styles.detailsLabelDark,
-              ]}
-            >
-              {t('licence')}
-            </Text>
-            <Text
-              style={[
-                styles.detailsValue,
-                isDark && styles.detailsValueDark,
-              ]}
-            >
-              {profile.licence}
+            <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+              {profile.farmersCount}
             </Text>
           </View>
         </View>
-
-        {/* 7. SETTINGS SECTION */}
-        <View style={styles.settingsSection}>
+        <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
           <Text
             style={[
               styles.settingsSectionTitle,
               isDark && styles.settingsSectionTitleDark,
+              { marginBottom: 10 },
             ]}
           >
-            {t('settings')}
+            Farmer Ratings & Reviews ({reviews.length})
           </Text>
-
-          <View
-            style={[
-              styles.settingsCard,
-              isDark && styles.settingsCardDark,
-            ]}
-          >
-            {/* Setting 1: Dark Mode */}
-            <View style={styles.settingItemRow}>
-              <View
-                style={[
-                  styles.settingIconCircle,
-                  isDark && styles.settingIconCircleDark,
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={isDark ? 'weather-night' : 'white-balance-sunny'}
-                  size={18}
-                  color={isDark ? '#8ED697' : '#395E3F'}
-                />
-              </View>
-
-              <View style={styles.settingTextColumn}>
-                <Text
-                  style={[
-                    styles.settingTitle,
-                    isDark && styles.settingTitleDark,
-                  ]}
-                >
-                  {t('darkMode')}
-                </Text>
-                <Text
-                  style={[
-                    styles.settingSubtitle,
-                    isDark && styles.settingSubtitleDark,
-                  ]}
-                >
-                  {isDark ? t('on') : t('off')}
-                </Text>
-              </View>
-
-              <Switch
-                value={isDark}
-                onValueChange={() => toggleDarkMode()}
-                trackColor={{
-                  false: isDark ? '#2E4032' : '#D4CDC0',
-                  true: isDark ? '#467A4D' : '#426340',
-                }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-
-            <View
-              style={[
-                styles.detailsDivider,
-                isDark && styles.detailsDividerDark,
-              ]}
-            />
-
-            {/* Setting 2: Notifications */}
-            <View style={styles.settingItemRow}>
-              <View
-                style={[
-                  styles.settingIconCircle,
-                  isDark && styles.settingIconCircleDark,
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name="bell-outline"
-                  size={18}
-                  color={isDark ? '#8ED697' : '#395E3F'}
-                />
-              </View>
-
-              <View style={styles.settingTextColumn}>
-                <Text
-                  style={[
-                    styles.settingTitle,
-                    isDark && styles.settingTitleDark,
-                  ]}
-                >
-                  {t('notifications')}
-                </Text>
-                <Text
-                  style={[
-                    styles.settingSubtitle,
-                    isDark && styles.settingSubtitleDark,
-                  ]}
-                >
-                  {t('notificationsSubtitle')}
-                </Text>
-              </View>
-
-              <Switch
-                value={profile.notificationsEnabled}
-                onValueChange={(val) =>
-                  updateProfile({ notificationsEnabled: val })
-                }
-                trackColor={{
-                  false: isDark ? '#2E4032' : '#D4CDC0',
-                  true: isDark ? '#467A4D' : '#426340',
-                }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-
-          </View>
-        </View>
-
-        {/* 8. LOG OUT BUTTON */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={handleLogOut}
-          style={[styles.logOutButton, isDark && styles.logOutButtonDark]}
-          accessibilityRole="button"
-          accessibilityLabel="Log out"
-        >
-          <MaterialCommunityIcons
-            name="chevron-left"
-            size={18}
-            color="#C25E28"
-            style={{ marginRight: 2 }}
-          />
-          <Text style={styles.logOutButtonText}>{t('logOut')}</Text>
-        </TouchableOpacity>
-          </>
-        )}
-
-        {activeTab === 'Products' && (
-          <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
-            <Text style={[styles.settingsSectionTitle, isDark && styles.settingsSectionTitleDark]}>
-              {t('products')}
+          {reviews.length === 0 ? (
+            <Text style={[styles.settingSubtitle, isDark && styles.settingSubtitleDark]}>
+              No reviews yet.
             </Text>
-            <View style={styles.detailsRow}>
-              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
-                Listed products
-              </Text>
-              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
-                {profile.productsCount}
-              </Text>
-            </View>
-            <View style={styles.detailsRow}>
-              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
-                Partner farmers
-              </Text>
-              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
-                {profile.farmersCount}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {activeTab === 'Documents' && (
-          <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
-            <Text style={[styles.settingsSectionTitle, isDark && styles.settingsSectionTitleDark]}>
-              {t('tabDocuments')}
-            </Text>
-            <View style={styles.detailsRow}>
-              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
-                Business licence
-              </Text>
-              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
-                {profile.licence || 'Not provided'}
-              </Text>
-            </View>
-            <View style={styles.detailsRow}>
-              <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
-                Verification
-              </Text>
-              <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
-                {profile.isVerified ? 'Verified' : !request ? 'Loading...' :
-                  request.status === 'pending' ? 'Pending' :
-                  request.status === 'more_info_needed' ? 'More information needed' :
-                  request.status === 'rejected' ? 'Rejected' :
-                  request.status === 'unavailable' ? 'Unavailable' : 'Not verified'}
-              </Text>
-            </View>
-            {!profile.isVerified && request && request.status !== 'unavailable' && request.status !== 'pending' && (
-              <>
-                {request.reviewer_notes && request.status !== 'approved' && (
-                  <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>{request.reviewer_notes}</Text>
+          ) : (
+            reviews.map((rev, idx) => (
+              <React.Fragment key={rev.id}>
+                {idx > 0 && (
+                  <View style={[styles.detailsDivider, isDark && styles.detailsDividerDark]} />
                 )}
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  disabled={submitting}
-                  onPress={submitVerification}
-                  style={{ backgroundColor: '#275739', padding: 14, borderRadius: 12, marginTop: 12 }}>
-                  <Text style={{ textAlign: 'center', color: 'white', fontWeight: '600' }}>
-                    {submitting ? 'Submitting...' : 'Request verification'}
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
+                <View style={{ paddingVertical: 8 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 4,
+                    }}
+                  >
+                    <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+                      {rev.reviewerName} ({rev.reviewerRole})
+                    </Text>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#D97706' }}>
+                      ★ {rev.rating.toFixed(1)}
+                    </Text>
+                  </View>
+                  {rev.reviewText ? (
+                    <Text style={[styles.settingSubtitle, isDark && styles.settingSubtitleDark]}>
+                      {rev.reviewText}
+                    </Text>
+                  ) : null}
+                </View>
+              </React.Fragment>
+            ))
+          )}
+        </View>
+        <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
+          <Text style={[styles.settingsSectionTitle, isDark && styles.settingsSectionTitleDark]}>
+            {t('tabDocuments')}
+          </Text>
+          <View style={styles.detailsRow}>
+            <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+              Business licence
+            </Text>
+            <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+              {profile.licence || 'Not provided'}
+            </Text>
           </View>
-        )}
-      </ScrollView>
+          <View style={styles.detailsRow}>
+            <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>
+              Verification
+            </Text>
+            <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
+              {profile.isVerified ? 'Verified' : !request ? 'Loading...' :
+                request.status === 'pending' ? 'Pending' :
+                request.status === 'more_info_needed' ? 'More information needed' :
+                request.status === 'rejected' ? 'Rejected' :
+                request.status === 'unavailable' ? 'Unavailable' : 'Not verified'}
+            </Text>
+          </View>
+          {!profile.isVerified && request && request.status !== 'unavailable' && request.status !== 'pending' && (
+            <>
+              {request.reviewer_notes && request.status !== 'approved' && (
+                <Text style={[styles.detailsLabel, isDark && styles.detailsLabelDark]}>{request.reviewer_notes}</Text>
+              )}
+              <TouchableOpacity
+                accessibilityRole="button"
+                disabled={submitting}
+                onPress={submitVerification}
+                style={{ backgroundColor: '#275739', padding: 14, borderRadius: 12, marginTop: 12 }}>
+                <Text style={{ textAlign: 'center', color: 'white', fontWeight: '600' }}>
+                  {submitting ? 'Submitting...' : 'Request verification'}
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      </ProfileOverview>
 
       {/* EDIT PROFILE MODAL */}
       <Modal
@@ -1610,270 +1096,17 @@ const styles = StyleSheet.create({
   safeAreaDark: {
     backgroundColor: '#0E1710',
   },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 130, // Clearance for bottom navigation tab bar
-  },
-
-  /* HEADER */
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  backCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E8E4DA',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1.5 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  backCircleDark: {
-    backgroundColor: '#16271A',
-    borderColor: '#263D2B',
-  },
-  titleBlock: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTagline: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#556E58',
-    letterSpacing: 0.2,
-    marginBottom: 2,
-  },
-  headerTaglineDark: {
-    color: '#9CB39F',
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    fontFamily: serifFont,
-    color: '#16351E',
-    letterSpacing: -0.3,
-  },
-  headerTitleDark: {
-    color: '#E5EFE7',
-  },
-  headingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  headingMyText: {
-    fontSize: 26,
-    fontWeight: '700',
-    fontFamily: serifFont,
-    color: '#1C3723',
-    letterSpacing: -0.3,
-  },
-  headingMyTextDark: {
-    color: '#F0F5F1',
-  },
-  headingHighlight: {
-    backgroundColor: '#D7E5D4',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
-  },
-  headingHighlightDark: {
-    backgroundColor: '#26442C',
-  },
-  headingProfileText: {
-    fontSize: 26,
-    fontWeight: '700',
-    fontFamily: serifFont,
-    color: '#1C3723',
-    letterSpacing: -0.3,
-  },
-  headingProfileTextDark: {
-    color: '#D4E8D7',
-  },
-  editButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1C3723',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 18,
-    shadowColor: '#1C3723',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  editButtonDark: {
-    backgroundColor: '#264B30',
-  },
-  editButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-
-  /* HERO PROFILE CARD */
-  heroProfileCard: {
-    borderRadius: 26,
-    overflow: 'hidden',
-    position: 'relative',
-    marginBottom: 16,
-    backgroundColor: '#1C3723',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 10,
-    elevation: 5,
-  },
-  heroCardImage: {
-    width: '100%',
-    height: '100%',
-    position: 'absolute',
-  },
-  gradientOverlay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
-    bottom: 0,
-  },
-  heroCardContent: {
-    padding: 16,
-    zIndex: 2,
-  },
-  executiveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatarWrapper: {
-    position: 'relative',
-    width: 68,
-    height: 68,
-  },
-  avatarImage: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#EAE5D9',
-  },
-  verifiedBadge: {
-    position: 'absolute',
-    bottom: -3,
-    right: -3,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#E6821E', // Orange verified badge from Figma
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  companyInfoColumn: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  verifiedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-    alignSelf: 'flex-start',
-    marginBottom: 4,
-  },
-  verifiedPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#395E3F',
-  },
-  companyNameText: {
-    fontSize: 23,
-    fontWeight: '700',
-    fontFamily: serifFont,
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
-  },
   locationTagRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 2,
   },
-  districtText: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.85)',
-  },
-  partnerTagText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#F3E3B6', // Warm golden cream
-  },
-  bioText: {
-    fontSize: 12.5,
-    color: 'rgba(255, 255, 255, 0.9)',
-    lineHeight: 18,
-    marginTop: 12,
-    marginBottom: 14,
-  },
-  glassStatsBar: {
-    backgroundColor: 'rgba(20, 38, 24, 0.72)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    borderRadius: 18,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  statColumn: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  statIcon: {
-    marginBottom: 2,
-  },
-  statNumber: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: serifFont,
-  },
-  statLabel: {
-    fontSize: 10.5,
-    color: 'rgba(255, 255, 255, 0.78)',
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  statDivider: {
-    width: 1,
-    height: 26,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-  },
-
   /* DEEP FOREST GREEN LOCATION CARD */
   locationCard: {
     position: 'relative',
     overflow: 'hidden',
     backgroundColor: '#1B3220', // Forest dark matching Buyer profile
     borderRadius: 24,
-    marginBottom: 16,
     paddingHorizontal: 18,
     paddingVertical: 18,
     flexDirection: 'row',
@@ -1993,57 +1226,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: 0.4,
   },
-
-  /* TABS ROW */
-  tabsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-  },
-  tabPill: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabPillActive: {
-    backgroundColor: '#426340', // Rich moss green
-    shadowColor: '#426340',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  tabPillActiveDark: {
-    backgroundColor: '#4D754B',
-  },
-  tabPillInactive: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DFD8CC',
-  },
-  tabPillInactiveDark: {
-    backgroundColor: '#16271A',
-    borderWidth: 1,
-    borderColor: '#263D2B',
-  },
-  tabPillText: {
-    fontSize: 13.5,
-  },
-  tabPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  tabPillTextInactive: {
-    color: '#344C36',
-    fontWeight: '500',
-  },
-  tabPillTextInactiveDark: {
-    color: '#A2B9A5',
-    fontWeight: '500',
-  },
-
   /* DETAILS CARD */
   detailsCard: {
     backgroundColor: '#FFFFFF',
@@ -2067,18 +1249,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 6,
   },
-  detailsIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#E6EFE4',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  detailsIconCircleDark: {
-    backgroundColor: '#203925',
-  },
   detailsLabel: {
     fontSize: 13,
     color: '#718573',
@@ -2092,12 +1262,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#1C3723',
   },
-  emailValue: {
-    flex: 1,
-    minWidth: 0,
-    marginLeft: 8,
-    textAlign: 'right',
-  },
   detailsValueDark: {
     color: '#F0F5F1',
   },
@@ -2108,13 +1272,6 @@ const styles = StyleSheet.create({
   },
   detailsDividerDark: {
     backgroundColor: '#223826',
-  },
-
-  /* MODAL LOCATION CONTROLS */
-  gpsRefreshRow: {
-    alignItems: 'flex-end',
-    marginTop: -8,
-    marginBottom: 10,
   },
   modalSectionHeaderRow: {
     flexDirection: 'row',
@@ -2217,11 +1374,6 @@ const styles = StyleSheet.create({
   modalMapCoordsValDark: {
     color: '#F0F5F1',
   },
-
-  /* SETTINGS SECTION */
-  settingsSection: {
-    marginBottom: 20,
-  },
   settingsSectionTitle: {
     fontSize: 13.5,
     fontWeight: '700',
@@ -2232,52 +1384,6 @@ const styles = StyleSheet.create({
   settingsSectionTitleDark: {
     color: '#95AB98',
   },
-  settingsCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: '#ECE6DC',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 2,
-  },
-  settingsCardDark: {
-    backgroundColor: '#16271A',
-    borderColor: '#263D2B',
-  },
-  settingItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  settingIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#E6EFE4',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  settingIconCircleDark: {
-    backgroundColor: '#203925',
-  },
-  settingTextColumn: {
-    flex: 1,
-  },
-  settingTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1C3723',
-    marginBottom: 1,
-  },
-  settingTitleDark: {
-    color: '#F0F5F1',
-  },
   settingSubtitle: {
     fontSize: 12,
     color: '#718573',
@@ -2285,196 +1391,6 @@ const styles = StyleSheet.create({
   settingSubtitleDark: {
     color: '#8EA491',
   },
-  languagePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F5F2EA',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    gap: 4,
-  },
-  languagePillDark: {
-    backgroundColor: '#1D2E21',
-  },
-  languagePillText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#1C3723',
-  },
-  languagePillTextDark: {
-    color: '#E5EFE7',
-  },
-
-  /* LOG OUT BUTTON */
-  logOutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#FAF5EE',
-    borderWidth: 1,
-    borderColor: '#E8C5A8',
-    marginBottom: 120, // Clearance for tab bar
-  },
-  logOutButtonDark: {
-    backgroundColor: '#221815',
-    borderColor: '#59352A',
-  },
-  logOutButtonText: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#C25E28',
-  },
-
-  /* LANGUAGE MODAL */
-  languageModalOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-  },
-  languageModalBackdrop: {
-    flex: 1,
-  },
-  languageModalSheet: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 36,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 8,
-  },
-  languageModalSheetDark: {
-    backgroundColor: '#142417',
-  },
-  sheetHandle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#DDD6C8',
-    alignSelf: 'center',
-    marginBottom: 16,
-  },
-  sheetHandleDark: {
-    backgroundColor: '#2F4834',
-  },
-  languageModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 18,
-  },
-  languageModalTitle: {
-    fontSize: 19,
-    fontWeight: '700',
-    fontFamily: serifFont,
-    color: '#1C3723',
-    marginBottom: 2,
-  },
-  languageModalTitleDark: {
-    color: '#F0F5F1',
-  },
-  languageModalSubtitle: {
-    fontSize: 13,
-    color: '#718573',
-  },
-  languageModalSubtitleDark: {
-    color: '#8EA491',
-  },
-  languageOptionsList: {
-    gap: 10,
-  },
-  languageOptionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F7F5EE',
-    borderRadius: 18,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderWidth: 1.5,
-    borderColor: '#E8E3D7',
-  },
-  languageOptionRowDark: {
-    backgroundColor: '#182A1C',
-    borderColor: '#263E2B',
-  },
-  languageOptionRowSelected: {
-    borderColor: '#1C3723',
-    backgroundColor: '#EEF4EC',
-  },
-  languageOptionRowSelectedDark: {
-    borderColor: '#4ADE80',
-    backgroundColor: '#1D3523',
-  },
-  languageOptionLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  languageFlagCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#E6EFE4',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  languageFlagCircleDark: {
-    backgroundColor: '#223826',
-  },
-  languageCodeBadge: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#284E2F',
-    letterSpacing: 0.5,
-  },
-  languageOptionName: {
-    fontSize: 15.5,
-    fontWeight: '600',
-    color: '#1C3723',
-    marginBottom: 1,
-  },
-  languageOptionNameDark: {
-    color: '#F0F5F1',
-  },
-  languageOptionNameSelected: {
-    fontWeight: '700',
-  },
-  languageOptionNative: {
-    fontSize: 12.5,
-    color: '#718573',
-  },
-  languageOptionNativeDark: {
-    color: '#8EA491',
-  },
-  checkCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#1C3723',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkCircleDark: {
-    backgroundColor: '#2F683A',
-  },
-  emptyCheckCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#C7C0B2',
-  },
-  emptyCheckCircleDark: {
-    borderColor: '#3B5740',
-  },
-
   /* MODAL */
   modalSafeArea: {
     flex: 1,
@@ -2561,26 +1477,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
-  },
-  avatarPlaceholder: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#1E3E26',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarPlaceholderDark: {
-    backgroundColor: '#142E1B',
-    borderColor: '#4ADE80',
-  },
-  avatarInitials: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: serifFont,
   },
   modalAvatarSection: {
     alignItems: 'center',

@@ -1,3 +1,4 @@
+import { validateProfileInputs } from '@/utils/profileValidation';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import React, { useState } from 'react';
@@ -113,10 +114,14 @@ export const FarmerEditProfileModal: React.FC<FarmerEditProfileModalProps> = ({
   };
 
   const handleSave = () => {
-    if (!fullName.trim()) {
-      Alert.alert('Validation Error', 'Full Name is required.');
+    const validationError = validateProfileInputs({
+      fullName, farmName, farmSize, phone, email, district, province, address, bio,
+    }, 'fullName');
+    if (validationError) {
+      Alert.alert('Check profile details', validationError);
       return;
     }
+
     onSave(
       {
         full_name: fullName.trim(),

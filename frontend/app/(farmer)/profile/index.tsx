@@ -1,23 +1,19 @@
+import { ProfileOverview } from '@/components/ProfileOverview';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   Image,
-  ImageBackground,
-  Switch,
-  ActivityIndicator,
   Platform,
-  RefreshControl,
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 
 import { useFarmerProfile } from '../../../src/store/farmerProfileStore';
 import { useCropsStore } from '../../../src/store/cropStore';
@@ -34,14 +30,12 @@ import {
   UserRatingItem,
 } from '../../../src/services/ratings.service';
 
-type ProfileTab = 'about' | 'products' | 'reviews' | 'documents';
 
 export default function FarmerProfileScreen() {
   const { profile, settings, isRefreshing, refresh, updateProfile, updateSettings } = useFarmerProfile();
   const { fields: crops } = useCropsStore();
   const [darkMode, setDarkMode] = useDarkMode();
 
-  const [activeTab] = useState<ProfileTab>('about');
   const [reviews, setReviews] = useState<UserRatingItem[]>([]);
   const [liveRating, setLiveRating] = useState<number>(profile.rating ?? 0);
   const [isLocating, setIsLocating] = useState(false);
@@ -251,397 +245,168 @@ export default function FarmerProfileScreen() {
     <SafeAreaView style={[styles.safeArea, darkMode && styles.safeAreaDark]} edges={['top', 'left', 'right']}>
       <StatusBar style={darkMode ? 'light' : 'dark'} />
 
-      {/* 1. Header Navigation Bar */}
-      <View style={styles.headerBar}>
-        <TouchableOpacity
-          style={[styles.backCircleBtn, darkMode && styles.backCircleBtnDark]}
-          onPress={() => router.back()}
-          activeOpacity={0.7}
-          accessibilityLabel="Go back"
-        >
-          <Feather name="chevron-left" size={22} color={darkMode ? '#E5EFE7' : '#16351E'} />
-        </TouchableOpacity>
-
-        <View style={styles.headerTitles}>
-          <Text style={[styles.headerSubtitle, darkMode && styles.headerSubtitleDark]}>Your account</Text>
-          <Text style={[styles.headerTitle, darkMode && styles.headerTitleDark]}>My Profile</Text>
-        </View>
-
-        {/* Edit Profile Pill Button matching screenshot */}
-        <TouchableOpacity
-          style={styles.editBtn}
-          onPress={() => setEditModalVisible(true)}
-          activeOpacity={0.85}
-        >
-          <Feather name="edit-3" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
-          <Text style={styles.editBtnText}>Edit</Text>
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={refresh}
-            tintColor={darkMode ? '#84C98E' : '#24542B'}
-            colors={['#24542B']}
-          />
-        }
-      >
-        {/* 2. Hero Profile Card with Lush Farm Background */}
-        <ImageBackground
-          source={{ uri: bgImageUri }}
-          style={styles.heroBackground}
-          imageStyle={{ borderRadius: 24 }}
-        >
-          {/* Semi-transparent rich dark overlay */}
-          <View style={styles.heroOverlay} />
-
-          <View style={styles.heroContent}>
-            <View style={styles.heroTopRow}>
-              <View style={styles.avatarContainer}>
-                <Image
-                  source={{ uri: profile.avatarUrl }}
-                  style={styles.heroAvatar}
-                />
+      <ProfileOverview
+        dark={darkMode}
+        refreshing={isRefreshing}
+        onRefresh={refresh}
+        onEdit={() => setEditModalVisible(true)}
+        name={profile.fullName}
+        avatar={profile.avatarUrl ? { uri: profile.avatarUrl } : undefined}
+        background={{ uri: bgImageUri }}
+        role="Farmer"
+        verified={profile.isVerified}
+        subtitle={[profile.location?.trim(), 'Delivery available'].filter(Boolean).join(' • ')}
+        bio={profile.bio}
+        stats={[
+          { icon: 'sprout', label: 'Crops', value: crops.length || profile.cropsCount },
+          { icon: 'basket', label: 'Orders', value: profile.ordersCount },
+          { icon: 'star-outline', label: 'Rating', value: formatRatingScore(reviews.length > 0 ? liveRating : profile.rating) },
+        ]}
+        details={[
+          { icon: 'phone-outline', label: 'Phone', value: profile.phone },
+          { icon: 'email-outline', label: 'Email', value: profile.email },
+          { icon: 'chart-bar', label: 'Farm', value: `${profile.farmName || 'Greenhouse'} • ${profile.farmSize}` },
+          { icon: 'shield-check-outline', label: 'Registration', value: profile.registrationNo },
+        ]}
+        locating={isLocating || isSavingProfile}
+        notifications={settings.notifications}
+        onDarkMode={handleToggleDarkMode}
+        onNotifications={handleToggleNotifications}
+        onLogout={handleLogout}
+        onLocate={handleUpdateGpsLocation}
+        location={
+          <TouchableOpacity
+            activeOpacity={0.9}
+            onPress={() => {
+              const coords = profile.coordinates?.trim();
+              const query = coords
+                ? coords.replace(/[°NE]/g, '').replace(/\s+/g, '')
+                : encodeURIComponent(
+                    profile.district || (profile as any).farm_location || profile.province || 'Sri Lanka'
+                  );
+              Linking.openURL(`https://maps.google.com/?q=${query}`);
+            }}
+            style={[styles.locationCard, darkMode && styles.locationCardDark]}
+          >
+            <View style={styles.locationLeft}>
+              <View style={styles.locationHeaderRow}>
+                <Ionicons name="location-outline" size={14} color="#A7CCA9" style={{ marginRight: 4 }} />
+                <Text style={styles.locationHeaderLabel}>REAL LOCATION</Text>
               </View>
-
-              <View style={styles.heroInfoCol}>
-
-                <Text style={styles.farmerNameText} numberOfLines={1}>
-                  {profile.fullName}
-                </Text>
-
-                <View style={styles.locationDeliveryRow}>
-                  {profile.location?.trim() ? (
-                    <>
-                      <Ionicons name="location-sharp" size={12} color="#E8AF30" style={{ marginRight: 2 }} />
-                      <Text style={styles.locationText}>{profile.location.trim()}</Text>
-                      <Text style={styles.deliveryDot}> • </Text>
-                    </>
-                  ) : null}
-                  <Text style={styles.deliveryText}>Delivery available</Text>
-                </View>
-              </View>
+              <Text style={styles.locationDistrictTitle}>
+                {[profile.district, profile.province].filter((s) => s && s.trim()).join(', ') ||
+                  (profile as any).farm_location ||
+                  'No location added'}
+              </Text>
+              <Text style={styles.locationProvinceTitle}>
+                {profile.farmName || 'Verified Organic Farm'}
+              </Text>
+              {profile.coordinates?.trim() ? (
+                <Text style={styles.locationCoordsText}>{profile.coordinates.trim()}</Text>
+              ) : null}
+              <Text style={{ color: '#A7CCA9', fontSize: 12, fontWeight: '600', marginTop: 8 }}>
+                Open in Maps ›
+              </Text>
             </View>
-
-            {/* Bio text */}
-            <Text style={styles.bioText}>
-              {profile.bio}
-            </Text>
-
-            {/* Bottom 3-Column Stats Panel */}
-            <View style={styles.heroStatsPanel}>
-              <View style={styles.heroStatItem}>
-                <MaterialCommunityIcons name="sprout" size={16} color="#DCEEE0" style={styles.statIcon} />
-                <Text style={styles.heroStatValue}>{crops.length || profile.cropsCount}</Text>
-                <Text style={styles.heroStatLabel}>Crops</Text>
-              </View>
-
-              <View style={styles.heroStatDivider} />
-
-              <View style={styles.heroStatItem}>
-                <MaterialCommunityIcons name="basket" size={16} color="#DCEEE0" style={styles.statIcon} />
-                <Text style={styles.heroStatValue}>{profile.ordersCount}</Text>
-                <Text style={styles.heroStatLabel}>Orders</Text>
-              </View>
-
-              <View style={styles.heroStatDivider} />
-
-              <View style={styles.heroStatItem}>
-                <Ionicons name="sunny-outline" size={16} color="#DCEEE0" style={styles.statIcon} />
-                <Text style={styles.heroStatValue}>
-                  {formatRatingScore(reviews.length > 0 ? liveRating : profile.rating)}
-                </Text>
-                <Text style={styles.heroStatLabel}>Rating</Text>
-              </View>
-            </View>
-          </View>
-        </ImageBackground>
-
-        {/* 5. TAB CONTENT */}
-        {activeTab === 'about' && (
-          <View style={styles.tabContentContainer}>
-            {/* Card 1: Contact, Farm & Registration Details */}
-            <View style={[styles.infoCard, darkMode && styles.infoCardDark]}>
-              {/* Phone */}
-              <View style={styles.infoItemRow}>
-                <View style={[styles.infoIconCircle, darkMode && styles.infoIconCircleDark]}>
-                  <Ionicons name="chatbubble-ellipses-outline" size={17} color={darkMode ? '#4ADE80' : '#26542D'} />
-                </View>
-                <Text style={[styles.infoItemLabel, darkMode && styles.infoItemLabelDark]}>Phone</Text>
-                <Text style={[styles.infoItemValue, darkMode && styles.infoItemValueDark]}>{profile.phone}</Text>
-              </View>
-
-              <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-
-              {/* Email */}
-              <View style={styles.infoItemRow}>
-                <View style={[styles.infoIconCircle, darkMode && styles.infoIconCircleDark]}>
-                  <Ionicons name="mail-outline" size={17} color={darkMode ? '#4ADE80' : '#26542D'} />
-                </View>
-                <Text style={[styles.infoItemLabel, darkMode && styles.infoItemLabelDark]}>Email</Text>
-                <Text style={[styles.infoItemValue, darkMode && styles.infoItemValueDark]} numberOfLines={1}>{profile.email}</Text>
-              </View>
-
-              <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-
-              {/* Farm */}
-              <View style={styles.infoItemRow}>
-                <View style={[styles.infoIconCircle, darkMode && styles.infoIconCircleDark]}>
-                  <MaterialCommunityIcons name="chart-bar" size={17} color={darkMode ? '#4ADE80' : '#26542D'} />
-                </View>
-                <Text style={[styles.infoItemLabel, darkMode && styles.infoItemLabelDark]}>Farm</Text>
-                <Text style={[styles.infoItemValue, darkMode && styles.infoItemValueDark]}>{profile.farmName ? `${profile.farmName} • ${profile.farmSize}` : `Greenhouse • ${profile.farmSize}`}</Text>
-              </View>
-
-              <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-
-              {/* Registration */}
-              <View style={styles.infoItemRow}>
-                <View style={[styles.infoIconCircle, darkMode && styles.infoIconCircleDark]}>
-                  <MaterialCommunityIcons name="shield-check-outline" size={17} color={darkMode ? '#4ADE80' : '#26542D'} />
-                </View>
-                <Text style={[styles.infoItemLabel, darkMode && styles.infoItemLabelDark]}>Registration</Text>
-                <Text style={[styles.infoItemValue, darkMode && styles.infoItemValueDark]}>{profile.registrationNo}</Text>
-              </View>
-            </View>
-
-            {/* Card 2: Location Card (Dark Forest Green) */}
-            <TouchableOpacity
-              activeOpacity={0.9}
-              onPress={() => {
-                const coords = profile.coordinates?.trim();
-                const query = coords
-                  ? coords.replace(/[°NE]/g, '').replace(/\s+/g, '')
-                  : encodeURIComponent(
-                      profile.district || (profile as any).farm_location || profile.province || 'Sri Lanka'
-                    );
-                Linking.openURL(`https://maps.google.com/?q=${query}`);
+            <View
+              style={{
+                width: 96,
+                height: 96,
+                borderRadius: 16,
+                backgroundColor: '#0E2414',
+                borderWidth: 1,
+                borderColor: 'rgba(167,204,169,0.25)',
+                justifyContent: 'center',
+                alignItems: 'center',
               }}
-              style={[styles.locationCard, darkMode && styles.locationCardDark]}
             >
-              <View style={styles.locationLeft}>
-                <View style={styles.locationHeaderRow}>
-                  <Ionicons name="location-outline" size={14} color="#A7CCA9" style={{ marginRight: 4 }} />
-                  <Text style={styles.locationHeaderLabel}>REAL LOCATION</Text>
-                </View>
-                <Text style={styles.locationDistrictTitle}>
-                  {[profile.district, profile.province].filter((s) => s && s.trim()).join(', ') ||
-                    (profile as any).farm_location ||
-                    'No location added'}
-                </Text>
-                <Text style={styles.locationProvinceTitle}>
-                  {profile.farmName || 'Verified Organic Farm'}
-                </Text>
-                {profile.coordinates?.trim() ? (
-                  <Text style={styles.locationCoordsText}>{profile.coordinates.trim()}</Text>
-                ) : null}
-                <Text style={{ color: '#A7CCA9', fontSize: 12, fontWeight: '600', marginTop: 8 }}>
-                  Open in Maps ›
-                </Text>
-              </View>
               <View
                 style={{
-                  width: 96,
-                  height: 96,
-                  borderRadius: 16,
-                  backgroundColor: '#0E2414',
-                  borderWidth: 1,
-                  borderColor: 'rgba(167,204,169,0.25)',
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: 'rgba(249,115,22,0.18)',
                   justifyContent: 'center',
                   alignItems: 'center',
                 }}
               >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor: 'rgba(249,115,22,0.18)',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                  }}
-                >
-                  <Ionicons name="location" size={20} color="#F97316" />
-                </View>
-                <View
-                  style={{
-                    position: 'absolute',
-                    bottom: 8,
-                    right: 8,
-                    backgroundColor: 'rgba(0,0,0,0.6)',
-                    paddingHorizontal: 6,
-                    paddingVertical: 2,
-                    borderRadius: 6,
-                  }}
-                >
-                  <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '700' }}>MAP</Text>
-                </View>
+                <Ionicons name="location" size={20} color="#F97316" />
               </View>
-            </TouchableOpacity>
-
-              {/* Graphic Radar Circle with Orange Pin dot */}
-            {/* Card 3: Settings Section */}
-            <View style={styles.settingsSection}>
-              <Text style={[styles.settingsSectionTitle, darkMode && styles.settingsSectionTitleDark]}>Settings</Text>
-
-              <View style={[styles.settingsCard, darkMode && styles.settingsCardDark]}>
-                {/* Dark Mode */}
-                <View style={styles.settingsItemRow}>
-                  <View style={[styles.settingsIconCircle, darkMode && styles.settingsIconCircleDark]}>
-                    <Ionicons name="sunny-outline" size={18} color={darkMode ? '#4ADE80' : '#26542D'} />
-                  </View>
-                  <View style={styles.settingsTextCol}>
-                    <Text style={[styles.settingsItemTitle, darkMode && styles.settingsItemTitleDark]}>Dark mode</Text>
-                    <Text style={[styles.settingsItemSub, darkMode && styles.settingsItemSubDark]}>{darkMode ? 'On' : 'Off'}</Text>
-                  </View>
-                  <Switch
-                    value={darkMode}
-                    onValueChange={handleToggleDarkMode}
-                    trackColor={{ false: darkMode ? '#283D2C' : '#E2E6E2', true: '#2E7D32' }}
-                    thumbColor="#FFFFFF"
-                  />
-                </View>
-
-                <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-
-                {/* Notifications */}
-                <View style={styles.settingsItemRow}>
-                  <View style={[styles.settingsIconCircle, darkMode && styles.settingsIconCircleDark]}>
-                    <Ionicons name="notifications-outline" size={18} color={darkMode ? '#4ADE80' : '#26542D'} />
-                  </View>
-                  <View style={styles.settingsTextCol}>
-                    <Text style={[styles.settingsItemTitle, darkMode && styles.settingsItemTitleDark]}>Notifications</Text>
-                    <Text style={[styles.settingsItemSub, darkMode && styles.settingsItemSubDark]}>Orders, contracts & alerts</Text>
-                  </View>
-                  <Switch
-                    value={settings.notifications}
-                    onValueChange={handleToggleNotifications}
-                    trackColor={{ false: darkMode ? '#283D2C' : '#E2E6E2', true: '#2E7D32' }}
-                    thumbColor="#FFFFFF"
-                  />
-                </View>
-
+              <View
+                style={{
+                  position: 'absolute',
+                  bottom: 8,
+                  right: 8,
+                  backgroundColor: 'rgba(0,0,0,0.6)',
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                  borderRadius: 6,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '700' }}>MAP</Text>
               </View>
             </View>
-
-            {/* Card 4: Log Out Pill Button */}
-            <TouchableOpacity
-              style={[styles.logoutBtn, darkMode && styles.logoutBtnDark]}
-              onPress={handleLogout}
-              activeOpacity={0.8}
-            >
-              <Feather name="chevron-left" size={16} color="#DC6826" style={{ marginRight: 4 }} />
-              <Text style={styles.logoutBtnText}>Log out</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Tab Content: Products */}
-        {activeTab === 'products' && (
-          <View style={styles.tabContentContainer}>
-            <View style={[styles.infoCard, darkMode && styles.infoCardDark]}>
-              <Text style={[styles.tabSectionTitle, darkMode && styles.tabSectionTitleDark]}>Registered Organic Crops</Text>
-              {crops.length === 0 ? (
-                <Text style={[styles.emptyTabText, darkMode && styles.emptyTabTextDark]}>No registered crops yet.</Text>
-              ) : (
-                crops.map((crop) => (
-                  <TouchableOpacity
-                    key={crop.id}
-                    style={[styles.productCropRow, darkMode && styles.productCropRowDark]}
-                    onPress={() => router.push({ pathname: '/harvests/[id]', params: { id: crop.id } } as any)}
-                    activeOpacity={0.8}
-                  >
-                    <Image source={{ uri: crop.imageUrl || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=500&auto=format&fit=crop&q=80' }} style={styles.cropThumb} />
-                    <View style={styles.cropTextCol}>
-                      <Text style={[styles.cropTitleText, darkMode && styles.cropTitleTextDark]}>{crop.cropName}</Text>
-                      <Text style={[styles.cropSubText, darkMode && styles.cropSubTextDark]}>{crop.name} • {crop.areaAcres} acres</Text>
-                      <Text style={[styles.cropStageText, darkMode && styles.cropStageTextDark]}>Stage: {crop.stageName}</Text>
-                    </View>
-                    <Feather name="chevron-right" size={18} color={darkMode ? '#7E9E84' : '#7E9382'} />
-                  </TouchableOpacity>
-                ))
-              )}
-            </View>
-          </View>
-        )}
-
-        {/* Tab Content: Reviews */}
-        {activeTab === 'reviews' && (
-          <View style={styles.tabContentContainer}>
-            <View style={[styles.infoCard, darkMode && styles.infoCardDark]}>
-              <Text style={[styles.tabSectionTitle, darkMode && styles.tabSectionTitleDark]}>
-                Partner Ratings & Reviews ({reviews.length})
-              </Text>
-              {reviews.length === 0 ? (
-                <Text style={[styles.emptyTabText, darkMode && styles.emptyTabTextDark]}>
-                  No reviews yet.
-                </Text>
-              ) : (
-                reviews.map((rev, idx) => (
-                  <React.Fragment key={rev.id}>
-                    {idx > 0 && (
-                      <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-                    )}
-                    <View style={styles.reviewItem}>
-                      <View style={styles.reviewHeader}>
-                        <Text style={[styles.reviewerName, darkMode && styles.reviewerNameDark]}>
-                          {rev.reviewerName} ({rev.reviewerRole})
-                        </Text>
-                        <Text style={styles.reviewRating}>⭐ {rev.rating.toFixed(1)}</Text>
-                      </View>
-                      {rev.reviewText ? (
-                        <Text style={[styles.reviewBody, darkMode && styles.reviewBodyDark]}>
-                          {rev.reviewText}
-                        </Text>
-                      ) : null}
-                      <Text style={[styles.reviewDate, darkMode && styles.reviewDateDark]}>
-                        {new Date(rev.updatedAt || rev.createdAt).toLocaleDateString()}
-                      </Text>
-                    </View>
-                  </React.Fragment>
-                ))
-              )}
-            </View>
-          </View>
-        )}
-
-        {/* Tab Content: Documents */}
-        {activeTab === 'documents' && (
-          <View style={styles.tabContentContainer}>
-            <View style={[styles.infoCard, darkMode && styles.infoCardDark]}>
-              <Text style={[styles.tabSectionTitle, darkMode && styles.tabSectionTitleDark]}>Certifications & Verified Credentials</Text>
-              <View style={styles.docRow}>
-                <MaterialCommunityIcons name="certificate-outline" size={24} color={darkMode ? '#4ADE80' : '#26542D'} style={{ marginRight: 12 }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.docTitle, darkMode && styles.docTitleDark]}>Organic Crop Production Certificate</Text>
-                  <Text style={[styles.docSub, darkMode && styles.docSubDark]}>Ref: SL-ORG-2026-904 • Verified</Text>
+          </TouchableOpacity>
+        }
+      >
+        <View style={[styles.infoCard, darkMode && styles.infoCardDark]}>
+          <Text style={[styles.tabSectionTitle, darkMode && styles.tabSectionTitleDark]}>Registered Crops</Text>
+          {crops.length === 0 ? (
+            <Text style={[styles.emptyTabText, darkMode && styles.emptyTabTextDark]}>No registered crops yet.</Text>
+          ) : (
+            crops.map((crop) => (
+              <TouchableOpacity
+                key={crop.id}
+                style={[styles.productCropRow, darkMode && styles.productCropRowDark]}
+                onPress={() => router.push({ pathname: '/harvests/[id]', params: { id: crop.id } } as any)}
+                activeOpacity={0.8}
+              >
+                <Image source={{ uri: crop.imageUrl || 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=500&auto=format&fit=crop&q=80' }} style={styles.cropThumb} />
+                <View style={styles.cropTextCol}>
+                  <Text style={[styles.cropTitleText, darkMode && styles.cropTitleTextDark]}>{crop.cropName}</Text>
+                  <Text style={[styles.cropSubText, darkMode && styles.cropSubTextDark]}>{crop.name} • {crop.areaAcres} acres</Text>
+                  <Text style={[styles.cropStageText, darkMode && styles.cropStageTextDark]}>Stage: {crop.stageName}</Text>
                 </View>
-                <View style={[styles.verifiedTag, darkMode && styles.verifiedTagDark]}>
-                  <Text style={[styles.verifiedTagText, darkMode && styles.verifiedTagTextDark]}>Active</Text>
+                <Feather name="chevron-right" size={18} color={darkMode ? '#7E9E84' : '#7E9382'} />
+              </TouchableOpacity>
+            ))
+          )}
+        </View>
+        <View style={[styles.infoCard, darkMode && styles.infoCardDark]}>
+          <Text style={[styles.tabSectionTitle, darkMode && styles.tabSectionTitleDark]}>
+            Partner Ratings & Reviews ({reviews.length})
+          </Text>
+          {reviews.length === 0 ? (
+            <Text style={[styles.emptyTabText, darkMode && styles.emptyTabTextDark]}>
+              No reviews yet.
+            </Text>
+          ) : (
+            reviews.map((rev, idx) => (
+              <React.Fragment key={rev.id}>
+                {idx > 0 && (
+                  <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
+                )}
+                <View style={styles.reviewItem}>
+                  <View style={styles.reviewHeader}>
+                    <Text style={[styles.reviewerName, darkMode && styles.reviewerNameDark]}>
+                      {rev.reviewerName} ({rev.reviewerRole})
+                    </Text>
+                    <Text style={styles.reviewRating}>⭐ {rev.rating.toFixed(1)}</Text>
+                  </View>
+                  {rev.reviewText ? (
+                    <Text style={[styles.reviewBody, darkMode && styles.reviewBodyDark]}>
+                      {rev.reviewText}
+                    </Text>
+                  ) : null}
+                  <Text style={[styles.reviewDate, darkMode && styles.reviewDateDark]}>
+                    {new Date(rev.updatedAt || rev.createdAt).toLocaleDateString()}
+                  </Text>
                 </View>
-              </View>
-
-              <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-
-              <View style={styles.docRow}>
-                <MaterialCommunityIcons name="file-check-outline" size={24} color={darkMode ? '#4ADE80' : '#26542D'} style={{ marginRight: 12 }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.docTitle, darkMode && styles.docTitleDark]}>TraceRoot Farmer Registration</Text>
-                  <Text style={[styles.docSub, darkMode && styles.docSubDark]}>No: {profile.registrationNo} • Central Province</Text>
-                </View>
-                <View style={[styles.verifiedTag, darkMode && styles.verifiedTagDark]}>
-                  <Text style={[styles.verifiedTagText, darkMode && styles.verifiedTagTextDark]}>Verified</Text>
-                </View>
-              </View>
-            </View>
-          </View>
-        )}
-      </ScrollView>
+              </React.Fragment>
+            ))
+          )}
+        </View>
+      </ProfileOverview>
       {/* Edit Farmer Profile Modal */}
       {profile ? (
         <FarmerEditProfileModal
@@ -660,7 +425,7 @@ export default function FarmerProfileScreen() {
             bio: (profile as any).bio || '',
             avatar_url: profile.avatarUrl || undefined,
           }}
-          isDark={false}
+          isDark={darkMode}
           isSaving={isSavingProfile}
           onClose={() => setEditModalVisible(false)}
           onSave={handleSaveProfile}
@@ -675,233 +440,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F5F2EB', // cream background
   },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  backCircleBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  headerTitles: {
-    alignItems: 'center',
-  },
-  headerSubtitle: {
-    fontSize: 11,
-    color: '#718676',
-    fontWeight: '500',
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#16351E',
-    letterSpacing: -0.3,
-  },
-  editBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1C3A24', // dark forest green
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  editBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 110, // room for floating bottom tab bar
-  },
-  heroBackground: {
-    borderRadius: 24,
-    overflow: 'hidden',
-    marginTop: 6,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  heroOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(16, 42, 22, 0.74)', // deep green overlay
-  },
-  heroContent: {
-    padding: 16,
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  avatarContainer: {
-    position: 'relative',
-    marginRight: 14,
-  },
-  heroAvatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#EAEAEA',
-  },
-  verifiedCheckBadge: {
-    position: 'absolute',
-    bottom: -3,
-    right: -3,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#DC6826', // orange verified badge
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  heroInfoCol: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  verifiedPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(255, 255, 255, 0.88)',
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    marginBottom: 4,
-  },
-  verifiedPillText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#24542B',
-  },
-  farmerNameText: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
-  },
-  locationDeliveryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 2,
-  },
-  locationText: {
-    fontSize: 11,
-    color: '#DCE8DF',
-    fontWeight: '500',
-  },
-  deliveryDot: {
-    color: '#E8AF30',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  deliveryText: {
-    fontSize: 11,
-    color: '#E8AF30',
-    fontWeight: '600',
-  },
-  bioText: {
-    color: 'rgba(255, 255, 255, 0.92)',
-    fontSize: 12,
-    lineHeight: 18,
-    marginVertical: 12,
-    fontWeight: '400',
-  },
-  heroStatsPanel: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-  },
-  heroStatItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statIcon: {
-    marginBottom: 2,
-  },
-  heroStatValue: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  heroStatLabel: {
-    color: '#D2E3D4',
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  heroStatDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 12,
-  },
-  tabPill: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabPillActive: {
-    backgroundColor: '#26542D',
-  },
-  tabPillInactive: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DCE4DD',
-  },
-  tabPillText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  tabPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  tabPillTextInactive: {
-    color: '#46624C',
-  },
-  tabContentContainer: {
-    gap: 12,
-  },
   infoCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
@@ -911,33 +449,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 6,
     elevation: 2,
-  },
-  infoItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  infoIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#EBF3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  infoItemLabel: {
-    fontSize: 13,
-    color: '#657E6B',
-    fontWeight: '500',
-    width: 90,
-  },
-  infoItemValue: {
-    flex: 1,
-    fontSize: 14,
-    color: '#16351E',
-    fontWeight: '600',
-    textAlign: 'right',
   },
   infoRowDivider: {
     height: 1,
@@ -988,137 +499,6 @@ const styles = StyleSheet.create({
     color: '#90AF95',
     marginTop: 6,
     fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-  },
-  gpsLocationButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    marginTop: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  gpsLocationButtonDark: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
-  gpsLocationButtonText: {
-    color: '#DCE8DF',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  gpsLocationButtonTextDark: {
-    color: '#4ADE80',
-  },
-  radarWrapper: {
-    width: 80,
-    height: 80,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radarOuterRing: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radarInnerRing: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radarCenterDot: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#DC6826', // orange radar pin
-  },
-  settingsSection: {
-    marginTop: 8,
-  },
-  settingsSectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#556D5B',
-    marginBottom: 8,
-    marginLeft: 4,
-  },
-  settingsCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  settingsItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  settingsIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#EBF3ED',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  settingsTextCol: {
-    flex: 1,
-  },
-  settingsItemTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#16351E',
-  },
-  settingsItemSub: {
-    fontSize: 11,
-    color: '#768B7A',
-    marginTop: 1,
-  },
-  languageDropdownPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EFF4F0',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  languagePillText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#24542B',
-  },
-  logoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FAF5ED',
-    borderWidth: 1,
-    borderColor: '#F3D2BA',
-    borderRadius: 24,
-    height: 48,
-    marginTop: 6,
-    marginBottom: 16,
-  },
-  logoutBtnText: {
-    color: '#DC6826',
-    fontSize: 14,
-    fontWeight: '700',
   },
   tabSectionTitle: {
     fontSize: 15,
@@ -1194,56 +574,8 @@ const styles = StyleSheet.create({
     color: '#8A9E8F',
     marginTop: 4,
   },
-  docRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  docTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#16351E',
-  },
-  docSub: {
-    fontSize: 11,
-    color: '#68806D',
-    marginTop: 2,
-  },
-  verifiedTag: {
-    backgroundColor: '#E2EFE4',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  verifiedTagText: {
-    fontSize: 11,
-    color: '#24542B',
-    fontWeight: '700',
-  },
   safeAreaDark: {
     backgroundColor: '#0E1710',
-  },
-  backCircleBtnDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#283D2C',
-    borderWidth: 1,
-  },
-  headerSubtitleDark: {
-    color: '#9CB3A0',
-  },
-  headerTitleDark: {
-    color: '#F0F5F1',
-  },
-  tabPillActiveDark: {
-    backgroundColor: '#26542D',
-  },
-  tabPillInactiveDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#283D2C',
-    borderWidth: 1,
-  },
-  tabPillTextInactiveDark: {
-    color: '#A0B6A3',
   },
   infoCardDark: {
     backgroundColor: '#18271C',
@@ -1252,50 +584,12 @@ const styles = StyleSheet.create({
     shadowColor: '#000',
     shadowOpacity: 0.3,
   },
-  infoIconCircleDark: {
-    backgroundColor: '#233827',
-  },
-  infoItemLabelDark: {
-    color: '#9CB3A0',
-  },
-  infoItemValueDark: {
-    color: '#F0F5F1',
-  },
   infoRowDividerDark: {
     backgroundColor: '#263B2B',
   },
   locationCardDark: {
     borderColor: '#283D2C',
     borderWidth: 1,
-  },
-  settingsSectionTitleDark: {
-    color: '#9CB3A0',
-  },
-  settingsCardDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#283D2C',
-    borderWidth: 1,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-  },
-  settingsIconCircleDark: {
-    backgroundColor: '#233827',
-  },
-  settingsItemTitleDark: {
-    color: '#F0F5F1',
-  },
-  settingsItemSubDark: {
-    color: '#9CB3A0',
-  },
-  languageDropdownPillDark: {
-    backgroundColor: '#233827',
-  },
-  languagePillTextDark: {
-    color: '#A5DCAD',
-  },
-  logoutBtnDark: {
-    backgroundColor: '#2A1810',
-    borderColor: '#59321E',
   },
   tabSectionTitleDark: {
     color: '#F0F5F1',
@@ -1323,17 +617,5 @@ const styles = StyleSheet.create({
   },
   reviewDateDark: {
     color: '#9CB3A0',
-  },
-  docTitleDark: {
-    color: '#F0F5F1',
-  },
-  docSubDark: {
-    color: '#9CB3A0',
-  },
-  verifiedTagDark: {
-    backgroundColor: '#233827',
-  },
-  verifiedTagTextDark: {
-    color: '#4ADE80',
   },
 });
