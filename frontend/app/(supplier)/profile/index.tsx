@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -492,7 +492,7 @@ export default function SupplierProfileScreen() {
           accessibilityRole="button"
           accessibilityLabel="Edit profile"
         >
-          <MaterialCommunityIcons name="book-open-outline" size={15} color="#FFFFFF" />
+          <Feather name="edit-3" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
           <Text style={styles.editButtonText}>{t('edit')}</Text>
         </TouchableOpacity>
       </View>

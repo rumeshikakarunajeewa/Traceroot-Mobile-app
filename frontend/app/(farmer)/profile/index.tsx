@@ -41,7 +41,7 @@ export default function FarmerProfileScreen() {
   const { fields: crops } = useCropsStore();
   const [darkMode, setDarkMode] = useDarkMode();
 
-  const [activeTab, setActiveTab] = useState<ProfileTab>('about');
+  const [activeTab] = useState<ProfileTab>('about');
   const [reviews, setReviews] = useState<UserRatingItem[]>([]);
   const [liveRating, setLiveRating] = useState<number>(profile.rating ?? 0);
   const [isLocating, setIsLocating] = useState(false);
@@ -361,44 +361,6 @@ export default function FarmerProfileScreen() {
             </View>
           </View>
         </ImageBackground>
-
-        {/* 4. Horizontal Navigation Pill Tabs matching screenshot */}
-        <View style={styles.tabsRow}>
-          {(['about', 'products', 'reviews', 'documents'] as ProfileTab[]).map((tab) => {
-            const isSelected = activeTab === tab;
-            const labels: Record<ProfileTab, string> = {
-              about: 'About',
-              products: 'Products',
-              reviews: 'Reviews',
-              documents: 'Documents',
-            };
-
-            return (
-              <TouchableOpacity
-                key={tab}
-                style={[
-                  styles.tabPill,
-                  isSelected
-                    ? (darkMode ? styles.tabPillActiveDark : styles.tabPillActive)
-                    : (darkMode ? styles.tabPillInactiveDark : styles.tabPillInactive),
-                ]}
-                onPress={() => setActiveTab(tab)}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.tabPillText,
-                    isSelected
-                      ? styles.tabPillTextActive
-                      : (darkMode ? styles.tabPillTextInactiveDark : styles.tabPillTextInactive),
-                  ]}
-                >
-                  {labels[tab]}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
 
         {/* 5. TAB CONTENT */}
         {activeTab === 'about' && (

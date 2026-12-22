@@ -392,23 +392,37 @@ class SupplierOrdersService {
     }
   }
 
-  /**
-   * Subscribe to Realtime order changes on `supplier_orders`.
-   */
+  async getPendingOrderCount(supplierId: string): Promise<number> {
+    const { count, error } = await supabase
+      .from('supplier_orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('supplier_id', supplierId)
+      .eq('status', 'pending')
+      .is('supplier_deleted_at', null);
+    if (error) throw error;
+    return count ?? 0;
+  }
+
   subscribeToSupplierOrders(
     filter: { supplierId?: string; farmerId?: string },
-    onUpdate: (payload: any) => void
+    onUpdate: (payload: any) => void,
+    onConnected?: () => void
   ) {
+    const rowFilter = filter.supplierId
+      ? `supplier_id=eq.${filter.supplierId}`
+      : filter.farmerId ? `farmer_id=eq.${filter.farmerId}` : undefined;
     const channel = supabase
       .channel(uniqueChannelName(`supplier-orders-${filter.supplierId || filter.farmerId || 'all'}`))
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'supplier_orders' },
+        { event: '*', schema: 'public', table: 'supplier_orders', filter: rowFilter },
         (payload) => {
           onUpdate(payload);
         }
       )
-      .subscribe();
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') onConnected?.();
+      });
 
     return () => {
       supabase.removeChannel(channel);
