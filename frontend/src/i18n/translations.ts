@@ -14,6 +14,8 @@ export const SUPPORTED_LANGUAGES: LanguageOption[] = [
 
 export const translations = {
   en: {
+    moreDetails: 'More details',
+    currentGps: 'Use current GPS',
     // Bottom Tab Bar
     tabHome: 'Home',
     tabCatalogue: 'Catalogue',
@@ -182,6 +184,8 @@ export const translations = {
   },
 
   si: {
+    moreDetails: 'වැඩි විස්තර',
+    currentGps: 'වත්මන් GPS ස්ථානය භාවිත කරන්න',
     // Bottom Tab Bar
     tabHome: 'මුල් පිටුව',
     tabCatalogue: 'නාමාවලිය',
@@ -350,6 +354,8 @@ export const translations = {
   },
 
   ta: {
+    moreDetails: 'மேலும் விவரங்கள்',
+    currentGps: 'தற்போதைய GPS இருப்பிடத்தைப் பயன்படுத்து',
     // Bottom Tab Bar
     tabHome: 'முகப்பு',
     tabCatalogue: 'பட்டியல்',

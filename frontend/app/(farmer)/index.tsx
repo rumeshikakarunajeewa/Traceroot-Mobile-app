@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
@@ -6,12 +7,12 @@ import {
   ScrollView,
   FlatList,
   useWindowDimensions,
+  Dimensions,
   TouchableOpacity,
   Image,
   RefreshControl,
   Animated,
   Easing,
-  Alert,
   AppState,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -21,6 +22,7 @@ import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { FarmerWeatherCard, WeatherStatus } from '../../src/components/farmer/FarmerWeatherCard';
 import { getWeatherForFarmerProfile, getFarmerProfileLocationLabel } from '../../src/services/weather.service';
+import { supabase } from '../../src/lib/supabase';
 import { WeatherMetrics } from '../../src/types/farmer.types';
 import { FieldCard } from '../../src/components/farmer/FieldCard';
 import { ActiveJourneyCard } from '../../src/components/farmer/ActiveJourneyCard';
@@ -44,6 +46,7 @@ import { useFarmerProfile, refreshFarmerProfile, watchFarmerName } from '../../s
 import { useDarkMode } from '../../src/store/uiStore';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useAuth as useAuthState } from '../../src/store/authStore';
+import { notificationsService } from '../../src/services/notifications.service';
 
 export default function FarmerHomeScreen() {
   const [isDark] = useDarkMode();
@@ -68,7 +71,29 @@ export default function FarmerHomeScreen() {
   const [photoModalVisible, setPhotoModalVisible] = useState(false);
   const [selectedFieldForPhoto, setSelectedFieldForPhoto] = useState<FieldItem | null>(null);
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const { farmerId } = useAuth();
+  const userId = authUser?.id;
+  useFocusEffect(useCallback(() => {
+    setHasUnreadNotifications(false);
+    if (!userId) return;
+    let version = 0;
+    const refreshUnread = async () => {
+      const current = ++version;
+      try {
+        const count = await notificationsService.getUnreadCount(userId);
+        if (current === version) setHasUnreadNotifications(count > 0);
+      } catch {
+        // Retry on the next notification or screen focus.
+      }
+    };
+    void refreshUnread();
+    const unsubscribe = notificationsService.subscribeToBuyerNotifications(userId, refreshUnread);
+    return () => {
+      version++;
+      unsubscribe();
+    };
+  }, [userId]));
   const displayName = [
     farmerId === farmerProfile.id ? farmerProfile.fullName : '',
     authProfile && authProfile.id === farmerId ? authProfile.full_name : '',
@@ -122,22 +147,24 @@ export default function FarmerHomeScreen() {
 
   // force = true starts a new request even if one is in flight (e.g. the saved location changed);
   // only the latest request's result is applied.
-  const refreshWeather = useCallback(async (force = false) => {
+  const refreshWeather = useCallback(async (
+    force = false,
+    profile = weatherProfileRef.current
+  ) => {
     if (weatherRefreshing.current && !force) return;
     weatherRefreshing.current = true;
     const requestId = ++weatherRequestId.current;
     const isLatest = () => requestId === weatherRequestId.current;
     try {
-      const p = weatherProfileRef.current;
       const result = await getWeatherForFarmerProfile({
-        farmerType: p.farmerType,
-        latitude: p.latitude,
-        longitude: p.longitude,
-        coordinates: p.coordinates,
-        location: p.location,
-        district: p.district,
-        province: p.province,
-        country: p.country,
+        farmerType: profile.farmerType,
+        latitude: profile.latitude,
+        longitude: profile.longitude,
+        coordinates: profile.coordinates,
+        location: profile.location,
+        district: profile.district,
+        province: profile.province,
+        country: profile.country,
       });
       if (!weatherScreenActive.current || !isLatest()) return;
       if (result.status === 'ok') {
@@ -171,9 +198,11 @@ export default function FarmerHomeScreen() {
   ].join('|');
   useEffect(() => {
     if (weatherScreenActive.current) {
-      void refreshWeather(true);
+      // Pass this render's profile directly so a just-loaded/saved farm location
+      // cannot be missed while the profile ref is catching up.
+      void refreshWeather(true, farmerProfile);
     }
-  }, [weatherLocationKey, refreshWeather]);
+  }, [weatherLocationKey, refreshWeather, farmerProfile]);
 
   useFocusEffect(
     useCallback(() => {
@@ -195,6 +224,40 @@ export default function FarmerHomeScreen() {
         appStateSubscription.remove();
       };
     }, [refreshWeather])
+  );
+
+  const [catalogueCount, setCatalogueCount] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    supabase
+      .from('supplier_catalogue')
+      .select('*', { count: 'exact', head: true })
+      .then(({ count, error }) => {
+        if (active && !error && typeof count === 'number') {
+          setCatalogueCount(count);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const quickFeatures = useMemo(
+    () =>
+      mockQuickFeatures.map((item) => {
+        if (item.title === 'Crops') {
+          return { ...item, subtext: `${fields.length} ${fields.length === 1 ? 'field' : 'fields'}` };
+        }
+        if (item.title === 'Trace') {
+          return { ...item, subtext: `${records.length} ${records.length === 1 ? 'record' : 'records'}` };
+        }
+        if (item.title === 'Supplier catalogue') {
+          return { ...item, subtext: `${catalogueCount} ${catalogueCount === 1 ? 'supply' : 'supplies'}` };
+        }
+        return item;
+      }),
+    [fields.length, records.length, catalogueCount]
   );
 
   // Staggered Entrance Animations
@@ -364,7 +427,7 @@ export default function FarmerHomeScreen() {
   };
 
   const handleNotificationPress = () => {
-    Alert.alert('Notifications', 'You have 1 harvest alert and 2 new orders waiting for review.');
+    router.push('/(farmer)/notifications');
   };
 
   const handleSearchPress = () => {
@@ -460,9 +523,30 @@ export default function FarmerHomeScreen() {
 
   // Active journeys filter: Crops that are actively growing/in progress (not harvested)
   // TODO: Fetch active cultivation cycles directly from Supabase query where status = 'active'
-  const activeCrops = fields.filter(
-    (f) => f.statusBadge === 'Healthy' || f.statusBadge === 'Growing' || f.statusBadge === 'Attention'
-  );
+  const activeCrops = useMemo(() => {
+    return fields
+      .filter((f) => f.statusBadge === 'Healthy' || f.statusBadge === 'Growing' || f.statusBadge === 'Attention')
+      .map((f) => {
+        const cropRecs = records.filter((r) => r.cropId === f.id);
+        const evidenceRecs = cropRecs.filter((r) => Boolean(r.photoEvidenceAttached || r.photoUrl));
+        const daysCount = f.startDate
+          ? Math.max(1, Math.floor((Date.now() - new Date(f.startDate).getTime()) / 86400000) + 1)
+          : f.daysCount || 1;
+        const stageIdx = f.currentStageIndex ?? 1;
+        const growthPercentage =
+          f.growthPercentage && f.growthPercentage > 0
+            ? f.growthPercentage
+            : Math.min(100, Math.round(((stageIdx - 1) / 4) * 100));
+
+        return {
+          ...f,
+          daysCount,
+          recordCount: cropRecs.length,
+          evidenceCount: evidenceRecs.length,
+          growthPercentage,
+        };
+      });
+  }, [fields, records]);
 
   return (
     <SafeAreaView style={[styles.safeArea, isDark && styles.safeAreaDark]} edges={['top', 'left', 'right']}>
@@ -544,7 +628,7 @@ export default function FarmerHomeScreen() {
             >
               <Feather name="bell" size={16} color={isDark ? '#E5EFE7' : '#203E26'} />
               {/* Notification orange indicator dot */}
-              <View style={styles.notifDot} />
+              {hasUnreadNotifications && <View style={styles.notifDot} />}
             </TouchableOpacity>
           </View>
         </Animated.View>
@@ -644,7 +728,7 @@ export default function FarmerHomeScreen() {
             },
           ]}
         >
-          {mockQuickFeatures.map((item) => {
+          {quickFeatures.map((item) => {
             const cardScale = new Animated.Value(1);
 
             const handlePressIn = () => {
@@ -702,12 +786,6 @@ export default function FarmerHomeScreen() {
                     <Text style={[styles.featureTitle, isDark && styles.featureTitleDark]} numberOfLines={2}>
                       {item.title}
                     </Text>
-                    <View style={styles.subtextRow}>
-                      {item.badgeDotColor ? (
-                        <View style={[styles.statusDot, { backgroundColor: item.badgeDotColor }]} />
-                      ) : null}
-                      <Text style={[styles.featureSubtext, isDark && styles.featureSubtextDark]}>{item.subtext}</Text>
-                    </View>
                   </View>
                 </TouchableOpacity>
               </Animated.View>
@@ -774,21 +852,24 @@ export default function FarmerHomeScreen() {
           {/* Horizontal Snapping Field Cards List */}
           <ScrollView
             horizontal
+            pagingEnabled
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalFieldsContainer}
-            snapToInterval={230}
             decelerationRate="fast"
           >
             {filteredFields.map((field) => (
-              <FieldCard
+              <View
                 key={field.id}
-                field={field}
-                onPress={() => handleNavigateToJourney(field)}
-                onChangePhotoPress={() => handleOpenPhotoModal(field)}
-                onBookmarkPress={() => {
-                  Alert.alert('Bookmark', `${field.cropName} (${field.plotName}) bookmarked!`);
-                }}
-              />
+                style={{ width: Dimensions.get('window').width - 40 }}
+              >
+                <FieldCard
+                  field={field}
+                  onPress={() => handleNavigateToJourney(field)}
+                  onChangePhotoPress={() => handleOpenPhotoModal(field)}
+                  onBookmarkPress={() => {
+                    Alert.alert('Bookmark', `${field.cropName} (${field.plotName}) bookmarked!`);
+                  }}
+                />
+              </View>
             ))}
 
             {/* "Add Field" Card at end of horizontal row */}
@@ -923,31 +1004,38 @@ export default function FarmerHomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Records mapped vertically */}
+          {/* Records mapped horizontally (one card per swipe) */}
           {records.length > 0 ? (
-            records.slice(0, 5).map((record) => (
-              <RecentRecordCard
-                key={record.id}
-                record={record}
-                onPress={() => {
-                  // Navigate to the crop journey containing this record
-                  // TODO: When a dedicated immutable record inspection screen is built, link to /(farmer)/records/[id]
-                  if (record.cropId) {
-                    router.push({
-                      pathname: '/harvests/[id]',
-                      params: { id: record.cropId },
-                    });
-                  } else {
-                    Alert.alert('Record Details', `${record.recordCode}: ${record.title} (${record.stage})`);
-                  }
-                }}
-                onAddCorrectionPress={() => {
-                  // Navigate to add new evidence / correction record
-                  // TODO: Pass correction query params to /harvests/new
-                  router.push('/harvests/new');
-                }}
-              />
-            ))
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              nestedScrollEnabled
+            >
+              {records.slice(0, 5).map((record) => (
+                <View
+                  key={record.id}
+                  style={{ width: Dimensions.get('window').width - 40 }}
+                >
+                  <RecentRecordCard
+                    record={record}
+                    onPress={() => {
+                      if (record.cropId) {
+                        router.push({
+                          pathname: '/harvests/[id]',
+                          params: { id: record.cropId },
+                        });
+                      } else {
+                        Alert.alert('Record Details', `${record.recordCode}: ${record.title} (${record.stage})`);
+                      }
+                    }}
+                    onAddCorrectionPress={() => {
+                      router.push('/harvests/new');
+                    }}
+                  />
+                </View>
+              ))}
+            </ScrollView>
           ) : (
             <View style={[styles.emptyJourneyCard, isDark && styles.emptyJourneyCardDark]}>
               <View style={[styles.emptyIconCircle, isDark && styles.emptyIconCircleDark]}>

@@ -1,13 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SUPPLIER_TAB_BAR_HEIGHT, useSupplierTabBarLayout } from '../../hooks/useSupplierTabBarLayout';
 import { useDarkMode } from '../../store/uiStore';
 import { useLanguage } from '../../i18n/languageStore';
 import { TranslationKey } from '../../i18n/translations';
 import { useAuth } from '../../store/authStore';
 import { messagesService } from '../../services/messages.service';
+import { supplierOrdersService } from '../../services/supplierOrders.service';
 
 export interface SupplierBottomTabBarProps {
   state?: any;
@@ -22,7 +23,6 @@ interface TabConfig {
   name: string;
   routePath: string;
   labelKey: TranslationKey;
-  badge?: number;
   iconName: keyof typeof MaterialCommunityIcons.glyphMap;
   focusedIconName?: keyof typeof MaterialCommunityIcons.glyphMap;
   size?: number;
@@ -49,7 +49,6 @@ const SUPPLIER_TABS: TabConfig[] = [
     name: 'orders',
     routePath: '/(supplier)/orders',
     labelKey: 'tabOrders',
-    badge: 3, // Shows the '3' badge from the Figma design!
     iconName: 'basket-outline',
     focusedIconName: 'basket',
     size: 22,
@@ -90,8 +89,36 @@ export const SupplierBottomTabBar: React.FC<SupplierBottomTabBarProps> = ({
   const { t } = useLanguage();
   const { user } = useAuth();
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
-  const insets = useSafeAreaInsets();
-  const bottomMargin = Platform.OS === 'ios' ? Math.max(insets.bottom, 16) : 20;
+  const [pending, setPending] = useState<{ supplierId: string; count: number } | null>(null);
+  const supplierId = user?.id;
+  const pendingCount = pending && pending.supplierId === supplierId ? pending.count : 0;
+  const { bottomMargin } = useSupplierTabBarLayout();
+
+  useEffect(() => {
+    if (!supplierId) return;
+    let active = true;
+    let request = 0;
+    const refresh = async () => {
+      const version = ++request;
+      try {
+        const count = await supplierOrdersService.getPendingOrderCount(supplierId);
+        if (active && version === request) setPending({ supplierId, count });
+      } catch (error) {
+        console.warn('[SupplierOrders] Could not refresh pending count', error);
+      }
+    };
+
+    void refresh();
+    const unsubscribe = supplierOrdersService.subscribeToSupplierOrders({ supplierId }, refresh, refresh);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void refresh();
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+      subscription.remove();
+    };
+  }, [supplierId]);
 
   useEffect(() => {
     const uid = user?.id;
@@ -139,6 +166,7 @@ export const SupplierBottomTabBar: React.FC<SupplierBottomTabBarProps> = ({
         ]}
       >
         {SUPPLIER_TABS.map((tab) => {
+          const badgeCount = tab.name === 'orders' ? pendingCount : tab.name === 'messages' ? unreadMessagesCount : 0;
           const matchingRouteIndex = state?.routes?.findIndex((r: { name: string }) => {
             if (tab.name === 'index') {
               return r.name === 'index';
@@ -232,6 +260,7 @@ export const SupplierBottomTabBar: React.FC<SupplierBottomTabBarProps> = ({
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
               accessibilityLabel={t(tab.labelKey)}
+              accessibilityValue={badgeCount > 0 ? { text: String(badgeCount) } : undefined}
               onPress={handlePress}
               onLongPress={handleLongPress}
               activeOpacity={0.75}
@@ -245,10 +274,10 @@ export const SupplierBottomTabBar: React.FC<SupplierBottomTabBarProps> = ({
                   color={color}
                 />
 
-                {(tab.name === 'messages' ? unreadMessagesCount > 0 : tab.badge !== undefined && tab.badge > 0) && (
+                {badgeCount > 0 && (
                   <View style={styles.badgePill}>
                     <Text style={styles.badgeNumber}>
-                      {tab.name === 'messages' ? unreadMessagesCount : tab.badge}
+                      {badgeCount}
                     </Text>
                   </View>
                 )}
@@ -296,7 +325,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     width: '96%',
     maxWidth: 420,
-    height: 72,
+    height: SUPPLIER_TAB_BAR_HEIGHT,
     backgroundColor: '#1C3723', // Deep hunter/forest green matching Figma
     borderRadius: 36,
     alignItems: 'center',

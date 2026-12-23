@@ -1,6 +1,6 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Alert,
   Platform,
   RefreshControl,
   ScrollView,
@@ -33,6 +33,8 @@ import { useSupplierCatalogue, loadCatalogueProducts } from '../../src/store/sup
 import { useSupplierOrders, loadSupplierOrders } from '../../src/store/supplierOrdersStore';
 import { useSupplierProfile, loadSupplierProfile } from '../../src/store/supplierProfileStore';
 import { useAuth } from '../../src/store/authStore';
+
+const DASHBOARD_REQUEST_LIMIT = 3;
 
 export default function SupplierDashboardScreen() {
   const [isDark] = useDarkMode();
@@ -69,24 +71,20 @@ export default function SupplierDashboardScreen() {
     });
   }, []);
 
-  // Map orders to FarmerRequestItem format for the dashboard
+  // The supplier query returns newest first. Match the Orders screen's All filter.
   const requests: FarmerRequestItem[] = useMemo(() => {
-    if (!orders || orders.length === 0) return [];
-    return orders.map((o) => {
-      let requestStatus: 'Pending' | 'Fulfilled' | 'Cancelled' = 'Pending';
-      if (o.status === 'Completed') requestStatus = 'Fulfilled';
-      else if (o.status === 'Declined') requestStatus = 'Cancelled';
-
-      return {
-        id: o.id,
+    return orders
+      .filter(order => order.status !== 'Declined')
+      .slice(0, DASHBOARD_REQUEST_LIMIT)
+      .map((o): FarmerRequestItem => ({
+        id: o.dbId || o.id,
         title: o.items?.[0]?.title || 'Agricultural Supplies',
         farmerName: o.farmerName,
         date: o.timeAgo,
-        status: requestStatus,
+        status: o.status === 'Completed' ? 'Fulfilled' : 'Pending',
         imageUrl: o.items?.[0]?.imageUrl || require('../../assets/images/supplier_fertilizer.jpg'),
         quantity: o.items?.[0]?.quantity,
-      };
-    });
+      }));
   }, [orders]);
 
   // Map catalogue products to TopProductItem format
@@ -136,7 +134,7 @@ export default function SupplierDashboardScreen() {
       'Supplier',
     contactName: profile.contactName?.trim() || undefined,
     category: profile.store?.trim() || profile.district?.trim() || 'Agricultural Supplier',
-    role: 'Verified Wholesale Supplier',
+    role: 'Wholesale Supplier',
     avatarUrl:
       typeof profile.avatarUrl === 'string'
         ? profile.avatarUrl
@@ -205,11 +203,10 @@ export default function SupplierDashboardScreen() {
   };
 
   const handleViewAllRequests = () => {
-    try {
-      navigation.navigate('orders/index');
-    } catch {
-      router.push('/orders' as any);
-    }
+    router.navigate({
+      pathname: '/(supplier)/orders',
+      params: { viewAll: String(Date.now()) },
+    });
   };
 
   const handleManageProducts = () => {
@@ -232,7 +229,7 @@ export default function SupplierDashboardScreen() {
     Alert.alert(
       profile.name?.trim() || 'AgriSupply Co.',
       profile.bio?.trim() ||
-        'Verified wholesale supplier of high-grade agrochemicals, certified hybrid seeds, and biological crop protection.',
+        'Wholesale supplier of high-grade agrochemicals, certified hybrid seeds, and biological crop protection.',
       [{ text: 'OK' }]
     );
   };

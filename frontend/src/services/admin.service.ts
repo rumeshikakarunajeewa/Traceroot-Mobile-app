@@ -461,7 +461,7 @@ class AdminService {
       ['active_journeys', count('harvests', (q) => q.eq('status', 'active'))],
       ['active_projects', count('buyback_programs', (q) => q.eq('status', 'active'))],
       ['listed_harvests', count('harvests', (q) => q.eq('is_listed', true))],
-      ['pending_verifications', count('verification_requests', (q) => q.eq('status', 'pending'))],
+      ['pending_verifications', count('verification_requests', (q) => q.eq('role', 'supplier').eq('status', 'pending'))],
       ['open_disputes', count('disputes', (q) => q.in('status', ['open', 'under_investigation']))],
     ];
 
@@ -716,6 +716,7 @@ class AdminService {
       const { count: pendingVerifCount } = await supabase
         .from('verification_requests')
         .select('*', { count: 'exact', head: true })
+        .eq('role', 'supplier')
         .eq('status', 'pending');
 
       // 6. Open disputes
@@ -832,7 +833,10 @@ class AdminService {
           is_verified: isVerified,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', userId);
+        .eq('role', 'supplier')
+        .eq('id', userId)
+        .select('id')
+        .single();
 
       if (error) {
         return { success: false, error: error.message };
@@ -934,6 +938,7 @@ class AdminService {
             farm_name
           )
         `)
+        .eq('role', 'supplier')
         .order('submitted_at', { ascending: false });
 
       if (statusFilter && statusFilter !== 'all') {
@@ -990,7 +995,10 @@ class AdminService {
           reviewer_notes: reviewerNotes || null,
           reviewed_at: new Date().toISOString(),
         })
-        .eq('id', requestId);
+        .eq('role', 'supplier')
+        .eq('id', requestId)
+        .select('id')
+        .single();
 
       if (error) {
         return { success: false, error: error.message };

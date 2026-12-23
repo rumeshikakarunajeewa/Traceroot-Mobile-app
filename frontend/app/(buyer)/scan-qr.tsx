@@ -1,10 +1,10 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
   Linking,
   ActivityIndicator,
 } from 'react-native';
@@ -14,6 +14,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { parseTraceQr } from '../../src/utils/parseTraceQr';
+import { traceQrService } from '../../src/services/traceQr.service';
 
 type ScanParams = {
   /** When set, the scan is checked against this order's harvest id. */
@@ -50,7 +51,20 @@ export default function BuyerScanQrScreen() {
     setBusy(false);
   };
 
-  const openJourney = (harvestId: string) => {
+  const openJourney = async (harvestId: string) => {
+    // QR codes only verify once a TraceRoot admin has approved them.
+    const status = await traceQrService.getStatus(harvestId).catch(() => null);
+    if (status !== null && status !== 'approved') {
+      Alert.alert(
+        status === 'revoked' ? 'QR Code Revoked' : 'QR Code Not Approved',
+        status === 'revoked'
+          ? 'TraceRoot revoked this traceability code. Its journey can no longer be verified.'
+          : 'This traceability code has not been approved by TraceRoot yet.',
+        [{ text: 'Scan Again', onPress: unlock }],
+        { cancelable: false }
+      );
+      return;
+    }
     router.push({ pathname: '/trace/[id]', params: { id: harvestId } });
   };
 

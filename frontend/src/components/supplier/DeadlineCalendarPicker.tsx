@@ -8,6 +8,9 @@ interface DeadlineCalendarPickerProps {
   isDark?: boolean;
   hasError?: boolean;
   placeholder?: string;
+  minimumDate?: string;
+  maximumDate?: string;
+  renderTrigger?: (toggle: () => void, open: boolean) => React.ReactNode;
 }
 
 const MONTH_NAMES = [
@@ -66,6 +69,9 @@ export const DeadlineCalendarPicker: React.FC<DeadlineCalendarPickerProps> = ({
   onChange,
   isDark = false,
   hasError = false,
+  minimumDate,
+  maximumDate,
+  renderTrigger,
   placeholder = 'Select target harvest date',
 }) => {
   const today = useMemo(() => {
@@ -74,18 +80,23 @@ export const DeadlineCalendarPicker: React.FC<DeadlineCalendarPickerProps> = ({
   }, []);
   const todayIso = useMemo(() => toIsoDate(today), [today]);
 
-  const initialDate = useMemo(() => parseIsoDate(value) || today, [value, today]);
+  const minimum = (minimumDate && minimumDate > todayIso && parseIsoDate(minimumDate)) || today;
+  const maximum = maximumDate ? parseIsoDate(maximumDate) : null;
+  const selected = parseIsoDate(value);
+  const initialDate = selected && selected >= minimum && (!maximum || selected <= maximum) ? selected : minimum;
   const [isOpen, setIsOpen] = useState(false);
   const [viewYear, setViewYear] = useState(initialDate.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
 
   const canGoPrevMonth =
-    viewYear > today.getFullYear() ||
-    (viewYear === today.getFullYear() && viewMonth > today.getMonth());
+    viewYear > minimum.getFullYear() ||
+    (viewYear === minimum.getFullYear() && viewMonth > minimum.getMonth());
+
+  const canGoNextMonth = !maximum || new Date(viewYear, viewMonth + 1, 1) <= maximum;
 
   const handleToggle = () => {
     if (!isOpen) {
-      const target = parseIsoDate(value) || today;
+      const target = initialDate;
       setViewYear(target.getFullYear());
       setViewMonth(target.getMonth());
     }
@@ -111,8 +122,11 @@ export const DeadlineCalendarPicker: React.FC<DeadlineCalendarPickerProps> = ({
     }
   };
 
+  const offsetDate = (days: number) =>
+    new Date(minimum.getFullYear(), minimum.getMonth(), minimum.getDate() + days);
+
   const applyQuickOffsetDays = (days: number) => {
-    const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
+    const dt = offsetDate(days);
     onChange(toIsoDate(dt));
     setViewYear(dt.getFullYear());
     setViewMonth(dt.getMonth());
@@ -146,54 +160,56 @@ export const DeadlineCalendarPicker: React.FC<DeadlineCalendarPickerProps> = ({
 
   return (
     <View>
-      <TouchableOpacity
-        activeOpacity={0.82}
-        onPress={handleToggle}
-        style={[
-          styles.trigger,
-          isDark && styles.triggerDark,
-          hasError && styles.triggerError,
-        ]}
-      >
-        <View style={styles.triggerLeft}>
-          <MaterialCommunityIcons
-            name="calendar-month-outline"
-            size={18}
-            color={hasError ? '#DC2626' : isDark ? '#8AB891' : '#3E5E43'}
-          />
-          <Text
-            style={[
-              styles.triggerText,
-              isDark && styles.triggerTextDark,
-              !value && styles.placeholderText,
-              !value && isDark && styles.placeholderTextDark,
-            ]}
-            numberOfLines={1}
-          >
-            {value ? `${formatReadableDate(value)} (${value})` : placeholder}
-          </Text>
-        </View>
-
-        <View style={styles.triggerRight}>
-          {!!value && (
-            <TouchableOpacity
-              onPress={() => onChange('')}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      {renderTrigger ? renderTrigger(handleToggle, isOpen) : (
+        <TouchableOpacity
+          activeOpacity={0.82}
+          onPress={handleToggle}
+          style={[
+            styles.trigger,
+            isDark && styles.triggerDark,
+            hasError && styles.triggerError,
+          ]}
+        >
+          <View style={styles.triggerLeft}>
+            <MaterialCommunityIcons
+              name="calendar-month-outline"
+              size={18}
+              color={hasError ? '#DC2626' : isDark ? '#8AB891' : '#3E5E43'}
+            />
+            <Text
+              style={[
+                styles.triggerText,
+                isDark && styles.triggerTextDark,
+                !value && styles.placeholderText,
+                !value && isDark && styles.placeholderTextDark,
+              ]}
+              numberOfLines={1}
             >
-              <MaterialCommunityIcons
-                name="close-circle"
-                size={16}
-                color={isDark ? '#7E9983' : '#8A998E'}
-              />
-            </TouchableOpacity>
-          )}
-          <MaterialCommunityIcons
-            name={isOpen ? 'chevron-up' : 'chevron-down'}
-            size={20}
-            color={isDark ? '#8AB891' : '#586A5A'}
-          />
-        </View>
-      </TouchableOpacity>
+              {value ? `${formatReadableDate(value)} (${value})` : placeholder}
+            </Text>
+          </View>
+
+          <View style={styles.triggerRight}>
+            {!!value && (
+              <TouchableOpacity
+                onPress={() => onChange('')}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <MaterialCommunityIcons
+                  name="close-circle"
+                  size={16}
+                  color={isDark ? '#7E9983' : '#8A998E'}
+                />
+              </TouchableOpacity>
+            )}
+            <MaterialCommunityIcons
+              name={isOpen ? 'chevron-up' : 'chevron-down'}
+              size={20}
+              color={isDark ? '#8AB891' : '#586A5A'}
+            />
+          </View>
+        </TouchableOpacity>
+      )}
 
       {isOpen && (
         <View style={[styles.calendarCard, isDark && styles.calendarCardDark]}>
@@ -203,7 +219,7 @@ export const DeadlineCalendarPicker: React.FC<DeadlineCalendarPickerProps> = ({
               { label: '+2 Weeks', days: 14 },
               { label: '+1 Month', days: 30 },
               { label: '+3 Months', days: 90 },
-            ].map((preset) => (
+            ].filter(({ days }) => !maximum || offsetDate(days) <= maximum).map((preset) => (
               <TouchableOpacity
                 key={preset.label}
                 activeOpacity={0.8}
@@ -240,8 +256,9 @@ export const DeadlineCalendarPicker: React.FC<DeadlineCalendarPickerProps> = ({
             </Text>
 
             <TouchableOpacity
+              disabled={!canGoNextMonth}
               onPress={handleNextMonth}
-              style={[styles.navBtn, isDark && styles.navBtnDark]}
+              style={[styles.navBtn, isDark && styles.navBtnDark, !canGoNextMonth && styles.navBtnDisabled]}
             >
               <MaterialCommunityIcons
                 name="chevron-right"
@@ -273,14 +290,14 @@ export const DeadlineCalendarPicker: React.FC<DeadlineCalendarPickerProps> = ({
 
                 const cellDate = new Date(viewYear, viewMonth, day);
                 const cellIso = toIsoDate(cellDate);
-                const isPast = cellDate.getTime() < today.getTime();
+                const outOfRange = cellDate < minimum || (maximum !== null && cellDate > maximum);
                 const isSelected = value === cellIso;
                 const isToday = cellIso === todayIso;
 
                 return (
                   <TouchableOpacity
                     key={cellIso}
-                    disabled={isPast}
+                    disabled={outOfRange}
                     activeOpacity={0.78}
                     onPress={() => {
                       onChange(cellIso);
@@ -298,8 +315,8 @@ export const DeadlineCalendarPicker: React.FC<DeadlineCalendarPickerProps> = ({
                       style={[
                         styles.dayText,
                         isDark && styles.dayTextDark,
-                        isPast && styles.dayTextPast,
-                        isPast && isDark && styles.dayTextPastDark,
+                        outOfRange && styles.dayTextPast,
+                        outOfRange && isDark && styles.dayTextPastDark,
                         isSelected && styles.dayTextSelected,
                       ]}
                     >

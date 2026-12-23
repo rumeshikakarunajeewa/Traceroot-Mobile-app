@@ -5,7 +5,8 @@ export type BuyerNotificationType =
   | 'contract'
   | 'message'
   | 'verification'
-  | 'sync';
+  | 'sync'
+  | 'system';
 
 export interface BuyerNotification {
   id: string;

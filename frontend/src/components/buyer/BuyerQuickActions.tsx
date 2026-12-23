@@ -24,12 +24,15 @@ export const BuyerQuickActions: React.FC<BuyerQuickActionsProps> = ({
       <View style={styles.gridRow}>
         {actions.map((action) => {
           const isActive = !!action.isActive;
+          const isHalfWidthAction =
+            action.route === '/(buyer)/orders' || action.route === '/(buyer)/agreements';
           return (
             <TouchableOpacity
               key={action.id}
               activeOpacity={0.85}
               style={[
                 styles.actionCard,
+                isHalfWidthAction && styles.halfWidthActionCard,
                 isActive
                   ? [styles.activeCard, isDark && styles.activeCardDark]
                   : [styles.inactiveCard, isDark && styles.inactiveCardDark],
@@ -79,16 +82,20 @@ const styles = StyleSheet.create({
   },
   gridRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 10,
   },
   actionCard: {
-    flex: 1,
+    width: '31%',
     height: 86,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
+  },
+  halfWidthActionCard: {
+    width: '48%',
   },
   activeCard: {
     backgroundColor: '#203924',

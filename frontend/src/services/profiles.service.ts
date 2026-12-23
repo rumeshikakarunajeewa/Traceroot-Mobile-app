@@ -103,7 +103,7 @@ class ProfilesService {
         ordersCount: ordersRes.count || 0,
         kgSourced: '0 kg',
         trustScore: buyerProfile?.trust_score ?? 85,
-        trustScoreLabel: buyerProfile?.trust_score_label || 'Verified Buyer',
+        trustScoreLabel: buyerProfile?.trust_score_label || 'Buyer',
         rating:
           ratingSummary.totalRatings > 0
             ? ratingSummary.averageRating
@@ -385,7 +385,7 @@ class ProfilesService {
         rating,
         ratingCount: ratingSummary.totalRatings,
         trustScore: 94,
-        trustScoreSubtitle: 'Verified agricultural supplier',
+        trustScoreSubtitle: profile?.is_verified ? 'Verified agricultural supplier' : 'Agricultural supplier',
         phone,
         email,
         store,

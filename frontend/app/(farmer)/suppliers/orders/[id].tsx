@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -5,7 +6,6 @@ import { uniqueChannelName } from '../../../../src/lib/realtimeChannelName';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Linking,
   RefreshControl,
@@ -18,7 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { supabase } from '../../../../src/lib/supabase';
-import { supplierOrdersService } from '../../../../src/services/supplierOrders.service';
+import { parseSupplierOrderNotes, supplierOrdersService } from '../../../../src/services/supplierOrders.service';
 import { useDarkMode } from '../../../../src/store/uiStore';
 import { SupplierOrderRequest } from '../../../../src/types/supplier.types';
 
@@ -87,7 +87,7 @@ export default function FarmerSupplyOrderDetailScreen() {
       dbId: row.id,
       farmerName: 'You',
       farmerAvatar: null,
-      supplierName: profile?.farm_name || profile?.full_name || 'Verified Supplier',
+      supplierName: profile?.farm_name || profile?.full_name || 'Supplier',
       supplierAvatar: avatar,
       district: profile?.district || profile?.province || 'Sri Lanka',
       timeAgo: formatDate(row.created_at),
@@ -95,10 +95,7 @@ export default function FarmerSupplyOrderDetailScreen() {
       stepperStage,
       items: parsedItems,
       totalAmount: Number(row.total_amount) || 0,
-      deliveryMethod: row.notes?.includes('[')
-        ? row.notes.split(']')[0].replace('[', '')
-        : 'Farm delivery',
-      notes: row.notes ? row.notes.replace(/\[.*?\]\s*/, '') : undefined,
+      ...parseSupplierOrderNotes(row.notes),
       farmerId: row.farmer_id,
       supplierId: row.supplier_id,
       createdAt: row.created_at,
@@ -110,7 +107,7 @@ export default function FarmerSupplyOrderDetailScreen() {
 
     try {
       // Query supplier_orders with supplier profile
-      let query = supabase
+      const query = supabase
         .from('supplier_orders')
         .select(`
           id,
@@ -130,51 +127,27 @@ export default function FarmerSupplyOrderDetailScreen() {
             avatar_url,
             phone
           )
-        `);
+        `)
+        .is('farmer_deleted_at', null);
 
       if (id.startsWith('REQ-')) {
         // Query by substring if needed, or query recent orders
-        const { data: allRecent } = await supabase
-          .from('supplier_orders')
-          .select(`
-            id,
-            farmer_id,
-            supplier_id,
-            items,
-            total_amount,
-            status,
-            notes,
-            created_at,
-            profiles!supplier_orders_supplier_id_fkey (
-              id,
-              full_name,
-              farm_name,
-              district,
-              province,
-              avatar_url,
-              phone
-            )
-          `)
+        const { data: allRecent, error } = await query
           .order('created_at', { ascending: false })
           .limit(20);
 
         const match = allRecent?.find(
           (r: any) => `REQ-${r.id.substring(0, 4).toUpperCase()}` === id
         );
-        if (match) {
-          processOrderData(match);
-          return;
-        }
-      } else {
-        query = query.eq('id', id);
+        if (match) processOrderData(match);
+        else if (!error) setOrder(null);
+        return;
       }
 
-      const { data, error } = await query.single();
-      if (error || !data) {
-        console.warn('[FarmerSupplyOrderDetail] Order not found or query error:', error?.message);
-      } else {
-        processOrderData(data);
-      }
+      const { data, error } = await query.eq('id', id).maybeSingle();
+      if (error) throw error;
+      if (data) processOrderData(data);
+      else setOrder(null);
     } catch (err) {
       console.warn('[FarmerSupplyOrderDetail] loadOrderDetail exception:', err);
     } finally {

@@ -26,7 +26,7 @@ export const DEFAULT_EMPTY_SUPPLIER_PROFILE: SupplierProfileData = {
   rating: 0,
   ratingCount: 0,
   trustScore: 94,
-  trustScoreSubtitle: 'Verified agricultural supplier',
+  trustScoreSubtitle: 'Agricultural supplier',
   phone: ' ',
   email: ' ',
   store: ' ',

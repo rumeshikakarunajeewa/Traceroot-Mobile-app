@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,12 +12,12 @@ import {
   TouchableOpacity,
   View,
   TextInput,
-  Alert,
   ActivityIndicator,
   ScrollView,
   Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSupplierTabBarLayout } from '../../../src/hooks/useSupplierTabBarLayout';
 import { useSupplierCatalogue, updateCatalogueProduct, removeCatalogueProduct } from '../../../src/store/supplierCatalogueStore';
 import { catalogueService } from '../../../src/services/catalogue.service';
 import { useDarkMode } from '../../../src/store/uiStore';
@@ -42,6 +43,7 @@ const DEFAULT_SEED_IMAGE = require('../../../assets/images/supplier_seed_sack.jp
 const UNIT_OPTIONS = ['kg', 'g', 'L', 'mL', 'pack'];
 
 export default function SupplierEditProductScreen() {
+  const { occupiedHeight } = useSupplierTabBarLayout();
   const navigation = useNavigation<any>();
   const [isDark] = useDarkMode();
   const { t } = useLanguage();
@@ -268,7 +270,11 @@ export default function SupplierEditProductScreen() {
     >
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: occupiedHeight + 16 }]}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* Back Button */}
         <TouchableOpacity
           activeOpacity={0.8}
@@ -562,7 +568,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: 8,
-    paddingBottom: 40,
   },
   centerContainer: {
     flex: 1,

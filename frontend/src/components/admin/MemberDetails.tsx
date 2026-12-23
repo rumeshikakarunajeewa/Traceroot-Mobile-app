@@ -170,6 +170,7 @@ function accountRows(d: AdminUserDetails): { known: Row[]; other: Row[] } {
     p.rating = count > 0 ? `${Number(p.rating).toFixed(1)} (${count} rating${count === 1 ? '' : 's'})` : 'No ratings yet';
     delete p.rating_count;
   }
+  if (p.role !== 'supplier') delete p.is_verified;
   return buildRows(p, ACCOUNT_FIELDS);
 }
 
@@ -286,7 +287,7 @@ export function MemberDetails({ userId, changeVersion, isDark }: Props) {
         role === 'farmer' ? 'sprout-outline' : role === 'buyer' ? 'basket-outline' : 'storefront-outline',
         details.roleProfile ? roleInfo.known : [{ label: 'Status', value: 'Role profile not completed' }]
       )}
-      {renderSection('Verification', 'shield-check-outline', verificationRows(details))}
+      {role === 'supplier' && renderSection('Verification', 'shield-check-outline', verificationRows(details))}
       {renderSection('Other fields', 'database-outline', [...account.other, ...roleInfo.other])}
     </View>
   );

@@ -129,7 +129,7 @@ export const FieldCard: React.FC<FieldCardProps> = ({
 
 const styles = StyleSheet.create({
   cardWrapper: {
-    width: 216,
+    width: '100%',
     marginRight: 14,
   },
   cardContainer: {
@@ -161,7 +161,7 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F3EFE6',
+    backgroundColor: '#1C3B23',
   },
   placeholderEmoji: {
     fontSize: 34,
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   },
   placeholderText: {
     fontSize: 12,
-    color: '#657E6B',
+    color: '#CFE2D2',
     fontWeight: '600',
   },
   topActionsRow: {

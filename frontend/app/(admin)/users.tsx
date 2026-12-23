@@ -265,17 +265,31 @@ export default function AdminUsersScreen() {
     }
   };
 
-  const { totalMembers, farmersCount, buyersCount, suppliersCount, newThisWeek } = useMemo(() => {
-    const nonAdmins = allUsers.filter((u) => u.role !== 'admin');
-    const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    return {
-      totalMembers: nonAdmins.length,
-      farmersCount: nonAdmins.filter((u) => u.role === 'farmer').length,
-      buyersCount: nonAdmins.filter((u) => u.role === 'buyer').length,
-      suppliersCount: nonAdmins.filter((u) => u.role === 'supplier').length,
-      newThisWeek: nonAdmins.filter((u) => new Date(u.createdAt).getTime() >= oneWeekAgo).length,
-    };
-  }, [allUsers]);
+  const renderStatusPill = (member: AdminMemberItem) => {
+    if (member.role !== 'supplier') return null;
+    if (member.isVerified) {
+      return (
+        <View style={styles.activeStatusPill}>
+          <View style={styles.activeDot} />
+          <Text style={styles.activeStatusText}>Verified</Text>
+        </View>
+      );
+    }
+    if (member.hasPendingVerification) {
+      return (
+        <View style={[styles.activeStatusPill, styles.pendingPill]}>
+          <View style={[styles.activeDot, styles.pendingDot]} />
+          <Text style={[styles.activeStatusText, styles.pendingText]}>Pending</Text>
+        </View>
+      );
+    }
+    return (
+      <View style={[styles.activeStatusPill, styles.unverifiedPill]}>
+        <View style={[styles.activeDot, styles.unverifiedDot]} />
+        <Text style={[styles.activeStatusText, styles.unverifiedText]}>Unverified</Text>
+      </View>
+    );
+  };
 
   const filteredMembers = useMemo(() => {
     const trimmedQuery = searchQuery.trim().toLowerCase();
@@ -368,12 +382,14 @@ export default function AdminUsersScreen() {
               <View style={styles.heroTopRow}>
                 <Text style={styles.memberMetricLabel}>Registered members</Text>
                 <View style={styles.memberMetricRow}>
-                  <Text style={styles.memberCountNumber}>
-                    {loading ? '—' : totalMembers}
-                  </Text>
-                  <Text style={styles.memberCountSubtext}>
-                    +{newThisWeek} this week
-                  </Text>
+                  <Text style={styles.memberCountNumber}>{formatCount(counts?.total)}</Text>
+                  {counts && (
+                    <Text style={styles.memberCountSubtext}>
+                      {counts.joinedLast7Days > 0
+                        ? `+${counts.joinedLast7Days} this week`
+                        : `${counts.suppliers.toLocaleString()} suppliers`}
+                    </Text>
+                  )}
                 </View>
               </View>
 

@@ -1,13 +1,16 @@
+import { FarmerSupplyOrders } from '@/components/farmer/FarmerSupplyOrders';
+import { SupplierCatalogueHeader } from '@/components/farmer/SupplierCatalogueHeader';
+import { showSupplierOrderSuccess } from '@/utils/showSupplierOrderSuccess';
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
-  Modal,
   Platform,
   RefreshControl,
   ScrollView,
@@ -31,6 +34,8 @@ export default function FarmerSupplierMarketplaceScreen() {
   const [isDark] = useDarkMode();
   const { farmerId } = useAuth();
 
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const showOrders = () => router.setParams({ section: 'orders' });
   const [products, setProducts] = useState<CatalogueProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -188,20 +193,10 @@ export default function FarmerSupplierMarketplaceScreen() {
         )
       );
 
-      setOrderModalVisible(false);
-      Alert.alert(
-        'Order Placed Successfully!',
+      showSupplierOrderSuccess(
         `Your request for ${orderQty} ${selectedProduct.soldPer || 'pack'} of "${selectedProduct.title}" has been sent to the supplier.`,
-        [
-          {
-            text: 'View My Orders',
-            onPress: () => router.push('/(farmer)/suppliers/orders'),
-          },
-          {
-            text: 'Done',
-            style: 'cancel',
-          },
-        ]
+        () => setOrderModalVisible(false),
+        showOrders
       );
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'An unexpected error occurred.');
@@ -305,23 +300,15 @@ export default function FarmerSupplierMarketplaceScreen() {
     );
   };
 
+  if (section === 'orders') {
+    return <FarmerSupplyOrders onBrowse={() => router.setParams({ section: 'products' })} />;
+  }
+
   return (
     <SafeAreaView style={[styles.safeArea, isDark && styles.safeAreaDark]} edges={['top', 'left', 'right']}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* Header Bar */}
-      <View style={[styles.header, isDark && styles.headerDark]}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          style={[styles.backButton, isDark && styles.backButtonDark]}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <Feather name="arrow-left" size={20} color={isDark ? '#E8F5E9' : '#1C3723'} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, isDark && styles.headerTitleDark]}>
-          Supplier Catalogue
-        </Text>
-      </View>
+      <SupplierCatalogueHeader active="Products" onSwitch={showOrders} />
 
       {/* Search Input */}
       <View style={[styles.searchContainer, isDark && styles.searchContainerDark]}>
@@ -465,7 +452,7 @@ export default function FarmerSupplierMarketplaceScreen() {
                       {selectedProduct.title}
                     </Text>
                     <Text style={[styles.modalProductSupplier, isDark && styles.modalProductSupplierDark]}>
-                      {selectedProduct.supplierName || 'Verified Supplier'}
+                      {selectedProduct.supplierName || 'Supplier'}
                     </Text>
                     <Text style={[styles.modalProductPrice, isDark && styles.modalProductPriceDark]}>
                       Rs. {selectedProduct.price.toLocaleString()} / {selectedProduct.soldPer || 'unit'}
@@ -645,40 +632,6 @@ const styles = StyleSheet.create({
   },
   safeAreaDark: {
     backgroundColor: '#0E1710',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E0E0E0',
-    backgroundColor: '#FFFFFF',
-  },
-  headerDark: {
-    backgroundColor: '#162219',
-    borderBottomColor: '#1E2F23',
-  },
-  backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F0EFEA',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backButtonDark: {
-    backgroundColor: '#203324',
-  },
-  headerTitle: {
-    flex: 1,
-    marginLeft: 12,
-    color: '#1C3723',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  headerTitleDark: {
-    color: '#E8F5E9',
   },
   searchContainer: {
     flexDirection: 'row',

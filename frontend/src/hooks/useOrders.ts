@@ -40,7 +40,7 @@ export function useFarmerOrders(customFarmerId?: string) {
   }, [farmerId]);
 
   useEffect(() => {
-    loadOrders();
+    void Promise.resolve().then(() => loadOrders());
 
     // Subscribe to Realtime order changes for this farmer
     const unsubscribe = ordersService.subscribeToOrders({ farmerId }, () => {
@@ -179,7 +179,7 @@ export function useBuyerOrders(customBuyerId?: string) {
   }, [buyerId]);
 
   useEffect(() => {
-    loadOrders();
+    void Promise.resolve().then(() => loadOrders());
 
     // Subscribe to Realtime order changes for this buyer
     const unsubscribe = ordersService.subscribeToOrders({ buyerId }, () => {
@@ -242,7 +242,7 @@ export function useMarketplaceListings() {
   }, []);
 
   useEffect(() => {
-    loadListings();
+    void Promise.resolve().then(() => loadListings());
   }, [loadListings]);
 
   return {

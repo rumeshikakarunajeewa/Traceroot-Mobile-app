@@ -67,6 +67,7 @@ export interface ProduceListing {
   isOrganic?: boolean;
   /** harvest_listings.id — pass as listingId when ordering so stock is reserved */
   listingId?: string;
+  agreementOnly?: boolean;
   /** harvests.id of the listed crop, for traceability */
   harvestId?: string;
   title?: string;

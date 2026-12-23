@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { PopupHost } from '@/components/ui/Popup';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -28,6 +29,7 @@ export default function RootLayout() {
           },
         }}
       />
+      <PopupHost />
     </View>
   );
 }

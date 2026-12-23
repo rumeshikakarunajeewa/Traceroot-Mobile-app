@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
@@ -8,7 +9,6 @@ import {
   Image,
   ImageBackground,
   Linking,
-  Alert,
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -29,7 +29,6 @@ interface BuyerProfileData {
   id: string;
   fullName: string;
   initials: string;
-  isVerified: boolean;
   avatarUrl: string;
   roleTitle: string;
   company: string;
@@ -56,7 +55,6 @@ const MOCK_BUYERS: Record<string, BuyerProfileData> = {
     id: 'buyer-saman',
     fullName: 'Saman Perera',
     initials: 'SP',
-    isVerified: true,
     avatarUrl:
       'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
     roleTitle: 'Wholesale Commercial Buyer',
@@ -82,7 +80,6 @@ const MOCK_BUYERS: Record<string, BuyerProfileData> = {
     id: 'buyer-nimal',
     fullName: 'Nimal Silva',
     initials: 'NS',
-    isVerified: true,
     avatarUrl:
       'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80',
     roleTitle: 'Organic Sourcing Manager',
@@ -108,7 +105,6 @@ const MOCK_BUYERS: Record<string, BuyerProfileData> = {
     id: 'buyer-kamal',
     fullName: 'Kamal Jayasuriya',
     initials: 'KJ',
-    isVerified: true,
     avatarUrl:
       'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80',
     roleTitle: 'Procurement Director',
@@ -177,8 +173,7 @@ export default function BuyerProfileViewScreen() {
       id: params.id || 'buyer-default',
       fullName: name,
       initials: initials || 'BP',
-      isVerified: true,
-      avatarUrl:
+        avatarUrl:
         'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
       roleTitle: 'Commercial Produce Buyer',
       company: params.company || 'Organic Market Network',
@@ -186,7 +181,7 @@ export default function BuyerProfileViewScreen() {
       province: 'Western Province',
       country: 'Sri Lanka',
       coordinates: '6.9271° N, 79.8612° E',
-      bio: 'Verified commercial buyer on TraceRoot procuring sustainable, pesticide-free fresh harvests with transparent traceability.',
+      bio: 'Commercial buyer on TraceRoot procuring sustainable, pesticide-free fresh harvests with transparent traceability.',
       ordersCount: 95,
       contractsCount: 4,
       kgSourced: '10.5k',
@@ -368,25 +363,9 @@ export default function BuyerProfileViewScreen() {
                       <Text style={styles.avatarInitials}>{buyer.initials}</Text>
                     </View>
                   )}
-                  {buyer.isVerified && (
-                    <View style={styles.verifiedCheckBadge}>
-                      <Feather name="check" size={12} color="#FFFFFF" />
-                    </View>
-                  )}
                 </View>
 
                 <View style={styles.heroIdentityCol}>
-                  {buyer.isVerified && (
-                    <View style={styles.verifiedBadgePill}>
-                      <Ionicons
-                        name="shield-checkmark"
-                        size={12}
-                        color="#2B5A39"
-                        style={{ marginRight: 4 }}
-                      />
-                      <Text style={styles.verifiedBadgeText}>Verified Organic Buyer</Text>
-                    </View>
-                  )}
                   <Text style={styles.heroNameText} numberOfLines={1}>
                     {buyer.fullName}
                   </Text>
@@ -573,7 +552,7 @@ export default function BuyerProfileViewScreen() {
                   <View>
                     <Text style={[styles.infoLabel, isDark && styles.infoLabelDark]}>Business Registration</Text>
                     <Text style={[styles.infoVal, isDark && styles.infoValDark]}>
-                      {buyer.registrationId} • Verified Commercial Buyer
+                      {buyer.registrationId} • Commercial Buyer
                     </Text>
                   </View>
                 </View>

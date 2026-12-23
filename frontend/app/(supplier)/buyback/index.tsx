@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
@@ -5,7 +6,6 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ImageBackground,
   Platform,
   RefreshControl,
@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { cancellationService, type CancellationRequest } from '../../../src/services/cancellation.service';
 import { SupplierProjectApplications } from '../../../src/components/supplier/SupplierProjectApplications';
 import {
   BuybackProgram,
@@ -59,13 +60,18 @@ export default function SupplierBuybackScreen() {
   const userId = user?.id;
 
   const [programs, setPrograms] = useState<BuybackProgram[]>([]);
+  const [requests, setRequests] = useState<Record<string, CancellationRequest>>({});
   const [projectApplications, setProjectApplications] = useState<BuybackProjectApplication[]>([]);
+  const [section, setSection] = useState<'programs' | 'requests'>('programs');
+  const pending = projectApplications.filter((a) => a.status === 'pending').length;
+  const latestLoad = React.useRef(0);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadData = useCallback(
     async (isRefresh = false) => {
+      const request = ++latestLoad.current;
       if (!userId) {
         setPrograms([]);
         setProjectApplications([]);
@@ -84,14 +90,21 @@ export default function SupplierBuybackScreen() {
           contractsService.getSupplierBuybackProjectApplications(userId),
         ]);
 
+        if (request !== latestLoad.current) return;
         setPrograms(programRows);
         setProjectApplications(applicationRows);
+        const latest = await cancellationService.getLatestRequests('application',
+          applicationRows.filter((row) => row.status === 'accepted').map((row) => row.id));
+        if (request === latestLoad.current) setRequests(latest);
       } catch (err) {
+        if (request !== latestLoad.current) return;
         console.warn('[SupplierBuyback] Error loading buyback data:', err);
         setLoadError(err instanceof Error ? err.message : 'Unable to load buy-back data.');
       } finally {
-        setIsLoading(false);
-        setRefreshing(false);
+        if (request === latestLoad.current) {
+          setIsLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [userId]
@@ -109,6 +122,7 @@ export default function SupplierBuybackScreen() {
     const unsubPrograms = contractsService.subscribeToPrograms(userId, () => {
       void loadData(true);
     });
+    const unsubRequests = cancellationService.subscribe(() => void loadData(true));
     const unsubApplications = contractsService.subscribeToProjectApplications(userId, () => {
       void loadData(true);
     });
@@ -116,6 +130,7 @@ export default function SupplierBuybackScreen() {
     return () => {
       unsubPrograms();
       unsubApplications();
+      unsubRequests();
     };
   }, [userId, loadData]);
 
@@ -337,7 +352,25 @@ export default function SupplierBuybackScreen() {
           </TouchableOpacity>
         )}
 
-        {/* ── 4. Section Header ───────────────────────────────────── */}
+        <View style={[styles.tabs, isDark && { backgroundColor: '#24392C' }]}>
+          {(['programs', 'requests'] as const).map((key) => {
+            const selected = section === key;
+            return (
+              <TouchableOpacity
+                key={key}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                onPress={() => setSection(key)}
+                style={[styles.tab, selected && styles.selectedTab]}
+              >
+                <Text style={[styles.tabText, (selected || isDark) && { color: '#FFFFFF' }]}>
+                  {key === 'programs' ? 'Your Programs' : 'Farmer-Selected Projects' + (pending ? ` (${pending})` : '')}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {section === 'programs' && (
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
             Your Projects
@@ -346,24 +379,44 @@ export default function SupplierBuybackScreen() {
           <TouchableOpacity
             activeOpacity={0.82}
             onPress={openCreateProgramScreen}
-            style={[styles.newPillBtn, isDark && styles.newPillBtnDark]}
+            accessibilityRole="button"
+            accessibilityLabel="Create buy-back project"
+            style={styles.newPillBtn}
           >
-            <Text style={[styles.newPillText, isDark && styles.newPillTextDark]}>
-              New
+            <MaterialCommunityIcons name="plus" size={19} color="#FFFFFF" />
+            <Text style={styles.newPillText}>
+              Create Project
             </Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={15}
-              color={isDark ? '#E8F3EA' : '#2E3F31'}
-            />
           </TouchableOpacity>
-        </View>
+        </View>)}
 
         {/* ── 5. Content List ─────────────────────────────────────── */}
         {isLoading && !refreshing ? (
           <View style={styles.loadingState}>
             <ActivityIndicator color={isDark ? '#4ADE80' : '#1E462C'} size="large" />
           </View>
+        ) : section === 'requests' ? (
+          <SupplierProjectApplications
+            programs={programs}
+            applications={projectApplications}
+            requests={requests}
+            onChanged={() => void loadData(true)}
+            isDark={isDark}
+            onDelete={async (id) => {
+              await contractsService.deleteRejectedRequest(id);
+              setProjectApplications((rows) => rows.filter((row) => row.id !== id));
+            }}
+            onReview={async (id, decision) => {
+              try {
+                await contractsService.reviewProjectApplication(id, decision);
+                setProjectApplications((rows) => rows.map((row) =>
+                  row.id === id ? { ...row, status: decision as 'accepted' | 'rejected' } : row
+                ));
+              } finally {
+                await loadData(true);
+              }
+            }}
+          />
         ) : (
           programs.length > 0 ? (
             programs.map((program) => {
@@ -526,20 +579,6 @@ export default function SupplierBuybackScreen() {
           )
         )}
 
-        {!isLoading && (
-          <>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}>
-                Farmer-Selected Projects
-              </Text>
-            </View>
-            <SupplierProjectApplications
-              programs={programs}
-              applications={projectApplications}
-              isDark={isDark}
-            />
-          </>
-        )}
       </ScrollView>
 
     </SafeAreaView>
@@ -547,6 +586,10 @@ export default function SupplierBuybackScreen() {
 }
 
 const styles = StyleSheet.create({
+  tabs: { flexDirection: 'row', backgroundColor: '#E1E9DF', padding: 4, borderRadius: 16, marginBottom: 18 },
+  tab: { flex: 1, minHeight: 50, padding: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  selectedTab: { backgroundColor: '#205635' },
+  tabText: { fontSize: 13, fontWeight: '700', textAlign: 'center', color: '#294A31' },
   safeArea: {
     flex: 1,
     backgroundColor: '#F5F2EB',
@@ -714,6 +757,8 @@ const styles = StyleSheet.create({
   // ── Section Header ───────────────────────────────────────────────
   sectionHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 12,
@@ -729,26 +774,18 @@ const styles = StyleSheet.create({
   newPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FAF8F4',
-    borderWidth: 1,
-    borderColor: '#DFDAD0',
-    borderRadius: 16,
-    paddingLeft: 12,
-    paddingRight: 8,
-    paddingVertical: 5,
-    gap: 2,
-  },
-  newPillBtnDark: {
-    backgroundColor: '#16271A',
-    borderColor: '#2A422F',
+    backgroundColor: '#237343',
+    borderRadius: 24,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 4,
   },
   newPillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2B3E2E',
-  },
-  newPillTextDark: {
-    color: '#E8F3EA',
+    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 
   loadingState: {

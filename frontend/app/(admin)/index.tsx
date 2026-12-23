@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import React from 'react';
 import {
   View,
   Text,
@@ -7,8 +8,7 @@ import {
   ImageBackground,
   Image,
   TouchableOpacity,
-  ActivityIndicator,
-  RefreshControl,
+  Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -406,82 +406,12 @@ export default function AdminOverviewScreen() {
             <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
               Pending Verification
             </Text>
-            <TouchableOpacity
-              onPress={() => router.replace('/(admin)/users' as any)}
-              accessibilityLabel="See all pending verifications"
-            >
-              <View style={styles.seeAllPill}>
-                <Text style={styles.seeAllText}>See All</Text>
-                <Feather name="chevron-right" size={14} color="#6B7E6C" />
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          {loading ? (
-            <View style={[styles.emptyStateCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
-              <ActivityIndicator size="small" color={theme.primary} />
-            </View>
-          ) : pendingUsers.length === 0 ? (
-            <View
-              style={[
-                styles.emptyStateCard,
-                { backgroundColor: isDark ? '#18271C' : '#FFFFFF' },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name="check-circle-outline"
-                size={36}
-                color={theme.primary}
-              />
-              <Text style={[styles.emptyStateTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-                All Caught Up
-              </Text>
-              <Text style={[styles.emptyStateSubtitle, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
-                No pending user verifications at the moment.
-              </Text>
-            </View>
-          ) : (
-            <View style={{ gap: spacing.xs }}>
-              {pendingUsers.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[styles.recordCard, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}
-                  activeOpacity={0.8}
-                  onPress={() => router.replace('/(admin)/users' as any)}
-                >
-                  <View style={[styles.pendingAvatar, { backgroundColor: isDark ? '#283D2C' : '#E6EAE5' }]}>
-                    <Text style={[styles.pendingAvatarText, { color: isDark ? '#F0F5F1' : '#2D4432' }]}>
-                      {item.fullName.slice(0, 2).toUpperCase()}
-                    </Text>
-                  </View>
-                  <View style={styles.recordInfo}>
-                    <Text style={[styles.recordTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]} numberOfLines={1}>
-                      {item.fullName}
-                    </Text>
-                    <Text style={[styles.recordSubtext, { color: isDark ? '#A2BBA6' : '#738275' }]} numberOfLines={1}>
-                      {item.role.charAt(0).toUpperCase() + item.role.slice(1)} • {item.district || 'Sri Lanka'}
-                    </Text>
-                  </View>
-                  <View style={[styles.traceBadge, styles.traceBadgeOrange]}>
-                    <Text style={[styles.traceBadgeText, styles.traceBadgeTextOrange]}>Review</Text>
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </View>
-
-        {/* Live Connection Badge */}
-        <View style={styles.liveNoticeBadge}>
-          <View style={styles.liveDot} />
-          <Text style={styles.liveNoticeText}>Connected to Supabase • Live Records</Text>
-        </View>
-
-        {/* 1. Recent Records Section */}
-        <View style={styles.sectionContainer}>
-          <View style={styles.pendingHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: isDark ? '#F0F5F1' : '#16301A' }]}>
-              Recent Records
+            <Text style={[styles.cancelSub, { color: isDark ? '#A2BBA6' : '#6B7E6C' }]}>
+              {pendingCancellations === undefined
+                ? 'Checking…'
+                : pendingCancellations > 0
+                  ? `${pendingCancellations} waiting for your approval`
+                  : 'Nothing waiting · project and agreement requests appear here'}
             </Text>
             <TouchableOpacity
               onPress={() => router.replace('/(admin)/records' as any)}

@@ -1,3 +1,4 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState } from 'react';
 import {
   View,
@@ -6,7 +7,6 @@ import {
   ScrollView,
   ImageBackground,
   TouchableOpacity,
-  Alert,
   RefreshControl,
   ActivityIndicator,
   Platform,

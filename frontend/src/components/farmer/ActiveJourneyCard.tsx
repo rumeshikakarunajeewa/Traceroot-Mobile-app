@@ -95,19 +95,27 @@ export const ActiveJourneyCard: React.FC<ActiveJourneyCardProps> = ({
   ];
   const currentStageIdx = (crop.currentStageIndex ?? 3) - 1; // 0-indexed (e.g. 2 for Flowering)
 
-  // Construct subtitle like "Greenhouse · Day 47 · since 15 Aug"
-  const envText = crop.environmentType || 'Greenhouse';
-  const dayText = crop.daysCount ? `Day ${crop.daysCount}` : 'Day 47';
-  const sinceText = crop.startDate ? `since ${crop.startDate}` : 'since 15 Aug';
-  const subTitle = `${envText} · ${dayText} · ${sinceText}`;
+  // Construct subtitle from real crop data
+  const envText = crop.environmentType || 'Open field';
+  const computedDays = (() => {
+    if (typeof crop.daysCount === 'number' && crop.daysCount > 0) return crop.daysCount;
+    if (crop.startDate) {
+      const diff = Math.floor((Date.now() - new Date(crop.startDate).getTime()) / 86400000);
+      return diff >= 0 ? diff + 1 : 1;
+    }
+    return 1;
+  })();
+  const dayText = `Day ${computedDays}`;
+  const sinceText = crop.startDate ? `since ${crop.startDate}` : '';
+  const subTitle = sinceText ? `${envText} · ${dayText} · ${sinceText}` : `${envText} · ${dayText}`;
 
   // Next stage details
-  const nextStageTitle = crop.nextStageName || 'Crop Maturity';
-  const nextStageTime = crop.nextStageEst || 'est. next week';
+  const nextStageTitle = crop.nextStageName || 'Next Stage';
+  const nextStageTime = crop.nextStageEst || 'In progress';
 
   // Evidence counts
-  const recordCount = crop.recordCount ?? 8;
-  const evidenceCount = crop.evidenceCount ?? 6;
+  const recordCount = crop.recordCount ?? 0;
+  const evidenceCount = crop.evidenceCount ?? 0;
 
   return (
     <Animated.View
@@ -171,13 +179,6 @@ export const ActiveJourneyCard: React.FC<ActiveJourneyCardProps> = ({
               </Text>
             </View>
 
-            {/* 55% display */}
-            <View style={styles.percentageContainer}>
-              <Text style={styles.percentageNumber}>
-                {crop.growthPercentage ?? 55}
-                <Text style={styles.percentageSymbol}>%</Text>
-              </Text>
-            </View>
           </View>
         </View>
 

@@ -1,6 +1,8 @@
+import { validateProfileInputs } from '@/utils/profileValidation';
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import React, { useState } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -11,7 +13,6 @@ import {
   Platform,
   ActivityIndicator,
   Image,
-  Alert,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -179,8 +180,11 @@ const EditProfileForm: React.FC<{
   };
 
   const handleSave = () => {
-    if (!fullName.trim()) {
-      Alert.alert('Required Field', 'Please enter your Full Name.');
+    const validationError = validateProfileInputs({
+      fullName, company, phone, email, district, province, address, registrationId, bio,
+    }, 'fullName');
+    if (validationError) {
+      Alert.alert('Check profile details', validationError);
       return;
     }
 

@@ -2,12 +2,12 @@
 // Shows the latest request's state (waiting for admin, rejected, approved) and
 // lets the farmer / supplier send a request with a reason or withdraw their own.
 
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal, PopupCard } from '@/components/ui/Popup';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -23,8 +23,6 @@ import {
   CancellationTargetType,
 } from '../../services/cancellation.service';
 
-const MIN_REASON = 10;
-
 interface Props {
   targetType: CancellationTargetType;
   targetId: string;
@@ -37,6 +35,7 @@ interface Props {
   approvalNote?: string;
   /** Called after a request is sent or withdrawn. */
   onChanged?: () => void;
+  supplierRejection?: boolean;
   compact?: boolean;
 }
 
@@ -53,6 +52,7 @@ export function CancellationControl({
   isDark,
   approvalNote,
   onChanged,
+  supplierRejection = false,
   compact,
 }: Props) {
   const [modalOpen, setModalOpen] = useState(false);
@@ -63,12 +63,15 @@ export function CancellationControl({
   const muted = isDark ? '#A2BBA6' : '#6B7E6C';
   const main = isDark ? '#F0F5F1' : '#16301A';
   const trimmed = reason.trim();
+  const canSubmit = trimmed.length > 0 && !submitting;
+  const action = supplierRejection ? 'Request rejection' : 'Request cancellation';
+  const kind = supplierRejection ? 'Rejection' : 'Cancellation';
 
   const submit = async () => {
-    if (trimmed.length < MIN_REASON || submitting) return;
+    if (!canSubmit) return;
     setSubmitting(true);
     try {
-      const res = await cancellationService.requestCancellation(targetType, targetId, trimmed);
+      const res = await cancellationService.requestCancellation(targetType, targetId, trimmed, supplierRejection);
       if (!res.success) {
         Alert.alert('Request not sent', res.error || 'Please try again.');
         return;
@@ -77,9 +80,15 @@ export function CancellationControl({
       setReason('');
       Alert.alert(
         'Request sent to admin',
-        `Your cancellation request ${res.request?.requestCode ?? ''} for ${targetLabel} is waiting for admin approval. The ${targetType} stays active until an admin approves it.`
+        `Your ${kind.toLowerCase()} request ${res.request?.requestCode ?? ''} for ${targetLabel} is waiting for admin approval. The ${targetType} stays active until an admin approves it.`
       );
       onChanged?.();
+    } catch (error) {
+      console.warn('[CancellationControl] Failed to send cancellation request:', error);
+      Alert.alert(
+        'Request not sent',
+        error instanceof Error ? error.message : 'Could not reach the server. Check your connection and try again.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -87,7 +96,7 @@ export function CancellationControl({
 
   const withdraw = () => {
     if (!request) return;
-    Alert.alert('Withdraw request', `Withdraw cancellation request ${request.requestCode}?`, [
+    Alert.alert('Withdraw request', `Withdraw ${kind.toLowerCase()} request ${request.requestCode}?`, [
       { text: 'Keep request', style: 'cancel' },
       {
         text: 'Withdraw',
@@ -116,7 +125,7 @@ export function CancellationControl({
         <MaterialCommunityIcons name="clock-alert-outline" size={18} color="#B45309" />
         <View style={styles.bannerBody}>
           <Text style={[styles.bannerTitle, { color: isDark ? '#FBBF24' : '#92400E' }]}>
-            Cancellation awaiting admin approval
+            {kind} awaiting admin approval
           </Text>
           <Text style={[styles.bannerText, { color: isDark ? '#FCD34D' : '#92400E' }]}>
             {request!.requestCode} · requested by {isMine ? 'you' : `the ${request!.requesterRole}`} on{' '}
@@ -165,7 +174,7 @@ export function CancellationControl({
         <View style={[styles.banner, styles.bannerRejected, isDark && styles.bannerRejectedDark]}>
           <MaterialCommunityIcons name="close-octagon-outline" size={18} color="#4B5563" />
           <View style={styles.bannerBody}>
-            <Text style={[styles.bannerTitle, { color: main }]}>Cancellation request rejected</Text>
+            <Text style={[styles.bannerTitle, { color: main }]}>{kind} request denied</Text>
             <Text style={[styles.bannerText, { color: muted }]}>
               {request!.requestCode} · {formatDate(request!.reviewedAt)}
               {request!.adminNotes ? ` · Admin: ${request!.adminNotes}` : ''}
@@ -179,29 +188,31 @@ export function CancellationControl({
         onPress={() => setModalOpen(true)}
         style={[styles.requestBtn, isDark && styles.requestBtnDark]}
         accessibilityRole="button"
-        accessibilityLabel={`Request cancellation of ${targetLabel}`}
+        accessibilityLabel={`${action} of ${targetLabel}`}
       >
         <MaterialCommunityIcons name="file-cancel-outline" size={17} color="#B91C1C" />
-        <Text style={styles.requestBtnText}>Request cancellation</Text>
+        <Text style={styles.requestBtnText}>{action}</Text>
       </TouchableOpacity>
       <Text style={[styles.hint, { color: muted }]}>
-        This {targetType} has started, so cancelling needs admin approval.
+        {supplierRejection ? 'The farmer stays enrolled until an admin approves your request.' : targetType === 'application'
+          ? 'An admin must approve your cancellation request before this application is cancelled.'
+          : `This ${targetType} has started, so cancelling needs admin approval.`}
         {approvalNote ? ` ${approvalNote}` : ''}
       </Text>
 
       <Modal visible={modalOpen} transparent animationType="fade" onRequestClose={() => setModalOpen(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => !submitting && setModalOpen(false)} />
-          <View style={[styles.sheet, { backgroundColor: isDark ? '#18271C' : '#FFFFFF' }]}>
-            <Text style={[styles.sheetTitle, { color: main }]}>Request cancellation</Text>
+          <PopupCard compact tone="warning" dark={!!isDark}>
+            <Text style={[styles.sheetTitle, { color: main }]}>{action}</Text>
             <Text style={[styles.sheetText, { color: muted }]}>
-              {`An admin will review your request to cancel ${targetLabel}. It stays active until the request is approved.`}
+              {`An admin will review your request to ${supplierRejection ? "reject" : "cancel"} ${targetLabel}. It stays active until the request is approved.`}
               {approvalNote ? `\n\n${approvalNote}` : ''}
             </Text>
             <TextInput
               value={reason}
               onChangeText={setReason}
-              placeholder="Why does this need to be cancelled?"
+              placeholder={supplierRejection ? 'Why should this application be rejected?' : 'Why does this need to be cancelled?'}
               placeholderTextColor={muted}
               multiline
               maxLength={500}
@@ -210,12 +221,10 @@ export function CancellationControl({
                 styles.input,
                 { color: main, borderColor: isDark ? '#2F4A35' : '#D6DED4', backgroundColor: isDark ? '#0E1710' : '#F8F5F0' },
               ]}
-              accessibilityLabel="Reason for cancellation"
+              accessibilityLabel={`Reason for ${kind.toLowerCase()}`}
             />
-            <Text style={[styles.counter, { color: trimmed.length < MIN_REASON ? '#B45309' : muted }]}>
-              {trimmed.length < MIN_REASON
-                ? `At least ${MIN_REASON} characters (${trimmed.length}/${MIN_REASON})`
-                : `${trimmed.length}/500`}
+            <Text style={[styles.counter, { color: muted }]}>
+              {reason.length}/500
             </Text>
             <View style={styles.sheetActions}>
               <TouchableOpacity
@@ -227,11 +236,11 @@ export function CancellationControl({
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={submit}
-                disabled={submitting || trimmed.length < MIN_REASON}
+                disabled={!canSubmit}
                 style={[
                   styles.sheetBtn,
                   styles.sheetBtnDanger,
-                  (submitting || trimmed.length < MIN_REASON) && styles.disabled,
+                  !canSubmit && styles.disabled,
                 ]}
               >
                 {submitting ? (
@@ -241,7 +250,7 @@ export function CancellationControl({
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </PopupCard>
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -282,10 +291,9 @@ const styles = StyleSheet.create({
   requestBtnDark: { backgroundColor: '#2A1515', borderColor: '#7F1D1D' },
   requestBtnText: { color: '#B91C1C', fontSize: 14, fontWeight: '700' },
   hint: { fontSize: 11, textAlign: 'center', marginTop: 6, lineHeight: 15 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 },
-  sheet: { borderRadius: 20, padding: 18 },
-  sheetTitle: { fontSize: 18, fontWeight: '800', marginBottom: 6 },
-  sheetText: { fontSize: 13, lineHeight: 19, marginBottom: 12 },
+  overlay: { flex: 1, backgroundColor: 'rgba(6, 22, 18, 0.62)', justifyContent: 'center', padding: 20 },
+  sheetTitle: { textAlign: 'center', fontSize: 20, fontWeight: '800', marginBottom: 6 },
+  sheetText: { textAlign: 'center', fontSize: 14, lineHeight: 21, marginBottom: 12 },
   input: {
     minHeight: 96,
     borderWidth: 1,

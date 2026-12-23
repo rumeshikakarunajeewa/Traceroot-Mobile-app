@@ -51,12 +51,6 @@ export const BuyerProfileHero: React.FC<BuyerProfileHeroProps> = ({
                 </View>
               )}
 
-              {/* Orange verified checkmark badge */}
-              {profile.isVerified && (
-                <View style={styles.verifiedCheckBadge}>
-                  <MaterialCommunityIcons name="check" size={13} color="#FFFFFF" />
-                </View>
-              )}
             </View>
 
             {/* User credentials */}

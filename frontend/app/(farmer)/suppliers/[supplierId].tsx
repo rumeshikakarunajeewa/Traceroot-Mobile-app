@@ -1,14 +1,15 @@
+import { openSupplierOrders, showSupplierOrderSuccess } from '@/utils/showSupplierOrderSuccess';
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
+import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
   Linking,
-  Modal,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -93,6 +94,7 @@ export default function SupplierStorefrontScreen() {
           avatar_url,
           bio,
           trust_score,
+          is_verified,
           phone
         `)
         .eq('id', supplierId)
@@ -123,7 +125,7 @@ export default function SupplierStorefrontScreen() {
       if (profileData) {
         setSupplier({
           id: profileData.id,
-          name: profileData.full_name || 'Verified Supplier',
+          name: profileData.full_name || 'Supplier',
           farmName: profileData.farm_name,
           district: supplierDetails?.district || profileData.district || '',
           province: supplierDetails?.province || profileData.province || '',
@@ -132,7 +134,7 @@ export default function SupplierStorefrontScreen() {
           trustScore: profileData.trust_score || 98,
           rating: computedRating,
           phone: profileData.phone,
-          isVerified: true,
+          isVerified: Boolean(profileData.is_verified),
         });
       } else {
         // Fallback placeholder profile
@@ -146,7 +148,7 @@ export default function SupplierStorefrontScreen() {
           trustScore: 99,
           rating: computedRating,
           phone: '+94 77 123 4567',
-          isVerified: true,
+          isVerified: false,
         });
       }
 
@@ -300,20 +302,10 @@ export default function SupplierStorefrontScreen() {
         )
       );
 
-      setOrderModalVisible(false);
-      Alert.alert(
-        'Order Placed Successfully!',
+      showSupplierOrderSuccess(
         `Your request for ${orderQty} ${selectedProduct.soldPer || 'pack'} of "${selectedProduct.title}" has been sent to ${supplier?.farmName || supplier?.name || 'the supplier'}.`,
-        [
-          {
-            text: 'View My Orders',
-            onPress: () => router.push('/(farmer)/suppliers/orders'),
-          },
-          {
-            text: 'Done',
-            style: 'cancel',
-          },
-        ]
+        () => setOrderModalVisible(false),
+        openSupplierOrders
       );
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'An unexpected error occurred.');
@@ -418,7 +410,7 @@ export default function SupplierStorefrontScreen() {
 
             <TouchableOpacity
               style={[styles.contactButton, isDark && styles.contactButtonDark]}
-              onPress={() => router.push('/(farmer)/suppliers/orders')}
+              onPress={openSupplierOrders}
             >
               <Feather name="package" size={14} color={isDark ? '#4ADE80' : '#255D35'} />
               <Text style={[styles.contactButtonText, isDark && styles.contactButtonTextDark]}>
@@ -624,7 +616,7 @@ export default function SupplierStorefrontScreen() {
           {supplier?.farmName || supplier?.name || 'Supplier Storefront'}
         </Text>
         <TouchableOpacity
-          onPress={() => router.push('/(farmer)/suppliers/orders')}
+          onPress={openSupplierOrders}
           style={[styles.myOrdersIconBtn, isDark && styles.myOrdersIconBtnDark]}
         >
           <Feather name="package" size={18} color={isDark ? '#4ADE80' : '#255D35'} />
@@ -687,7 +679,7 @@ export default function SupplierStorefrontScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={[styles.modalTitle, isDark && styles.modalTitleDark]}>Order From Supplier</Text>
                 <Text style={[styles.modalSubtitle, isDark && styles.modalSubtitleDark]}>
-                  {supplier?.farmName || supplier?.name || 'Verified Supplier'}
+                  {supplier?.farmName || supplier?.name || 'Supplier'}
                 </Text>
               </View>
               <TouchableOpacity

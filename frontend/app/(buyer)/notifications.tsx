@@ -1,7 +1,7 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -41,6 +41,8 @@ function notificationIcon(type: BuyerNotification['type']): keyof typeof Feather
       return 'message-circle';
     case 'verification':
       return 'check-circle';
+    case 'system':
+      return 'volume-2';
     default:
       return 'bell';
   }
@@ -132,7 +134,8 @@ export default function BuyerNotificationsScreen() {
     }
 
     if (notification.type === 'order') {
-      if (!notification.ref_key) return;
+      // Admin notices (disputes, listings) use prefixed keys such as "dispute:<id>".
+      if (!notification.ref_key || notification.ref_key.includes(':')) return;
       router.push({
         pathname: '/(buyer)/orders/[id]',
         params: { id: notification.ref_key },
@@ -146,6 +149,8 @@ export default function BuyerNotificationsScreen() {
       } else {
         router.push('/(buyer)/messages');
       }
+    } else if (notification.type === 'contract') {
+      router.push('/(buyer)/agreements' as any);
     } else if (notification.type === 'verification') {
       router.push('/(buyer)/profile');
     }

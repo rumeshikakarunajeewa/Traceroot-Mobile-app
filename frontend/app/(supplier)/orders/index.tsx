@@ -1,10 +1,10 @@
+import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   Image,
   Platform,
   RefreshControl,
@@ -20,21 +20,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   acceptAndPackOrder,
   declineOrder,
+  removeCompletedOrder,
   useSupplierOrders,
   loadSupplierOrders,
 } from '../../../src/store/supplierOrdersStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { useLanguage } from '../../../src/i18n/languageStore';
 import { SupplierOrderRequest } from '../../../src/types/supplier.types';
-import { authService } from '../../../src/services/auth.service';
-import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
-import { RateUserModal } from '../../../src/components/common/RateUserModal';
 
 type FilterTab = 'All' | 'New' | 'Packing' | 'Completed';
 
 const SHELF_BANNER_IMAGE = require('../../../assets/images/supplier_shelf_banner.jpg');
 
 export default function SupplierOrdersScreen() {
+  // A dashboard View All opens an unfiltered list, even when this tab is mounted.
+  const { viewAll } = useLocalSearchParams<{ viewAll?: string }>();
+  return <SupplierOrdersList key={viewAll} />;
+}
+
+function SupplierOrdersList() {
   const [isDark] = useDarkMode();
   const { t } = useLanguage();
   const [orders, updateOrderStatus] = useSupplierOrders();
@@ -43,14 +47,6 @@ export default function SupplierOrdersScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('All');
   const [refreshing, setRefreshing] = useState(false);
-
-  // Farmer rating modal state
-  const [rateTargetOrder, setRateTargetOrder] = useState<SupplierOrderRequest | null>(null);
-  const [existingFarmerRating, setExistingFarmerRating] = useState<{
-    rating: number;
-    reviewText: string;
-  } | null>(null);
-  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
 
   // Expanded cards set (tracked by order id)
   const [expandedCardIds, setExpandedCardIds] = useState<Set<string>>(
@@ -126,46 +122,6 @@ export default function SupplierOrdersScreen() {
     }
   };
 
-  const handleOpenRateFarmer = async (order: SupplierOrderRequest) => {
-    if (!order.farmerId) return;
-    setRateTargetOrder(order);
-    const session = await authService.getSession();
-    if (session?.user?.id) {
-      const existing = await ratingsService.getMyRatingForUser(session.user.id, order.farmerId);
-      setExistingFarmerRating(existing);
-    } else {
-      setExistingFarmerRating(null);
-    }
-  };
-
-  const handleSubmitFarmerRating = async (score: number, reviewText: string) => {
-    if (!rateTargetOrder?.farmerId) return;
-    setIsSubmittingRating(true);
-    const res = await ratingsService.submitUserRating({
-      targetUserId: rateTargetOrder.farmerId,
-      targetRole: 'farmer',
-      rating: score,
-      reviewText,
-      contextType: 'supplier_order',
-      contextId: rateTargetOrder.dbId || rateTargetOrder.id,
-    });
-    setIsSubmittingRating(false);
-
-    if (!res.success) {
-      Alert.alert('Rating Failed', res.error || 'Could not submit farmer rating.');
-      return;
-    }
-
-    const farmerLabel = rateTargetOrder.farmerName;
-    setRateTargetOrder(null);
-    Alert.alert(
-      'Rating Saved',
-      `${farmerLabel}'s rating is now ${formatRatingScore(res.averageRating)} (${res.totalRatings} review${
-        res.totalRatings === 1 ? '' : 's'
-      }).`
-    );
-  };
-
   const handleAcceptAndPack = (order: SupplierOrderRequest) => {
     Alert.alert(
       'Accept & Pack Request',
@@ -208,6 +164,26 @@ export default function SupplierOrdersScreen() {
         {
           text: 'Confirm Delivered',
           onPress: () => updateOrderStatus(order.id, 'Completed'),
+        },
+      ]
+    );
+  };
+
+  const handleRemoveCompletedOrder = (order: SupplierOrderRequest) => {
+    Alert.alert(
+      'Remove Completed Order',
+      `Remove ${order.id} for ${order.farmerName} from your completed orders?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            const removed = await removeCompletedOrder(order.id);
+            if (!removed) {
+              Alert.alert('Remove Failed', 'Could not remove this completed order. Please try again.');
+            }
+          },
         },
       ]
     );
@@ -945,7 +921,7 @@ export default function SupplierOrdersScreen() {
                               isDark && styles.infoTileValueDark,
                             ]}
                           >
-                            {order.deliveryMethod === 'Farm delivery'
+                            {order.deliveryMethod === 'Farm Delivery'
                               ? t('farmDelivery')
                               : order.deliveryMethod}
                           </Text>
@@ -991,7 +967,7 @@ export default function SupplierOrdersScreen() {
                       </View>
 
                       {/* Farmer Notes if present */}
-                      {order.notes ? (
+                      {order.notes?.trim() ? (
                         <View style={[styles.farmerNotesCard, isDark && styles.farmerNotesCardDark]}>
                           <View style={styles.farmerNotesHeader}>
                             <MaterialCommunityIcons
@@ -1079,24 +1055,31 @@ export default function SupplierOrdersScreen() {
                         </TouchableOpacity>
                       )}
 
-                      {isCompleted && order.farmerId && (
+                      {isCompleted && (
                         <TouchableOpacity
                           activeOpacity={0.88}
-                          onPress={() => handleOpenRateFarmer(order)}
+                          onPress={() => handleRemoveCompletedOrder(order)}
                           style={[
-                            styles.fullWidthActionButton,
-                            isDark && styles.fullWidthActionButtonDark,
+                            styles.removeCompletedButton,
+                            isDark && styles.removeCompletedButtonDark,
                           ]}
                           accessibilityRole="button"
-                          accessibilityLabel={`Rate farmer ${order.farmerName}`}
+                          accessibilityLabel={`Remove completed request ${order.id}`}
                         >
                           <MaterialCommunityIcons
-                            name="star-outline"
+                            name="trash-can-outline"
                             size={18}
-                            color="#FFFFFF"
+                            color={isDark ? '#FCA5A5' : '#B91C1C'}
                             style={{ marginRight: 6 }}
                           />
-                          <Text style={styles.acceptButtonText}>Rate Farmer</Text>
+                          <Text
+                            style={[
+                              styles.removeCompletedButtonText,
+                              isDark && styles.removeCompletedButtonTextDark,
+                            ]}
+                          >
+                            Remove Completed Order
+                          </Text>
                         </TouchableOpacity>
                       )}
                     </View>
@@ -1107,18 +1090,6 @@ export default function SupplierOrdersScreen() {
           )}
         </View>
       </ScrollView>
-
-      <RateUserModal
-        visible={Boolean(rateTargetOrder)}
-        targetName={rateTargetOrder?.farmerName || 'Farmer'}
-        targetRoleLabel="Farmer"
-        initialRating={existingFarmerRating?.rating || 0}
-        initialReview={existingFarmerRating?.reviewText || ''}
-        isSubmitting={isSubmittingRating}
-        isDark={isDark}
-        onClose={() => setRateTargetOrder(null)}
-        onSubmit={handleSubmitFarmerRating}
-      />
     </SafeAreaView>
   );
 }
@@ -1825,6 +1796,29 @@ const styles = StyleSheet.create({
   },
   fullWidthActionButtonDark: {
     backgroundColor: '#264B30',
+  },
+  removeCompletedButton: {
+    width: '100%',
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  removeCompletedButtonDark: {
+    backgroundColor: '#3A2222',
+    borderColor: '#7F1D1D',
+  },
+  removeCompletedButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#B91C1C',
+  },
+  removeCompletedButtonTextDark: {
+    color: '#FCA5A5',
   },
   farmerNotesCard: {
     backgroundColor: '#FAF7EE',

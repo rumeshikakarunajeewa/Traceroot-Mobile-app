@@ -9,6 +9,18 @@ import {
   SupplierOrderItem,
 } from '../types/supplier.types';
 
+// Older orders stored the delivery method alone when the farmer left notes blank.
+const deliveryMethods = ['Farm Delivery', 'Supplier Pickup', 'Standard Delivery'];
+
+export function parseSupplierOrderNotes(raw?: string | null) {
+  const value = (raw ?? '').split(/(?:^|\r?\n)Cancelled by admin: /, 1)[0].trim();
+  const prefix = value.match(/^\[([^\]]+)\]/);
+  const label = (prefix?.[1] ?? value).trim().toLowerCase();
+  const method = deliveryMethods.find(option => option.toLowerCase() === label);
+  const text = method ? value.slice(prefix?.[0].length ?? value.length).trim() : value;
+  return { deliveryMethod: method ?? 'Farm Delivery', notes: text || undefined };
+}
+
 export interface PlaceSupplierOrderParams {
   farmerId: string;
   supplierId: string;
@@ -76,6 +88,7 @@ class SupplierOrdersService {
           items,
           total_amount,
           status,
+          supplier_deleted_at,
           notes,
           created_at,
           profiles!supplier_orders_farmer_id_fkey (
@@ -87,11 +100,13 @@ class SupplierOrdersService {
             avatar_url
           )
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false, nullsFirst: false })
+        .order('id', { ascending: false });
 
       if (supplierId) {
         query = query.eq('supplier_id', supplierId);
       }
+      query = query.is('supplier_deleted_at', null);
 
       const { data, error } = await query;
 
@@ -141,6 +156,7 @@ class SupplierOrdersService {
         const { data, error } = await supabase
           .from('supplier_orders')
           .select(selectClause)
+          .is('supplier_deleted_at', null)
           .order('created_at', { ascending: false });
 
         if (error || !Array.isArray(data)) return null;
@@ -153,6 +169,7 @@ class SupplierOrdersService {
         const { data, error } = await supabase
           .from('supplier_orders')
           .select(selectClause)
+          .is('supplier_deleted_at', null)
           .eq('id', orderId)
           .single();
 
@@ -168,47 +185,55 @@ class SupplierOrdersService {
   /**
    * Fetch all supply orders placed by a specific Farmer.
    */
-  async getFarmerOrders(farmerId: string): Promise<SupplierOrderRequest[]> {
-    try {
-      if (!farmerId) return [];
-
-      const { data, error } = await supabase
-        .from('supplier_orders')
-        .select(`
+  async getFarmerOrders(farmerId: string, signal?: AbortSignal): Promise<SupplierOrderRequest[]> {
+    if (!farmerId) return [];
+    const query = supabase
+      .from('supplier_orders')
+      .select(`
+        id,
+        resent_order_id,
+        farmer_id,
+        supplier_id,
+        items,
+        total_amount,
+        status,
+        notes,
+        created_at,
+        profiles!supplier_orders_supplier_id_fkey (
           id,
-          farmer_id,
-          supplier_id,
-          items,
-          total_amount,
-          status,
-          notes,
-          created_at,
-          profiles!supplier_orders_supplier_id_fkey (
-            id,
-            full_name,
-            farm_name,
-            district,
-            province,
-            avatar_url
-          )
-        `)
-        .eq('farmer_id', farmerId)
-        .order('created_at', { ascending: false });
+          phone,
+          full_name,
+          farm_name,
+          district,
+          province,
+          avatar_url
+        )
+      `)
+      .eq('farmer_id', farmerId)
+      .is('farmer_deleted_at', null)
+      .order('created_at', { ascending: false });
 
-      if (error) {
-        console.warn('[SupplierOrdersService] Error fetching farmer orders:', error.message);
-        return [];
-      }
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    if (error) throw error;
+    return (data ?? []).map((row) => this.mapDbRowToOrderRequest(row));
+  }
 
-      if (!Array.isArray(data) || data.length === 0) {
-        return [];
-      }
-
-      return data.map((row) => this.mapDbRowToOrderRequest(row));
-    } catch (err) {
-      console.warn('[SupplierOrdersService] getFarmerOrders exception:', err);
-      return [];
+  async resendDeclinedFarmerOrder(orderId: string, total: number): Promise<string> {
+    const { data, error } = await supabase.rpc('resend_declined_farmer_order', {
+      p_order_id: orderId,
+      p_expected_total: total,
+    });
+    if (error || !data) {
+      throw new Error(error?.code === 'P0001' ? error.message : 'Check your connection and try again.');
     }
+    return data;
+  }
+
+  async removeDeclinedFarmerOrder(orderId: string): Promise<void> {
+    const { error } = await supabase.rpc('remove_declined_farmer_order', {
+      p_order_id: orderId,
+    });
+    if (error) throw error;
   }
 
   /**
@@ -274,7 +299,7 @@ class SupplierOrdersService {
           items: formattedItems,
           total_amount: totalAmount,
           status: 'pending',
-          notes: notes ? `${deliveryMethod ? `[${deliveryMethod}] ` : ''}${notes}` : (deliveryMethod || 'Standard Delivery'),
+          notes: `[${deliveryMethod || 'Standard Delivery'}] ${notes?.trim() ?? ''}`.trimEnd(),
         })
         .select()
         .single();
@@ -348,22 +373,57 @@ class SupplierOrdersService {
   }
 
   /**
-   * Subscribe to Realtime order changes on `supplier_orders`.
+   * Hide a completed order from the supplier without deleting it or
+   * affecting the farmer's order history.
    */
+  async removeCompletedOrder(orderId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      if (!orderId) return { success: false, error: 'Order ID is required' };
+
+      const { error } = await supabase.rpc('remove_completed_supplier_order', {
+        p_order_id: orderId,
+      });
+
+      if (error) {
+        return { success: false, error: error.message };
+      }
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed to remove order' };
+    }
+  }
+
+  async getPendingOrderCount(supplierId: string): Promise<number> {
+    const { count, error } = await supabase
+      .from('supplier_orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('supplier_id', supplierId)
+      .eq('status', 'pending')
+      .is('supplier_deleted_at', null);
+    if (error) throw error;
+    return count ?? 0;
+  }
+
   subscribeToSupplierOrders(
     filter: { supplierId?: string; farmerId?: string },
-    onUpdate: (payload: any) => void
+    onUpdate: (payload: any) => void,
+    onConnected?: () => void
   ) {
+    const rowFilter = filter.supplierId
+      ? `supplier_id=eq.${filter.supplierId}`
+      : filter.farmerId ? `farmer_id=eq.${filter.farmerId}` : undefined;
     const channel = supabase
       .channel(uniqueChannelName(`supplier-orders-${filter.supplierId || filter.farmerId || 'all'}`))
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'supplier_orders' },
+        { event: '*', schema: 'public', table: 'supplier_orders', filter: rowFilter },
         (payload) => {
           onUpdate(payload);
         }
       )
-      .subscribe();
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') onConnected?.();
+      });
 
     return () => {
       supabase.removeChannel(channel);
@@ -374,7 +434,7 @@ class SupplierOrdersService {
 
   private mapDbRowToOrderRequest(row: any): SupplierOrderRequest {
     const { status, stepperStage } = this.toUiStatus(row.status);
-    const profile = row.profiles as any;
+    const profile = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
 
     let parsedItems: SupplierOrderItem[] = [];
     if (Array.isArray(row.items)) {
@@ -401,20 +461,16 @@ class SupplierOrdersService {
 
     const shortId = `REQ-${row.id ? row.id.substring(0, 4).toUpperCase() : '0000'}`;
 
-    let deliveryMethod = 'Farm delivery';
-    let cleanNotes = row.notes || undefined;
-    if (row.notes && row.notes.includes('[')) {
-      const parts = row.notes.split(']');
-      deliveryMethod = parts[0].replace('[', '').trim();
-      cleanNotes = parts.slice(1).join(']').trim() || undefined;
-    }
-
     return {
       id: shortId,
       dbId: row.id,
-      farmerName: profile?.full_name || profile?.farm_name || 'Verified Farmer',
+      resentOrderId: row.resent_order_id ?? undefined,
+      farmerName: profile?.full_name || profile?.farm_name || 'Farmer',
       farmerAvatar: avatar,
-      supplierName: profile?.farm_name || profile?.full_name || 'Verified Supplier',
+      supplierName: profile?.farm_name || profile?.full_name || 'Supplier',
+      supplierContact: profile?.full_name,
+      supplierPhone: profile?.phone,
+      supplierLocation: [profile?.district, profile?.province].filter(Boolean).join(', '),
       supplierAvatar: avatar,
       district: profile?.district || profile?.province || 'Sri Lanka',
       timeAgo: this.formatTimeAgo(row.created_at),
@@ -422,8 +478,7 @@ class SupplierOrdersService {
       stepperStage,
       items: parsedItems,
       totalAmount: Number(row.total_amount) || 0,
-      deliveryMethod,
-      notes: cleanNotes,
+      ...parseSupplierOrderNotes(row.notes),
       farmerId: row.farmer_id,
       supplierId: row.supplier_id,
       createdAt: row.created_at,

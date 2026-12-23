@@ -78,6 +78,30 @@ export function acceptAndPackOrder(id: string) {
   updateOrderStatus(id, 'Packing');
 }
 
+export async function removeCompletedOrder(id: string): Promise<boolean> {
+  const targetOrder = orders.find((order) => order.id === id || order.dbId === id);
+  const actualDbId = targetOrder?.dbId || id;
+
+  if (!targetOrder || targetOrder.status !== 'Completed') {
+    return false;
+  }
+
+  const result = await supplierOrdersService.removeCompletedOrder(actualDbId);
+  if (!result.success) {
+    console.warn('[supplierOrdersStore] Error removing completed order:', result.error);
+    return false;
+  }
+
+  orders = orders.filter((order) =>
+    order.id !== id &&
+    order.dbId !== id &&
+    order.id !== targetOrder.id &&
+    order.dbId !== actualDbId
+  );
+  notify();
+  return true;
+}
+
 export function useSupplierOrders(): [
   SupplierOrderRequest[],
   (id: string, newStatus: SupplierOrderStatus) => void,
