@@ -10,14 +10,16 @@ import {
   RefreshControl,
   ActivityIndicator,
   Platform,
+  Share,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDarkMode } from '@/store/uiStore';
 import { colors, darkColors, spacing, radius } from '@/lib/theme';
 import { AdminTabBar } from '@/components/admin/AdminTabBar';
+import { adminService } from '@/services/admin.service';
 import { useAdminReports } from '@/hooks/useAdminReports';
 import { COMPLIANCE_FOLLOW_UP, ReportPeriod } from '@/services/adminReports.service';
 import { GeneratedSystemReport, systemReportService } from '@/services/systemReport.service';
@@ -52,6 +54,7 @@ export default function AdminReportsScreen() {
   const [selectedPeriod, setSelectedPeriod] = useState<ReportPeriod>('month');
   const [busyAction, setBusyAction] = useState<'generate' | 'share' | 'download' | null>(null);
   const [generatedReport, setGeneratedReport] = useState<GeneratedSystemReport | null>(null);
+  const [exportingReport, setExportingReport] = useState<string | null>(null);
   const { data, isLoading, isRefreshing, isLive, error, refresh } = useAdminReports(selectedPeriod);
 
   const textMain = isDark ? '#F0F5F1' : '#16301A';
@@ -72,7 +75,28 @@ export default function AdminReportsScreen() {
         : 'no records yet this period'
       : `${data.changePercent >= 0 ? '+' : ''}${data.changePercent}% vs previous period`;
 
-  const isBusy = busyAction !== null;
+  const isBusy = busyAction !== null || exportingReport !== null;
+
+  const exportOptions = [
+    {
+      title: 'Traceability compliance',
+      icon: 'shield-check-outline',
+      subtitle:
+        data?.compliance === null || data?.compliance === undefined
+          ? 'Compliance data is unavailable'
+          : `Live summary · ${data.compliance}% verified`,
+    },
+    {
+      title: 'Harvest & trade summary',
+      icon: 'basket-outline',
+      subtitle: `Live summary · ${formatLkr(data?.tradeValue ?? 0)}`,
+    },
+    {
+      title: 'User growth report',
+      icon: 'account-group-outline',
+      subtitle: 'Includes registered-user totals and top crops',
+    },
+  ] as const;
 
   const handleGenerateSystemReport = async () => {
     if (isBusy) return;
@@ -119,6 +143,49 @@ export default function AdminReportsScreen() {
       setBusyAction(null);
     }
   };
+
+  const handleExport = async (reportName: string) => {
+    if (!data || isBusy) return;
+    setExportingReport(reportName);
+    try {
+      if (Platform.OS === 'web') {
+        const report = await systemReportService.generate(selectedPeriod);
+        await systemReportService.share(report);
+        return;
+      }
+
+      const members = await adminService.getMembers({ limit: 1 });
+      const summaryText = [
+        `TraceRoot Admin Report — ${reportName}`,
+        `Period: ${data.periodLabel}`,
+        `Generated: ${new Date().toLocaleString()}`,
+        '--------------------------------',
+        `Records Captured: ${data.records}`,
+        `Trade Value: ${formatLkr(data.tradeValue)}`,
+        `Active Farms: ${data.activeFarms}`,
+        `Compliance Rate: ${data.compliance === null ? 'Not available' : `${data.compliance}%`}`,
+        `Total Registered Users: ${members.counts.total}`,
+        data.cropMix.length > 0
+          ? `Top Crops: ${data.cropMix.map((crop) => `${crop.crop} (${crop.percent}%)`).join(', ')}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      await Share.share({ title: reportName, message: summaryText });
+    } catch (err) {
+      console.warn('[AdminReports] export failed:', err);
+      Alert.alert(
+        'Export Error',
+        err instanceof Error ? err.message : 'Unable to share report.'
+      );
+    } finally {
+      setExportingReport(null);
+    }
+  };
+
+  const handleGenerateCustomReport = () =>
+    handleExport(`Full Platform Summary (${selectedPeriod})`);
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#0E1710' : '#F8F5F0' }]}>
@@ -496,6 +563,73 @@ export default function AdminReportsScreen() {
                   })
                 )}
               </View>
+            </View>
+
+            {/* 5. Quick report exports */}
+            <View style={styles.sectionContainer}>
+              <Text style={[styles.sectionTitle, { color: textMain }]}>Ready to export</Text>
+              <View style={styles.exportCardsList}>
+                {exportOptions.map((option) => (
+                  <View
+                    key={option.title}
+                    style={[styles.exportCard, { backgroundColor: cardBg }]}
+                  >
+                    <View style={styles.exportIconSquare}>
+                      <MaterialCommunityIcons name={option.icon} size={20} color="#FFFFFF" />
+                    </View>
+                    <View style={styles.exportInfoCol}>
+                      <Text
+                        style={[styles.exportTitleText, { color: textMain }]}
+                        numberOfLines={1}
+                      >
+                        {option.title}
+                      </Text>
+                      <Text style={[styles.exportSubtext, { color: textMuted }]}>
+                        {option.subtitle}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.exportButton, isBusy && styles.customReportButtonBusy]}
+                      activeOpacity={0.8}
+                      onPress={() => handleExport(option.title)}
+                      disabled={isBusy}
+                      accessibilityRole="button"
+                      accessibilityState={{ busy: exportingReport === option.title, disabled: isBusy }}
+                      accessibilityLabel={`Export ${option.title} report`}
+                    >
+                      {exportingReport === option.title ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <Feather name="share-2" size={13} color="#FFFFFF" />
+                          <Text style={styles.exportButtonText}>Export</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+
+              <TouchableOpacity
+                style={[styles.customReportButton, isBusy && styles.customReportButtonBusy]}
+                activeOpacity={0.85}
+                onPress={handleGenerateCustomReport}
+                disabled={isBusy}
+                accessibilityRole="button"
+                accessibilityState={{ busy: exportingReport?.startsWith('Full Platform Summary') ?? false, disabled: isBusy }}
+                accessibilityLabel="Generate custom report"
+              >
+                {exportingReport?.startsWith('Full Platform Summary') ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <MaterialCommunityIcons name="file-document-edit-outline" size={18} color="#FFFFFF" />
+                )}
+                <Text style={styles.customReportButtonText}>
+                  {exportingReport?.startsWith('Full Platform Summary')
+                    ? 'Preparing summary…'
+                    : 'Generate custom report'}
+                </Text>
+              </TouchableOpacity>
             </View>
 
             {/* 6. Generate full system report (PDF) */}
@@ -971,6 +1105,52 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
 
+  exportCardsList: {
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  exportCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: 20,
+  },
+  exportIconSquare: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#1E3523',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  exportInfoCol: {
+    flex: 1,
+  },
+  exportTitleText: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  exportSubtext: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  exportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: radius.full,
+    backgroundColor: '#2E5E3A',
+  },
+  exportButtonText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+
   // Custom Report Action Button
   customReportButton: {
     flexDirection: 'row',
@@ -1071,7 +1251,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-
   unavailablePeriodCard: {
     alignItems: 'center',
     justifyContent: 'center',
