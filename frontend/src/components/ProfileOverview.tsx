@@ -46,14 +46,14 @@ function GoldSweep() {
   const position = useSharedValue(-65);
   useFocusEffect(useCallback(() => {
     if (reducedMotion) return;
-    position.value = -65;
-    position.value = withRepeat(
+    position.set(-65);
+    position.set(withRepeat(
       withSequence(
         withTiming(65, { duration: 1700, easing: Easing.linear }),
         withDelay(3000, withTiming(-65, { duration: 0 })),
       ),
       -1,
-    );
+    ));
     return () => cancelAnimation(position);
   }, [position, reducedMotion]));
 
@@ -64,8 +64,8 @@ function GoldSweep() {
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, motion]}>
       <LinearGradient
-        colors={['#FFCC4400', '#FFCC4440', '#FFF2AABF', '#FFCC4440', '#FFCC4400']}
-        locations={[0.39, 0.48, 0.5, 0.52, 0.61]}
+        colors={['#FFCC4400', '#FFCC440A', '#FFF2AA1A', '#FFCC440A', '#FFCC4400']}
+        locations={[0.47, 0.493, 0.5, 0.507, 0.53]}
         start={{ x: 0, y: 0.5 }}
         end={{ x: 1, y: 0.5 }}
         style={styles.sweep}

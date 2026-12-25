@@ -54,7 +54,6 @@ export default function BuyerExploreScreen() {
   const [listings, setListings] = useState<ProduceListing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [agreementListing, setAgreementListing] = useState<AgreementListingInfo | null>(null);
   const [orderListing, setOrderListing] = useState<ProduceListing | null>(null);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
@@ -194,12 +193,6 @@ export default function BuyerExploreScreen() {
     );
   };
 
-  const handleBookmarkToggle = (id: string, isBookmarked: boolean) => {
-    setBookmarkedIds((prev) =>
-      isBookmarked ? [...prev, id] : prev.filter((item) => item !== id)
-    );
-  };
-
   const handleClearSearch = () => {
     setSearchQuery('');
   };
@@ -312,7 +305,11 @@ export default function BuyerExploreScreen() {
             {/* ========================================================
                 3. FILTER TABS (All Types, Greenhouse, Open-field)
                ======================================================== */}
-            <View style={styles.filterBar}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterBar}
+            >
               {/* All Types */}
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -381,7 +378,7 @@ export default function BuyerExploreScreen() {
                   🌽 Open-field
                 </Text>
               </TouchableOpacity>
-            </View>
+            </ScrollView>
 
             {/* ========================================================
                 4. LISTINGS COUNT & TRACE STATUS
@@ -437,10 +434,8 @@ export default function BuyerExploreScreen() {
                   key={listing.id}
                   listing={listing}
                   onPress={handleCardPress}
-                  onBookmarkToggle={handleBookmarkToggle}
                   onRequestAgreement={activeTab === 'agreements' ? handleRequestAgreement : undefined}
                   onRequestOrder={activeTab === 'crops' ? handleCardPress : undefined}
-                  initialBookmarked={bookmarkedIds.includes(listing.id)}
                 />
               ))
             ) : (
@@ -589,10 +584,9 @@ const styles = StyleSheet.create({
 
   /* 3. Category Filter Tabs */
   filterBar: {
-    flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 18,
+    paddingBottom: 18,
   },
   filterPill: {
     paddingHorizontal: 16,
