@@ -22,8 +22,6 @@ export interface BuyerProfile {
   trustScore?: number;
   trustScoreLabel?: string;
   trustRating?: string;
-  rating?: number;
-  ratingCount?: number;
   trustScoreDetail?: string;
   trustDescription?: string;
   phone?: string;
@@ -98,6 +96,11 @@ export interface OrderTrackingMilestone {
 }
 
 export interface BuyerOrder {
+  invoiceNumber?: string;
+  unit?: string;
+  cancellationState?: 'pending' | 'declined' | 'approved' | null;
+  cancellationReason?: string | null;
+  recordedStatus?: string;
   id: string;
   orderNumber: string; // e.g. "ORD-0012"
   createdAt: string;   // e.g. "18 Oct 2026, 09:30 AM"

@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
@@ -186,9 +187,7 @@ export default function BuyerOrdersScreen() {
             <Text style={[styles.subtitleText, isDark && styles.subtitleTextDark]}>Purchase history</Text>
             <View style={styles.titleRow}>
               <Text style={[styles.titleText, isDark && styles.titleTextDark]}>My </Text>
-              <View style={[styles.highlightWrapper, isDark && styles.highlightWrapperDark]}>
-                <Text style={[styles.titleHighlightText, isDark && styles.titleHighlightTextDark]}>Orders</Text>
-              </View>
+              <Text style={[styles.titleHighlightText, isDark && styles.titleHighlightTextDark]}>Orders</Text>
             </View>
           </View>
 
@@ -205,7 +204,7 @@ export default function BuyerOrdersScreen() {
         {/* Supply agreements with farmers */}
         <TouchableOpacity
           activeOpacity={0.88}
-          onPress={() => router.push('/(buyer)/agreements' as any)}
+          onPress={() => router.push({ pathname: '/(buyer)/explore', params: { tab: 'myAgreements' } } as any)}
           style={[styles.agreementsLink, isDark && styles.agreementsLinkDark]}
           accessibilityRole="button"
           accessibilityLabel="Open my agreements with farmers"
@@ -223,48 +222,43 @@ export default function BuyerOrdersScreen() {
         {/* ========================================================
             2. DARK FOREST GREEN STATS SUMMARY CARD
            ======================================================== */}
-        <View style={[styles.statsCard, isDark && styles.statsCardDark]}>
+        <StatsBox solid style={{ marginBottom: 16 }}>
           {/* Stat 1: Orders */}
-          <View style={styles.statColumn}>
+          <View style={statStyles.column}>
             <MaterialCommunityIcons
               name="basket-outline"
               size={16}
-              color="#97AFA0"
-              style={styles.statIcon}
+              color="#D9E8CAD1"
+
             />
-            <Text style={styles.statValue}>{counts.all}</Text>
-            <Text style={styles.statLabel}>Orders</Text>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{counts.all}</Text>
+            <Text style={statStyles.label}>Orders</Text>
           </View>
 
           {/* Stat 2: Growing */}
-          <View style={styles.statColumn}>
+          <View style={statStyles.column}>
             <MaterialCommunityIcons
               name="sprout-outline"
               size={16}
-              color="#97AFA0"
-              style={styles.statIcon}
+              color="#D9E8CAD1"
+
             />
-            <Text style={styles.statValue}>{counts.growing}</Text>
-            <Text style={styles.statLabel}>Growing</Text>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{counts.growing}</Text>
+            <Text style={statStyles.label}>Growing</Text>
           </View>
 
-          {/* Stat 3: LKR spent (with circular soft tint backdrop) */}
-          <View style={styles.statColumnHighlight}>
+          {/* Stat 3: Delivered orders */}
+          <View style={statStyles.column}>
             <MaterialCommunityIcons
-              name="shield-check-outline"
+              name="check-circle-outline"
               size={16}
-              color="#C0D7C9"
-              style={styles.statIcon}
+              color="#D9E8CAD1"
+
             />
-            <Text style={styles.statValue}>
-              {(() => {
-                const total = orders.reduce((acc, o) => acc + (o.totalPrice || 0), 0);
-                return total >= 1000 ? `${Math.round(total / 1000)}k` : `${total}`;
-              })()}
-            </Text>
-            <Text style={styles.statLabel}>LKR spent</Text>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{counts.delivered}</Text>
+            <Text style={statStyles.label}>Delivered</Text>
           </View>
-        </View>
+        </StatsBox>
 
         {/* ========================================================
             3. HORIZONTAL FILTER TABS
@@ -522,11 +516,6 @@ const styles = StyleSheet.create({
     color: '#152E1B',
     fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
   },
-  highlightWrapper: {
-    backgroundColor: '#DEE8DF',
-    borderRadius: 6,
-    paddingHorizontal: 4,
-  },
   titleHighlightText: {
     fontSize: 30,
     fontWeight: '700',
@@ -548,47 +537,6 @@ const styles = StyleSheet.create({
   },
 
   /* 2. Forest Green Stats Card */
-  statsCard: {
-    backgroundColor: '#1C3725',
-    borderRadius: 24,
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-    shadowColor: '#1C3725',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  statColumn: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statColumnHighlight: {
-    flex: 1.1,
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 20,
-    paddingVertical: 8,
-  },
-  statIcon: {
-    marginBottom: 4,
-  },
-  statValue: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-    marginBottom: 2,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: '#9BB2A4',
-    fontWeight: '500',
-  },
 
   /* 3. Filter Tabs */
   filterTabsContainer: {
@@ -751,19 +699,11 @@ const styles = StyleSheet.create({
   titleTextDark: {
     color: '#F0F5F1',
   },
-  highlightWrapperDark: {
-    backgroundColor: '#203924',
-  },
   titleHighlightTextDark: {
     color: '#4ADE80',
   },
   headerRightBtnDark: {
     backgroundColor: '#18271C',
-    borderWidth: 1,
-    borderColor: '#263B2B',
-  },
-  statsCardDark: {
-    backgroundColor: '#142517',
     borderWidth: 1,
     borderColor: '#263B2B',
   },

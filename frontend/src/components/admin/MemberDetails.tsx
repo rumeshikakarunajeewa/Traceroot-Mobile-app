@@ -27,7 +27,6 @@ const ACCOUNT_FIELDS: [string, string][] = [
   ['role', 'Role'],
   ['is_verified', 'Verified'],
   ['trust_score', 'Trust score'],
-  ['rating', 'Rating'],
   ['farm_name', 'Farm / business name'],
   ['district', 'District'],
   ['province', 'Province'],
@@ -68,7 +67,6 @@ const ROLE_FIELDS: [string, string][] = [
   ['longitude', 'Longitude'],
   ['trust_score', 'Trust score'],
   ['trust_score_label', 'Trust label'],
-  ['rating', 'Rating'],
   ['description', 'Description'],
   ['bio', 'Bio'],
   ['updated_at', 'Updated'],
@@ -164,12 +162,6 @@ function accountRows(d: AdminUserDetails): { known: Row[]; other: Row[] } {
   // Prefer the sign-in account's email/phone when the profile has none.
   if (isEmpty(p.email) && d.auth?.email) p.email = d.auth.email;
   if (isEmpty(p.phone) && d.auth?.phone) p.phone = d.auth.phone;
-  // Show rating with its count, e.g. "4.5 (12 ratings)".
-  if (typeof p.rating === 'number' || typeof p.rating === 'string') {
-    const count = Number(p.rating_count) || 0;
-    p.rating = count > 0 ? `${Number(p.rating).toFixed(1)} (${count} rating${count === 1 ? '' : 's'})` : 'No ratings yet';
-    delete p.rating_count;
-  }
   if (p.role !== 'supplier') delete p.is_verified;
   return buildRows(p, ACCOUNT_FIELDS);
 }
@@ -233,11 +225,8 @@ export function MemberDetails({ userId, changeVersion, isDark }: Props) {
 
   const role = String(details.profile.role ?? '');
   const account = accountRows(details);
-  // The account section already shows the member's rating and count.
   const roleProfile = details.roleProfile ? { ...details.roleProfile } : null;
   if (roleProfile) {
-    delete roleProfile.rating;
-    delete roleProfile.rating_count;
   }
   const roleInfo = buildRows(roleProfile, ROLE_FIELDS);
   const stats = Object.entries(details.stats);

@@ -23,7 +23,6 @@ import {
   tryParseCoordinates,
 } from '../../../src/services/location.service';
 import { profilesService } from '../../../src/services/profiles.service';
-import { formatRatingScore, ratingsService } from '../../../src/services/ratings.service';
 import { setAuthState, useAuth } from '../../../src/store/authStore';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { BuyerProfile } from '../../../src/types/buyer.types';
@@ -57,8 +56,6 @@ export default function BuyerProfileScreen() {
     kgSourced: '0 kg',
     trustScore: 85,
     trustScoreLabel: 'Buyer',
-    rating: 0,
-    ratingCount: 0,
     trustScoreDetail: 'Active account on TraceRoot',
     trustDescription: 'New active buyer account',
     phone: authProfile?.phone || user?.phone || '',
@@ -89,19 +86,8 @@ export default function BuyerProfileScreen() {
         .catch((err) => {
           console.warn('Failed to load buyer profile from Supabase:', err);
         });
-      const unsubRatings = ratingsService.subscribeToUserRatings(user.id, () => {
-        void profilesService.getBuyerProfile(user.id).then((remote) => {
-          if (isMounted && remote) {
-            setProfile((prev) => ({
-              ...prev,
-              ...remote,
-            }));
-          }
-        });
-      });
       return () => {
         isMounted = false;
-        unsubRatings();
       };
     }
     return () => {
@@ -280,7 +266,6 @@ export default function BuyerProfileScreen() {
         stats={[
           { icon: 'basket', label: 'Orders', value: profile.ordersCount },
           { icon: 'scale', label: 'kg sourced', value: profile.kgSourced },
-          { icon: 'star-outline', label: 'Rating', value: formatRatingScore(profile.rating) },
         ]}
         details={[
           { icon: 'phone-outline', label: 'Phone', value: profile.phone },
@@ -371,7 +356,6 @@ export default function BuyerProfileScreen() {
           {[
             ['Orders', String(profile.ordersCount ?? 0)],
             ['Produce sourced', profile.kgSourced || '0 kg'],
-            ['Partner rating', formatRatingScore(profile.rating)],
           ].map(([label, value], index) => (
             <View
               key={label}

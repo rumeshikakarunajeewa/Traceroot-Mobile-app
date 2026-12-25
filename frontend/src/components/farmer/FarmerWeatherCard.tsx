@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Animated, Easing, TouchableOpacity } from 'react-native';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -167,32 +168,28 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({
       </View>
 
       {/* 5. Bottom Frosted-Glass Stats Panel */}
-      <View style={styles.glassMetricsRow}>
+      <StatsBox>
         {/* Metric 1: Humidity */}
-        <View style={styles.metricColumn}>
-          <Ionicons name="water-outline" size={18} color="#C4ECCB" style={styles.statIcon} />
-          <Text style={styles.metricValue}>{hasWeather ? `${weather.humidityPercent}%` : '--'}</Text>
-          <Text style={styles.metricLabel}>Humidity</Text>
+        <View style={statStyles.column}>
+          <Ionicons name="water-outline" size={18} color="#D9E8CAD1" />
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{hasWeather ? `${weather.humidityPercent}%` : '--'}</Text>
+          <Text style={statStyles.label}>Humidity</Text>
         </View>
-
-        <View style={styles.metricDivider} />
 
         {/* Metric 2: Precipitation */}
-        <View style={styles.metricColumn}>
-          <Ionicons name="rainy-outline" size={18} color="#C4ECCB" style={styles.statIcon} />
-          <Text style={styles.metricValue}>{hasWeather ? `${weather.precipitationPercent}%` : '--'}</Text>
-          <Text style={styles.metricLabel}>Precip.</Text>
+        <View style={statStyles.column}>
+          <Ionicons name="rainy-outline" size={18} color="#D9E8CAD1" />
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{hasWeather ? `${weather.precipitationPercent}%` : '--'}</Text>
+          <Text style={statStyles.label}>Precip.</Text>
         </View>
-
-        <View style={styles.metricDivider} />
 
         {/* Metric 3: Wind */}
-        <View style={styles.metricColumn}>
-          <MaterialCommunityIcons name="weather-windy" size={18} color="#C4ECCB" style={styles.statIcon} />
-          <Text style={styles.metricValue}>{hasWeather ? `${weather.windSpeedKmh} km/h` : '--'}</Text>
-          <Text style={styles.metricLabel}>Wind</Text>
+        <View style={statStyles.column}>
+          <MaterialCommunityIcons name="weather-windy" size={18} color="#D9E8CAD1" />
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{hasWeather ? `${weather.windSpeedKmh} km/h` : '--'}</Text>
+          <Text style={statStyles.label}>Wind</Text>
         </View>
-      </View>
+      </StatsBox>
     </View>
   );
 };
@@ -359,53 +356,4 @@ const styles = StyleSheet.create({
   },
 
   // Bottom Frosted Glass Stats Panel
-  glassMetricsRow: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(6, 22, 11, 0.82)', // Deep frosted glass fill for maximum clarity
-    borderRadius: 20,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.26)', // Crisp light glass border
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 5,
-    zIndex: 2,
-  },
-  metricColumn: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statIcon: {
-    marginBottom: 3,
-    textShadowColor: 'rgba(0, 0, 0, 0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-  metricValue: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-    marginBottom: 1,
-    textShadowColor: 'rgba(0, 0, 0, 0.6)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
-  metricLabel: {
-    color: '#C8ECCF', // Clear mint label
-    fontSize: 11,
-    fontWeight: '600',
-    textShadowColor: 'rgba(0, 0, 0, 0.5)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-  metricDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.24)',
-  },
 });

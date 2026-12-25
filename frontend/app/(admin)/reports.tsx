@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState } from 'react';
 import {
@@ -314,25 +315,25 @@ export default function AdminReportsScreen() {
                     </View>
                   </View>
 
-                  <View style={styles.summaryShelf}>
-                    <View style={styles.shelfStatCol}>
-                      <MaterialCommunityIcons name="basket-outline" size={15} color="#A6C0A1" />
-                      <Text style={styles.shelfStatNumber}>{formatLkr(data.tradeValue)}</Text>
-                      <Text style={styles.shelfStatLabel}>Trade value</Text>
+                  <StatsBox>
+                    <View style={statStyles.column}>
+                      <MaterialCommunityIcons name="basket-outline" size={15} color="#D9E8CAD1" />
+                      <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{formatLkr(data.tradeValue)}</Text>
+                      <Text style={statStyles.label}>Trade value</Text>
                     </View>
-                    <View style={styles.shelfStatCol}>
-                      <MaterialCommunityIcons name="sprout" size={15} color="#A6C0A1" />
-                      <Text style={styles.shelfStatNumber}>{data.activeFarms.toLocaleString()}</Text>
-                      <Text style={styles.shelfStatLabel}>Active farms</Text>
+                    <View style={statStyles.column}>
+                      <MaterialCommunityIcons name="sprout" size={15} color="#D9E8CAD1" />
+                      <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{data.activeFarms.toLocaleString()}</Text>
+                      <Text style={statStyles.label}>Active farms</Text>
                     </View>
-                    <View style={styles.shelfStatCol}>
-                      <MaterialCommunityIcons name="shield-check-outline" size={15} color="#A6C0A1" />
-                      <Text style={styles.shelfStatNumber}>
+                    <View style={statStyles.column}>
+                      <MaterialCommunityIcons name="shield-check-outline" size={15} color="#D9E8CAD1" />
+                      <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
                         {data.compliance === null ? '—' : `${data.compliance}%`}
                       </Text>
-                      <Text style={styles.shelfStatLabel}>Compliance</Text>
+                      <Text style={statStyles.label}>Compliance</Text>
                     </View>
-                  </View>
+                  </StatsBox>
                 </LinearGradient>
               </ImageBackground>
             </View>
@@ -863,31 +864,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     fontStyle: 'italic',
-  },
-  summaryShelf: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(16, 38, 22, 0.65)',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.sm,
-    justifyContent: 'space-around',
-    alignItems: 'center',
-  },
-  shelfStatCol: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  shelfStatNumber: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  shelfStatLabel: {
-    color: '#A6C0A1',
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
   },
   activityCard: {
     borderRadius: 22,

@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -183,32 +184,25 @@ export default function FarmerCropsScreen() {
             },
           ]}
         >
-          <View style={[styles.summaryStrip, isDark && styles.summaryStripDark]}>
+          <StatsBox solid>
             {/* Column 1: Crops */}
-            <View style={styles.summaryColumn}>
-              <Text style={[styles.metricNumber, isDark && styles.metricNumberDark]}>{displayCrops}</Text>
-              <Text style={[styles.metricLabel, isDark && styles.metricLabelDark]}>Crops</Text>
+            <View style={statStyles.column}>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{displayCrops}</Text>
+              <Text style={statStyles.label}>Crops</Text>
             </View>
-
-            <View style={[styles.metricDivider, isDark && styles.metricDividerDark]} />
 
             {/* Column 2: Records */}
-            <View style={styles.summaryColumn}>
-              <Text style={[styles.metricNumber, isDark && styles.metricNumberDark]}>{displayRecords}</Text>
-              <Text style={[styles.metricLabel, isDark && styles.metricLabelDark]}>Records</Text>
+            <View style={statStyles.column}>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{displayRecords}</Text>
+              <Text style={statStyles.label}>Records</Text>
             </View>
-
-            <View style={[styles.metricDivider, isDark && styles.metricDividerDark]} />
 
             {/* Column 3: Avg. growth */}
-            <View style={styles.summaryColumn}>
-              <View style={styles.growthRow}>
-                <Text style={[styles.metricNumber, isDark && styles.metricNumberDark]}>{displayGrowth}</Text>
-                <Text style={[styles.growthPercentSymbol, isDark && styles.growthPercentSymbolDark]}>%</Text>
-              </View>
-              <Text style={[styles.metricLabel, isDark && styles.metricLabelDark]}>Avg. growth</Text>
+            <View style={statStyles.column}>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{displayGrowth}%</Text>
+              <Text style={statStyles.label}>Avg. growth</Text>
             </View>
-          </View>
+          </StatsBox>
         </Animated.View>
 
         {/* 3. Crop Cards Vertical List */}
@@ -346,54 +340,6 @@ const styles = StyleSheet.create({
   summaryStripWrapper: {
     marginBottom: 20,
   },
-  summaryStrip: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    paddingVertical: 18,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 3,
-    borderWidth: 1.2,
-    borderColor: '#EAE6DD',
-  },
-  summaryColumn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  metricNumber: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#15321B',
-    fontFamily: 'Georgia',
-    marginBottom: 3,
-  },
-  growthRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  growthPercentSymbol: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#15321B',
-    fontFamily: 'Georgia',
-  },
-  metricLabel: {
-    fontSize: 11.5,
-    color: '#657E6B',
-    fontWeight: '600',
-  },
-  metricDivider: {
-    width: 1,
-    height: 34,
-    backgroundColor: '#EAE6DD',
-  },
   cropsListContainer: {
     marginBottom: 10,
   },
@@ -459,24 +405,6 @@ const styles = StyleSheet.create({
   },
   screenTitleDark: {
     color: '#F0F5F1',
-  },
-  summaryStripDark: {
-    backgroundColor: '#18271C',
-    borderColor: '#283D2C',
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-  },
-  metricNumberDark: {
-    color: '#F0F5F1',
-  },
-  growthPercentSymbolDark: {
-    color: '#F0F5F1',
-  },
-  metricLabelDark: {
-    color: '#9CB3A0',
-  },
-  metricDividerDark: {
-    backgroundColor: '#283D2C',
   },
   addNewCropCardDark: {
     backgroundColor: 'rgba(24, 39, 28, 0.45)',

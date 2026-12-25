@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
@@ -14,33 +14,20 @@ import { useDarkMode } from '../../store/uiStore';
 interface BuyerMarketCardProps {
   listing: ProduceListing;
   onPress: (listing: ProduceListing) => void;
-  onBookmarkToggle?: (id: string, isBookmarked: boolean) => void;
   /** Shows a "Request agreement" button when given */
   onRequestAgreement?: (listing: ProduceListing) => void;
   /** Shows an explicit order button when given */
   onRequestOrder?: (listing: ProduceListing) => void;
-  initialBookmarked?: boolean;
 }
 
 export const BuyerMarketCard: React.FC<BuyerMarketCardProps> = ({
   listing,
   onPress,
-  onBookmarkToggle,
   onRequestAgreement,
   onRequestOrder,
-  initialBookmarked = false,
 }) => {
   const [isDark] = useDarkMode();
-  const [isBookmarked, setIsBookmarked] = useState(initialBookmarked);
   const isGreenhouse = listing.farmingType === 'greenhouse';
-
-  const handleBookmarkPress = () => {
-    const newState = !isBookmarked;
-    setIsBookmarked(newState);
-    if (onBookmarkToggle) {
-      onBookmarkToggle(listing.id, newState);
-    }
-  };
 
   return (
     <TouchableOpacity
@@ -58,26 +45,6 @@ export const BuyerMarketCard: React.FC<BuyerMarketCardProps> = ({
 
         {/* Subtle Dark Gradient Scrim for crisp text readability */}
         <View style={styles.bottomScrim} />
-
-        {/* Top-Left: Verified Badge */}
-        <View style={styles.verifiedBadge}>
-          <MaterialCommunityIcons name="shield-check" size={13} color="#3E6342" />
-          <Text style={styles.verifiedText}>Verified</Text>
-        </View>
-
-        {/* Top-Right: Bookmark Icon Button */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={handleBookmarkPress}
-          style={styles.bookmarkButton}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <MaterialCommunityIcons
-            name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
-            size={18}
-            color={isBookmarked ? '#3E6342' : '#223624'}
-          />
-        </TouchableOpacity>
 
         {/* Bottom of Image: Crop Name and Price */}
         <View style={styles.imageBottomRow}>
@@ -287,45 +254,6 @@ const styles = StyleSheet.create({
     right: 0,
     height: 75,
     backgroundColor: 'rgba(0, 0, 0, 0.36)',
-  },
-  verifiedBadge: {
-    position: 'absolute',
-    top: 14,
-    left: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.12,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  verifiedText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#1C311F',
-    letterSpacing: 0.2,
-  },
-  bookmarkButton: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.12,
-    shadowRadius: 3,
-    elevation: 2,
   },
   imageBottomRow: {
     position: 'absolute',

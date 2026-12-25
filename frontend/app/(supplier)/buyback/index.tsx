@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -248,17 +249,9 @@ export default function SupplierBuybackScreen() {
             </View>
 
             <View style={styles.mainTitleLine}>
-              <View style={styles.highlightWordWrap}>
-                <View
-                  style={[
-                    styles.titleHighlighter,
-                    isDark && styles.titleHighlighterDark,
-                  ]}
-                />
-                <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
-                  Buy-Back
-                </Text>
-              </View>
+              <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
+                Buy-Back
+              </Text>
               <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
                 {' '}
                 Projects
@@ -299,41 +292,37 @@ export default function SupplierBuybackScreen() {
             </Text>
 
             {/* Frosted 3-Column Metrics Pill */}
-            <View style={styles.heroStatsGlass}>
-              <View style={styles.heroStatCol}>
+            <StatsBox>
+              <View style={statStyles.column}>
                 <MaterialCommunityIcons
                   name="sprout-outline"
                   size={15}
-                  color="rgba(255,255,255,0.85)"
+                  color="#D9E8CAD1"
                 />
-                <Text style={styles.heroStatValue}>{heroStats.activeCount}</Text>
-                <Text style={styles.heroStatLabel}>Active</Text>
+                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{heroStats.activeCount}</Text>
+                <Text style={statStyles.label}>Active</Text>
               </View>
 
-              <View style={styles.heroStatDivider} />
-
-              <View style={styles.heroStatCol}>
+              <View style={statStyles.column}>
                 <MaterialCommunityIcons
                   name="account-cowboy-hat-outline"
                   size={15}
-                  color="rgba(255,255,255,0.85)"
+                  color="#D9E8CAD1"
                 />
-                <Text style={styles.heroStatValue}>{heroStats.totalFarmers}</Text>
-                <Text style={styles.heroStatLabel}>Farmers</Text>
+                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{heroStats.totalFarmers}</Text>
+                <Text style={statStyles.label}>Farmers</Text>
               </View>
 
-              <View style={styles.heroStatDivider} />
-
-              <View style={styles.heroStatCol}>
+              <View style={statStyles.column}>
                 <MaterialCommunityIcons
                   name="basket-outline"
                   size={15}
-                  color="rgba(255,255,255,0.85)"
+                  color="#D9E8CAD1"
                 />
-                <Text style={styles.heroStatValue}>{heroStats.expectedLabel}</Text>
-                <Text style={styles.heroStatLabel}>Expected</Text>
+                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{heroStats.expectedLabel}</Text>
+                <Text style={statStyles.label}>Expected</Text>
               </View>
-            </View>
+            </StatsBox>
           </LinearGradient>
         </ImageBackground>
 
@@ -654,22 +643,6 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     flexWrap: 'wrap',
   },
-  highlightWordWrap: {
-    position: 'relative',
-    justifyContent: 'flex-end',
-  },
-  titleHighlighter: {
-    position: 'absolute',
-    left: -2,
-    right: -2,
-    bottom: 2,
-    height: 11,
-    backgroundColor: '#DCE8DB',
-    borderRadius: 3,
-  },
-  titleHighlighterDark: {
-    backgroundColor: 'rgba(74, 222, 128, 0.22)',
-  },
   screenTitle: {
     fontSize: 25,
     fontWeight: '600',
@@ -721,37 +694,6 @@ const styles = StyleSheet.create({
   },
   heroHeadlineItalic: {
     fontStyle: 'italic',
-  },
-  heroStatsGlass: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-    borderRadius: 16,
-    paddingVertical: 12,
-  },
-  heroStatCol: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 3,
-  },
-  heroStatValue: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: SERIF_FONT,
-    marginTop: 1,
-  },
-  heroStatLabel: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.78)',
-    fontWeight: '500',
-  },
-  heroStatDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: 'rgba(255,255,255,0.22)',
   },
 
   // ── Section Header ───────────────────────────────────────────────

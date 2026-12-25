@@ -11,30 +11,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { supabase } from '../../src/lib/supabase';
-import { resolveCultivationPhotoUrl } from '../../src/services/storage.service';
-import { traceQrService } from '../../src/services/traceQr.service';
-import {
-  verifyJourneyHashChain,
-  JourneyVerificationResult,
-  HashableActivity,
-} from '../../src/utils/sha256';
-
-interface JourneyReportData {
-  cropName: string;
-  batchCode: string;
-  farmingType: string;
-  farmerName: string;
-  farmLocation: string;
-  activities: HashableActivity[];
-  verification: JourneyVerificationResult;
-}
+import { loadTraceReport } from '@/services/loadTraceReport';
+import { TraceReportActions } from '@/components/farmer/TraceReportActions';
+import { useAuth } from '@/store/authStore';
+import { JourneyReportData } from '@/utils/traceReport';
 
 export default function TraceabilityReportScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<JourneyReportData | null>(null);
+  const { user } = useAuth();
+  const farmerId = user?.id;
 
   useEffect(() => {
     let active = true;
@@ -48,84 +36,9 @@ export default function TraceabilityReportScreen() {
       try {
         setLoading(true);
         setError(null);
-
-        // Only admin-approved QR traceability codes may open the public report.
-        const qrStatus = await traceQrService.getStatus(id).catch(() => 'none' as const);
-        if (qrStatus !== 'approved') {
-          if (active) {
-            setError(
-              qrStatus === 'revoked'
-                ? 'This traceability code was revoked by TraceRoot and can no longer be verified.'
-                : 'This traceability code has not been approved by TraceRoot yet.'
-            );
-            setLoading(false);
-          }
-          return;
-        }
-
-        const { data: harvest, error: harvestErr } = await supabase
-          .from('harvests')
-          .select('*')
-          .eq('id', id)
-          .maybeSingle();
-
-        if (harvestErr || !harvest) {
-          if (active) {
-            setError('Farming journey not found or unavailable.');
-            setLoading(false);
-          }
-          return;
-        }
-
-        // Fetch only public-safe farmer profile fields
-        let farmerName = 'Verified Organic Farmer';
-        let farmLocation = harvest.district || harvest.province || 'Sri Lanka';
-        if (harvest.farmer_id) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('full_name, farm_name, district, province')
-            .eq('id', harvest.farmer_id)
-            .maybeSingle();
-          if (profile) {
-            farmerName = profile.farm_name || profile.full_name || farmerName;
-            farmLocation = profile.district || profile.province || farmLocation;
-          }
-        }
-
-        const { data: activitiesData } = await supabase
-          .from('cultivation_records')
-          .select('*')
-          .eq('harvest_id', harvest.id)
-          .order('recorded_at', { ascending: true });
-
-        const rawActivities = Array.isArray(activitiesData) ? activitiesData : [];
-        const activities: HashableActivity[] = await Promise.all(
-          rawActivities.map(async (act: any) => {
-            const resolvedPhoto = act.photo_url
-              ? await resolveCultivationPhotoUrl(act.photo_url)
-              : null;
-            return {
-              ...act,
-              crop_id: act.harvest_id,
-              title: act.activity_type || act.stage || 'Activity',
-              date_iso: act.recorded_at || act.created_at,
-              photo_url: resolvedPhoto || act.photo_url || null,
-            };
-          })
-        );
-        const verification = verifyJourneyHashChain(activities);
-
-        if (active) {
-          setReport({
-            cropName: harvest.crop_name || 'Organic Produce',
-            batchCode: harvest.batch_code || `BATCH-${String(harvest.id).slice(0, 8).toUpperCase()}`,
-            farmingType: harvest.farming_type || 'Organic',
-            farmerName,
-            farmLocation,
-            activities,
-            verification,
-          });
-        }
+        setReport(null);
+        const result = await loadTraceReport(id, farmerId);
+        if (active) setReport(result);
       } catch (err: any) {
         if (active) {
           setError(err?.message || 'Failed to load traceability report.');
@@ -139,7 +52,7 @@ export default function TraceabilityReportScreen() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, farmerId]);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -166,6 +79,7 @@ export default function TraceabilityReportScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
+          <TraceReportActions key={id} harvestId={id} report={report} />
           {/* Verification Status Banner */}
           <View
             style={[

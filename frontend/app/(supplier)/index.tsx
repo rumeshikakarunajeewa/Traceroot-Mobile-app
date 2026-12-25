@@ -265,6 +265,7 @@ export default function SupplierDashboardScreen() {
         {/* 1. Header with Storefront Icon, Title, and Bell */}
         <SupplierHeader
           profile={supplierHeaderProfile}
+          onProfilePress={() => router.navigate('/(supplier)/profile')}
           onStorePress={handleStorePress}
           onNotificationPress={handleNotificationPress}
         />

@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
@@ -393,25 +394,25 @@ export default function AdminUsersScreen() {
                 </View>
               </View>
 
-              <View style={styles.rolesShelf}>
-                <View style={styles.roleStatCol}>
-                  <MaterialCommunityIcons name="sprout" size={15} color="#A6C0A1" />
-                  <Text style={styles.roleStatNumber}>{loading ? '—' : farmersCount}</Text>
-                  <Text style={styles.roleStatLabel}>Farmers</Text>
+              <StatsBox>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="sprout" size={15} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : farmersCount}</Text>
+                  <Text style={statStyles.label}>Farmers</Text>
                 </View>
 
-                <View style={styles.roleStatCol}>
-                  <MaterialCommunityIcons name="crown-outline" size={15} color="#A6C0A1" />
-                  <Text style={styles.roleStatNumber}>{loading ? '—' : buyersCount}</Text>
-                  <Text style={styles.roleStatLabel}>Buyers</Text>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="crown-outline" size={15} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : buyersCount}</Text>
+                  <Text style={statStyles.label}>Buyers</Text>
                 </View>
 
-                <View style={styles.roleStatCol}>
-                  <MaterialCommunityIcons name="storefront-outline" size={15} color="#A6C0A1" />
-                  <Text style={styles.roleStatNumber}>{loading ? '—' : suppliersCount}</Text>
-                  <Text style={styles.roleStatLabel}>Suppliers</Text>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="storefront-outline" size={15} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : suppliersCount}</Text>
+                  <Text style={statStyles.label}>Suppliers</Text>
                 </View>
-              </View>
+              </StatsBox>
             </LinearGradient>
           </ImageBackground>
         </View>
@@ -910,31 +911,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     fontStyle: 'italic',
-  },
-  rolesShelf: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(16, 38, 22, 0.65)',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.sm,
-    justifyContent: 'space-around',
-    alignItems: 'center',
-  },
-  roleStatCol: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  roleStatNumber: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  roleStatLabel: {
-    color: '#A6C0A1',
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
   },
   disclaimerText: {
     fontSize: 11,

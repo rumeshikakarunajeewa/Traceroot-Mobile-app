@@ -23,8 +23,6 @@ export const DEFAULT_EMPTY_SUPPLIER_PROFILE: SupplierProfileData = {
   bio: ' ',
   productsCount: 0,
   farmersCount: 0,
-  rating: 0,
-  ratingCount: 0,
   trustScore: 94,
   trustScoreSubtitle: 'Agricultural supplier',
   phone: ' ',

@@ -1,4 +1,5 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { StatsBox, statStyles } from './StatsBox';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -90,15 +91,19 @@ export function ProfileOverview(props: ProfileOverviewProps) {
             </View>
           </View>
           {!!props.bio?.trim() && <Text style={styles.bio}>{props.bio}</Text>}
-          <View style={styles.stats}>
-            {stats.map(({ icon, label, value }, index) => (
-              <View key={icon} style={[styles.stat, index > 0 && styles.statDivider]}>
-                <MaterialCommunityIcons name={icon} size={17} color="#BAE5C4" />
-                <Text style={styles.statValue}>{value}</Text>
-                <Text style={styles.statLabel}>{label}</Text>
+          <StatsBox>
+            {stats.map(({ icon, label, value }) => (
+              <View key={icon} style={statStyles.column}>
+                <MaterialCommunityIcons
+                  name={icon === 'star-outline' ? 'weather-sunny' : icon === 'basket' ? 'basket-outline' : icon}
+                  size={17}
+                  color="#D9E8CAD1"
+                />
+                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+                <Text style={statStyles.label}>{label}</Text>
               </View>
             ))}
-          </View>
+          </StatsBox>
         </ImageBackground>
 
         <View style={[styles.card, surface]}>
@@ -185,11 +190,6 @@ const styles = StyleSheet.create({
   name: { color: '#FFFFFF', fontSize: 21, fontWeight: '800', marginVertical: 4 },
   subtitle: { color: '#E4F4E5', fontSize: 12, lineHeight: 17 },
   bio: { color: '#F5FAF6', fontSize: 14, lineHeight: 21 },
-  stats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, backgroundColor: '#FFFFFF1F', borderRadius: 16 },
-  stat: { flex: 1, alignItems: 'center', gap: 3, paddingHorizontal: 3 },
-  statDivider: { borderLeftWidth: 1, borderColor: '#FFFFFF40' },
-  statValue: { fontSize: 17, fontWeight: '800', color: '#FFFFFF', textAlign: 'center' },
-  statLabel: { fontSize: 12, color: '#EDF7EB', textAlign: 'center' },
   card: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 5 },
   row: { flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 12 },
   badge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
