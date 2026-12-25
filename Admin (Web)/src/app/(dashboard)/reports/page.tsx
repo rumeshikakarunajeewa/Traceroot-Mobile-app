@@ -94,12 +94,6 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
           value={formatNumber(s.verifications.submitted)}
           hint={`${s.verifications.approved} approved · ${s.verifications.rejected} rejected`}
         />
-        <StatCard
-          label="Disputes"
-          value={formatNumber(s.disputes.filed)}
-          tone={s.disputes.filed > s.disputes.closed ? "warn" : "default"}
-          hint={`${s.disputes.closed} closed`}
-        />
         <Card title="Top crops by order value">
           {s.topCrops.length ? (
             <ol className="space-y-1 text-sm">

@@ -8,14 +8,13 @@ export interface ReportSummary {
   supplierOrders: { count: number; value: number };
   records: { count: number; corrections: number; farmers: number };
   agreements: { requested: number; accepted: number };
-  disputes: { filed: number; closed: number };
   verifications: { submitted: number; approved: number; rejected: number };
   topCrops: { crop: string; orders: number; value: number }[];
 }
 
 export async function getReportSummary(from: string, to: string): Promise<ReportSummary> {
   const sql = db();
-  const [members, orders, so, records, agreements, disputes, verifications, crops] = await Promise.all([
+  const [members, orders, so, records, agreements, verifications, crops] = await Promise.all([
     sql<{ role: string; n: string }[]>`
       SELECT role, COUNT(*) AS n FROM public.profiles
       WHERE role IN ('farmer', 'buyer', 'supplier') AND created_at >= ${from} AND created_at < ${to}
@@ -35,9 +34,6 @@ export async function getReportSummary(from: string, to: string): Promise<Report
       SELECT COUNT(*) AS n, COUNT(*) FILTER (WHERE status IN ('accepted', 'delivered', 'completed')) AS accepted
       FROM public.contracts WHERE listing_id IS NOT NULL AND created_at >= ${from} AND created_at < ${to}`,
     sql`
-      SELECT COUNT(*) AS n, COUNT(*) FILTER (WHERE status IN ('resolved', 'dismissed')) AS closed
-      FROM public.disputes WHERE created_at >= ${from} AND created_at < ${to}`,
-    sql`
       SELECT COUNT(*) AS n, COUNT(*) FILTER (WHERE status = 'approved') AS approved,
              COUNT(*) FILTER (WHERE status = 'rejected') AS rejected
       FROM public.verification_requests WHERE role = 'supplier' AND submitted_at >= ${from} AND submitted_at < ${to}`,
@@ -53,7 +49,6 @@ export async function getReportSummary(from: string, to: string): Promise<Report
     supplierOrders: { count: num(so[0].n), value: num(so[0].value) },
     records: { count: num(records[0].n), corrections: num(records[0].corrections), farmers: num(records[0].farmers) },
     agreements: { requested: num(agreements[0].n), accepted: num(agreements[0].accepted) },
-    disputes: { filed: num(disputes[0].n), closed: num(disputes[0].closed) },
     verifications: { submitted: num(verifications[0].n), approved: num(verifications[0].approved), rejected: num(verifications[0].rejected) },
     topCrops: crops.map((c) => ({ crop: c.crop, orders: num(c.n), value: num(c.value) })),
   };

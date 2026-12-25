@@ -7,7 +7,7 @@ import { adminRead, startOfTodayColombo } from "../query";
 export interface Overview {
   stats: Record<string, number>;
   daily: { date: string; records: number; corrections: number }[];
-  queues: { verifications: number; qr: number; buybackCancellations: number; agreementCancellations: number; disputes: number };
+  queues: { verifications: number; qr: number; buybackCancellations: number; agreementCancellations: number };
   recentRecords: {
     id: string;
     trace_id: string;
@@ -34,8 +34,7 @@ export async function getOverview(): Promise<Overview> {
           (SELECT COUNT(*) FROM public.verification_requests vr JOIN public.profiles p ON p.id = vr.user_id WHERE vr.role = 'supplier' AND p.role = 'supplier' AND vr.status = 'pending') AS verifications,
           (SELECT COUNT(*) FROM public.trace_qr_requests WHERE status = 'pending') AS qr,
           (SELECT COUNT(*) FROM public.cancellation_requests WHERE status = 'pending') AS buyback_cancellations,
-          (SELECT COUNT(*) FROM public.agreement_cancellations WHERE status = 'pending') AS agreement_cancellations,
-          (SELECT COUNT(*) FROM public.disputes WHERE status IN ('open', 'under_investigation')) AS disputes
+          (SELECT COUNT(*) FROM public.agreement_cancellations WHERE status = 'pending') AS agreement_cancellations
       `,
     ]);
 
@@ -56,7 +55,6 @@ export async function getOverview(): Promise<Overview> {
         qr: num(queues.qr),
         buybackCancellations: num(queues.buyback_cancellations),
         agreementCancellations: num(queues.agreement_cancellations),
-        disputes: num(queues.disputes),
       },
       recentRecords: Array.isArray(s.recent_records) ? s.recent_records : [],
       pendingVerifications: Array.isArray(s.pending_verifications) ? s.pending_verifications : [],

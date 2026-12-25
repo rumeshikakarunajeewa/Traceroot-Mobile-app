@@ -1,6 +1,6 @@
 # TraceRoot Admin (Web)
 
-The web console TraceRoot admins use to oversee the platform: member verification, the traceability ledger, farmer QR code approval, marketplace and order moderation, buy-back projects, agreements, cancellations, disputes, broadcasts, reports and the audit log.
+The web console TraceRoot admins use to oversee the platform: member verification, the traceability ledger, farmer QR code approval, marketplace and order moderation, buy-back projects, agreements, cancellations, broadcasts, reports and the audit log.
 
 It is a Next.js 16 app (App Router) that serves both the UI and the backend (Server Actions and Route Handlers). It connects directly to the **same Supabase Postgres database** as the mobile app, so admins act on live data.
 
@@ -93,7 +93,7 @@ npm run lint
 | `/records`, `/harvests` | Traceability ledger with hash-chain check, farming journeys |
 | `/qr-codes` | Approve, reject or revoke farmer QR traceability codes |
 | `/marketplace`, `/orders`, `/supplier-orders`, `/catalogue` | Pause listings, cancel orders, hide catalogue items |
-| `/buybacks`, `/agreements`, `/cancellations`, `/disputes` | Buy-back projects, farmer–buyer agreements, cancellation decisions, disputes |
+| `/buybacks`, `/agreements`, `/cancellations` | Buy-back projects, farmer–buyer agreements and cancellation decisions |
 | `/notifications` | Broadcast in-app notifications to farmers, buyers or suppliers |
 | `/reports`, `/audit-logs` | Date-range reports, CSV and PDF exports, the audit log |
 | `/admins` | Admin accounts (super admins only) |

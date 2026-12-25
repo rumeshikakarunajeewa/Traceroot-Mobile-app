@@ -9,7 +9,6 @@ import {
   Bell,
   BookOpenCheck,
   FileBarChart,
-  Gavel,
   Handshake,
   LayoutDashboard,
   Leaf,
@@ -65,7 +64,6 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: "/buybacks", label: "Buy-back projects", icon: Recycle },
       { href: "/agreements", label: "Farmer–buyer agreements", icon: Handshake },
       { href: "/cancellations", label: "Cancellation requests", icon: Ban },
-      { href: "/disputes", label: "Disputes", icon: Gavel },
     ],
   },
 

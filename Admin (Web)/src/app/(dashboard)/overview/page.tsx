@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, BadgeCheck, Ban, Gavel, QrCode } from "lucide-react";
+import { AlertTriangle, BadgeCheck, Ban, QrCode } from "lucide-react";
 import { ActivityChart } from "@/components/ActivityChart";
 import { Badge, Card, PageHeader, StatCard, StatusBadge } from "@/components/ui";
 import { getOverview } from "@/server/repos/overview";
@@ -26,7 +26,6 @@ export default async function OverviewPage(props: PageProps<"/overview">) {
       href: "/cancellations",
       icon: Ban,
     },
-    { label: "Open disputes", value: o.queues.disputes, href: "/disputes", icon: Gavel },
   ];
 
   return (
