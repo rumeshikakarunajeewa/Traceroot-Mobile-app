@@ -75,7 +75,7 @@ export function buildTraceReportHtml(report: JourneyReportData, photos: (string 
       small{color:#476453;display:block;font-size:12px}a{color:#175c3d}
       section{margin:16px 0;padding:14px;border:1px solid #aec5b7;border-left:5px solid #427457;border-radius:6px}
       section.Failed{border-left-color:#b42318}section.Incomplete{border-left-color:#bc7608}
-      code{font-size:11px;word-break:break-all}article{padding:10px 0;border-top:1px solid #dce6df}
+      article{padding:10px 0;border-top:1px solid #dce6df}
       article p{white-space:pre-wrap}article,header,section{break-inside:avoid}h2{break-after:avoid}
       img{display:block;max-width:100%;max-height:175px;margin-top:8px}
     </style></head><body>
@@ -87,7 +87,7 @@ export function buildTraceReportHtml(report: JourneyReportData, photos: (string 
     <section class="${v.status}"><strong>SHA-256 verification: ${v.status}</strong>
     · ${v.verifiedCount}/${v.totalCount} records
     ${v.reason ? `<p>${text(v.reason)}</p>` : ''}
-    <small>Root hash</small><code>${text(v.rootHash)}</code></section>
+    </section>
     ${approved ? `<a href="${text(url)}">${text(url)}</a>` : ''}
     <h2>Farming Journey Timeline</h2>${events || '<p>No cultivation activities recorded for this batch.</p>'}
     </body></html>`;

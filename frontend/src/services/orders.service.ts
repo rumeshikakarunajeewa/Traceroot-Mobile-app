@@ -11,58 +11,9 @@ import {
   ProduceListing,
   FarmingType,
   OrderStatus as BuyerOrderStatus,
-  OrderTrackingMilestone,
 } from '../types/buyer.types';
 
-const eventTitles: Record<string, string> = {
-  placed: 'Order placed',
-  accepted: 'Order accepted',
-  confirmed: 'Order confirmed',
-  processing: 'Processing',
-  growing: 'Growing',
-  ready: 'Order ready',
-  in_transit: 'In transit',
-  delivered: 'Delivered',
-  declined: 'Order declined',
-  cancellation_requested: 'Cancellation requested',
-  cancellation_declined: 'Cancellation declined',
-  cancelled: 'Order cancelled',
-};
-
-function buildOrderTimeline(
-  createdAt: string,
-  status: string,
-  timestamps: Record<string, string> | null,
-  declineReason?: string
-): OrderTrackingMilestone[] {
-  const state = status.toLowerCase();
-  const current = ['new', 'pending'].includes(state) ? 'placed' : state;
-  const events = new Map<string, number>();
-  for (const [key, date] of Object.entries(timestamps ?? {})) {
-    const stage = key.toLowerCase();
-    const time = Date.parse(date);
-    if (Object.hasOwn(eventTitles, stage) && Number.isFinite(time)) events.set(stage, time);
-  }
-  if (!events.has('placed')) events.set('placed', Date.parse(createdAt));
-  // Older orders may have a current status without a recorded transition time.
-  if (!events.has(current)) events.set(current, NaN);
-
-  return [...events].sort(([a, left], [b, right]) => {
-    if (a === 'placed' || b === current) return -1;
-    if (b === 'placed' || a === current) return 1;
-    return left - right;
-  }).map(([stage, time]) => ({
-    stage,
-    title: eventTitles[stage] ?? status,
-    timestamp: Number.isFinite(time) ? new Date(time).toLocaleString('en-GB', {
-      day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-    }) : undefined,
-    description: stage === 'declined' && declineReason ? declineReason
-      : stage === current ? 'Current status' : '',
-    isCurrent: stage === current,
-    isCompleted: stage !== current || stage === 'delivered',
-  }));
-}
+import { buildOrderTimeline, eventTitles } from '../utils/orderTimeline';
 
 export interface PlaceOrderParams {
   buyerId: string;
@@ -647,7 +598,7 @@ class OrdersService {
     const farmingType: FarmingType =
       crop?.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
 
-    const trackingSteps = buildOrderTimeline(row.created_at, rawStatus, row.status_timestamps, row.decline_reason);
+    const trackingSteps = buildOrderTimeline(row.created_at, rawStatus, row.status_timestamps, row.decline_reason, row.cancellation_state);
 
     let progressPercentage = 25;
     if (rawStatus === 'accepted') progressPercentage = 50;

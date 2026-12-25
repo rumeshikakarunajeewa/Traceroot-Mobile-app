@@ -79,9 +79,7 @@ export default function TraceabilityReportScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          {farmerId && report.farmerId === farmerId ? (
-            <TraceReportActions key={id} harvestId={id} report={report} />
-          ) : null}
+          <TraceReportActions key={id} harvestId={id} report={report} />
           {/* Verification Status Banner */}
           <View
             style={[

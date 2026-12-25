@@ -1,6 +1,6 @@
 import { OrderCancellation } from '@/components/OrderCancellation';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
-import { openTraceScanner } from '../../../src/utils/openTraceScanner';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { BuyerOrder } from '../../../src/types/buyer.types';
@@ -45,12 +44,30 @@ function OrderTraceQr({ harvestId, isDark }: { harvestId?: string; isDark: boole
   if (harvestId && status === 'approved') {
     const data = encodeURIComponent(traceReportUrl(harvestId));
     return (
-      <Image
-        accessibilityLabel="Scan to view the farm traceability report"
-        style={styles.traceQr}
-        source={{ uri: 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&ecc=M&qzone=4&color=163820&bgcolor=FFFFFF&data=' + data }}
-        onError={() => setStatus('error')}
-      />
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="View traceability report"
+        activeOpacity={0.88}
+        onPress={() => router.push({ pathname: '/trace/[id]', params: { id: harvestId } })}
+      >
+        <Image
+          style={styles.traceQr}
+          source={{ uri: 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&ecc=M&qzone=4&color=163820&bgcolor=FFFFFF&data=' + data }}
+          onError={() => setStatus('error')}
+        />
+        <View style={[styles.traceHintRow, isDark && styles.traceHintRowDark]}>
+          <Text
+            style={[styles.traceHintText, isDark && styles.traceHintTextDark]}
+          >
+            Tap to view the traceability report.
+          </Text>
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={16}
+            color={isDark ? '#4ADE80' : '#556A55'}
+          />
+        </View>
+      </TouchableOpacity>
     );
   }
 
@@ -72,38 +89,26 @@ export default function OrderDetailScreen() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isPreparingInvoice, setIsPreparingInvoice] = useState(false);
 
-  useEffect(() => {
-    async function load() {
-      if (!id) {
-        setIsLoading(false);
-        return;
-      }
-      try {
-        const liveOrder = await ordersService.fetchOrderById(id);
-        if (liveOrder) {
-          setOrder(liveOrder);
-        }
-      } catch (err) {
-        console.warn('Error loading live order detail:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    load();
-
-    // Subscribe to realtime status changes for this order
-    const unsubscribe = ordersService.subscribeToOrders({}, (payload) => {
-      const row = (payload.new as any) || (payload.old as any);
-      if (row?.id === id) {
-        load();
-      }
-    });
-
-    return () => {
-      unsubscribe();
-    };
+  const requestVersion = useRef(0);
+  const reload = React.useCallback(async () => {
+    const version = ++requestVersion.current;
+    const latest = id ? await ordersService.fetchOrderById(id) : null;
+    // A slower read must not replace a newer realtime or cancellation update.
+    if (version !== requestVersion.current) return;
+    if (latest) setOrder(latest);
+    setIsLoading(false);
   }, [id]);
 
+  useFocusEffect(React.useCallback(() => {
+    const unsubscribe = ordersService.subscribeToOrders({}, (payload) => {
+      if ((payload.new?.id ?? payload.old?.id) === id) void reload();
+    });
+    void reload();
+    return () => {
+      requestVersion.current++;
+      unsubscribe();
+    };
+  }, [id, reload]));
 
   if (isLoading) {
     return (
@@ -121,7 +126,7 @@ export default function OrderDetailScreen() {
     );
   }
 
-  if (!order) {
+  if (!order || order.id !== id) {
     return (
       <SafeAreaView style={[styles.safeArea, isDark && styles.safeAreaDark]} edges={['top']}>
         <View style={[styles.navBar, isDark && styles.navBarDark]}>
@@ -145,12 +150,6 @@ export default function OrderDetailScreen() {
 
   const statusConfig = getOrderStatusConfig(order.status);
   const isGreenhouse = order.farmingType === 'greenhouse';
-
-  const handleVerifyQR = () => {
-    openTraceScanner(
-      order.harvestId ? { harvestId: order.harvestId, orderNumber: order.orderNumber } : undefined
-    );
-  };
 
   const handleDownloadInvoice = async () => {
     if (!order || isPreparingInvoice) return;
@@ -225,10 +224,7 @@ export default function OrderDetailScreen() {
           <OrderCancellation key={order.id} id={order.id}
             mode={order.status === 'Pending' ? 'direct' : 'request'}
             state={order.cancellationState} reason={order.cancellationReason}
-            reload={async () => {
-              const latest = await ordersService.fetchOrderById(order.id);
-              if (latest) setOrder(latest);
-            }} />
+            reload={reload} />
         )}
         {/* Produce Summary Card */}
         <View style={[styles.produceCard, isDark && styles.produceCardDark]}>
@@ -289,11 +285,7 @@ export default function OrderDetailScreen() {
         </View>
 
         {/* Blockchain Traceability Card */}
-        <TouchableOpacity
-          activeOpacity={0.88}
-          onPress={handleVerifyQR}
-          style={[styles.traceCard, isDark && styles.traceCardDark]}
-        >
+        <View style={[styles.traceCard, isDark && styles.traceCardDark]}>
           <View style={styles.traceHeader}>
             <View
               style={[
@@ -339,19 +331,7 @@ export default function OrderDetailScreen() {
             </View>
           </View>
           <OrderTraceQr key={order.harvestId} harvestId={order.harvestId} isDark={isDark} />
-          <View style={[styles.traceHintRow, isDark && styles.traceHintRowDark]}>
-            <Text
-              style={[styles.traceHintText, isDark && styles.traceHintTextDark]}
-            >
-              Tap to scan a QR code and verify this order.
-            </Text>
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={16}
-              color={isDark ? '#4ADE80' : '#556A55'}
-            />
-          </View>
-        </TouchableOpacity>
+        </View>
 
         {/* Delivery Timeline */}
         <View style={[styles.sectionCard, isDark && styles.sectionCardDark]}>

@@ -98,18 +98,20 @@ export async function exportTraceReport(report: JourneyReportData, action: 'shar
   ]);
   const html = buildTraceReportHtml(report, photos, status === 'approved');
   const batch = report.batchCode.replace(/[^a-zA-Z0-9_-]/g, '_');
-  if (Platform.OS === 'web') {
-    if (action === 'download') return printHtmlOnWeb(html);
-    return shareWebFile(new globalThis.File([html], `TraceRoot-Audit-${batch}.html`, { type: 'text/html' }));
-  }
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
+  if (Platform.OS === 'web') return printHtmlOnWeb(html);
+  const printOptions = { html, width: 595, height: 842 };
   if (action === 'download' && Platform.OS === 'android') {
+    const { uri } = await Print.printToFileAsync(printOptions);
     await Print.printAsync({ uri });
     return;
   }
-  const pdf = new File(uri);
-  if (action === 'download') {
-    await pdf.move(new File(Paths.cache, `TraceRoot-Audit-${batch}-${Date.now()}.pdf`));
-  }
+
+  // Expo Go can put Print's temporary URI outside the app's readable scope.
+  // Write the rendered bytes directly to our own cache for the share sheet.
+  const { base64 } = await Print.printToFileAsync({ ...printOptions, base64: true });
+  if (!base64) throw new Error('Could not generate the audit PDF. Please try again.');
+  const pdf = new File(Paths.cache, `TraceRoot-Audit-${batch}-${Date.now()}.pdf`);
+  pdf.create();
+  await pdf.write(base64, { encoding: 'base64' });
   await shareFile(pdf, 'pdf');
 }
