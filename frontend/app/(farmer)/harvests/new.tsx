@@ -570,7 +570,7 @@ export default function NewFarmingRecordScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Big Serif Heading with Mint Highlight */}
+        {/* Big Serif Heading */}
         <View style={styles.titleWrapper}>
           <Text style={[styles.mainTitle, isDark && styles.mainTitleDark]}>
             New <Text style={[styles.highlightedTitle, isDark && styles.highlightedTitleDark]}>Farming Record</Text>
@@ -2628,7 +2628,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
   },
   highlightedTitle: {
-    backgroundColor: '#D9E8DC',
     color: '#16361E',
   },
   progressBarRow: {
@@ -3422,7 +3421,6 @@ const styles = StyleSheet.create({
     color: '#F0F5F1',
   },
   highlightedTitleDark: {
-    backgroundColor: '#1E3E26',
     color: '#4ADE80',
   },
   segmentInactiveDark: {

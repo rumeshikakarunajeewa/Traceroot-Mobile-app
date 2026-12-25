@@ -249,17 +249,9 @@ export default function SupplierBuybackScreen() {
             </View>
 
             <View style={styles.mainTitleLine}>
-              <View style={styles.highlightWordWrap}>
-                <View
-                  style={[
-                    styles.titleHighlighter,
-                    isDark && styles.titleHighlighterDark,
-                  ]}
-                />
-                <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
-                  Buy-Back
-                </Text>
-              </View>
+              <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
+                Buy-Back
+              </Text>
               <Text style={[styles.screenTitle, isDark && styles.screenTitleDark]}>
                 {' '}
                 Projects
@@ -650,22 +642,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     flexWrap: 'wrap',
-  },
-  highlightWordWrap: {
-    position: 'relative',
-    justifyContent: 'flex-end',
-  },
-  titleHighlighter: {
-    position: 'absolute',
-    left: -2,
-    right: -2,
-    bottom: 2,
-    height: 11,
-    backgroundColor: '#DCE8DB',
-    borderRadius: 3,
-  },
-  titleHighlighterDark: {
-    backgroundColor: 'rgba(74, 222, 128, 0.22)',
   },
   screenTitle: {
     fontSize: 25,

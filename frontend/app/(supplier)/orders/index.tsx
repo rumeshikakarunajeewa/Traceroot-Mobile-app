@@ -226,7 +226,7 @@ function SupplierOrdersList() {
           />
         }
       >
-        {/* 1. Header Bar: Brown Basket Icon, Title with Highlight, Chat Button */}
+        {/* 1. Header Bar: Brown Basket Icon, Title, Chat Button */}
         <View style={styles.headerRow}>
           {/* Earthy Warm Brown Basket Badge */}
           <View style={styles.basketIconBadge}>
@@ -253,21 +253,14 @@ function SupplierOrdersList() {
               >
                 {t('farmerRequestsHeadingFarmer')}{' '}
               </Text>
-              <View
+              <Text
                 style={[
-                  styles.headingHighlight,
-                  isDark && styles.headingHighlightDark,
+                  styles.headingRequestsText,
+                  isDark && styles.headingRequestsTextDark,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.headingRequestsText,
-                    isDark && styles.headingRequestsTextDark,
-                  ]}
-                >
-                  {t('farmerRequestsHeadingRequests')}
-                </Text>
-              </View>
+                {t('farmerRequestsHeadingRequests')}
+              </Text>
             </View>
           </View>
 
@@ -1162,15 +1155,6 @@ const styles = StyleSheet.create({
   },
   headingFarmerTextDark: {
     color: '#F0F5F1',
-  },
-  headingHighlight: {
-    backgroundColor: '#D7E5D4',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
-  },
-  headingHighlightDark: {
-    backgroundColor: '#26442C',
   },
   headingRequestsText: {
     fontSize: 26,

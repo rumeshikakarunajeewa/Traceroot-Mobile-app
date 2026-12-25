@@ -187,9 +187,7 @@ export default function BuyerOrdersScreen() {
             <Text style={[styles.subtitleText, isDark && styles.subtitleTextDark]}>Purchase history</Text>
             <View style={styles.titleRow}>
               <Text style={[styles.titleText, isDark && styles.titleTextDark]}>My </Text>
-              <View style={[styles.highlightWrapper, isDark && styles.highlightWrapperDark]}>
-                <Text style={[styles.titleHighlightText, isDark && styles.titleHighlightTextDark]}>Orders</Text>
-              </View>
+              <Text style={[styles.titleHighlightText, isDark && styles.titleHighlightTextDark]}>Orders</Text>
             </View>
           </View>
 
@@ -518,11 +516,6 @@ const styles = StyleSheet.create({
     color: '#152E1B',
     fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
   },
-  highlightWrapper: {
-    backgroundColor: '#DEE8DF',
-    borderRadius: 6,
-    paddingHorizontal: 4,
-  },
   titleHighlightText: {
     fontSize: 30,
     fontWeight: '700',
@@ -705,9 +698,6 @@ const styles = StyleSheet.create({
   },
   titleTextDark: {
     color: '#F0F5F1',
-  },
-  highlightWrapperDark: {
-    backgroundColor: '#203924',
   },
   titleHighlightTextDark: {
     color: '#4ADE80',
