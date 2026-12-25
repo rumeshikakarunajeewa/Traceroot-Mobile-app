@@ -1,11 +1,11 @@
 BEGIN;
 ALTER TABLE public.orders
-  ADD COLUMN cancellation_state text CHECK (cancellation_state IN ('pending','approved','declined')),
-  ADD COLUMN cancellation_reason text,
-  ADD COLUMN reserved_listing_id uuid REFERENCES public.harvest_listings(id) ON DELETE SET NULL;
+  ADD COLUMN IF NOT EXISTS cancellation_state text CHECK (cancellation_state IN ('pending','approved','declined')),
+  ADD COLUMN IF NOT EXISTS cancellation_reason text,
+  ADD COLUMN IF NOT EXISTS reserved_listing_id uuid REFERENCES public.harvest_listings(id) ON DELETE SET NULL;
 
 -- Direct client writes must not bypass review, change ownership or reopen a cancelled order.
-CREATE FUNCTION public.guard_order_changes() RETURNS trigger
+CREATE OR REPLACE FUNCTION public.guard_order_changes() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
   IF current_user NOT IN ('authenticated','anon') THEN RETURN NEW; END IF;
@@ -26,10 +26,11 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+DROP TRIGGER IF EXISTS guard_order_changes ON public.orders;
 CREATE TRIGGER guard_order_changes BEFORE INSERT OR UPDATE ON public.orders
 FOR EACH ROW EXECUTE FUNCTION public.guard_order_changes();
 
-CREATE FUNCTION public.buyer_order_cancellation(p_order_id text, p_action text, p_reason text DEFAULT NULL)
+CREATE OR REPLACE FUNCTION public.buyer_order_cancellation(p_order_id text, p_action text, p_reason text DEFAULT NULL)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   o public.orders%ROWTYPE;
