@@ -75,18 +75,6 @@ function SupplierOrdersList() {
   const packingCount = orders.filter((o) => o.status === 'Packing').length;
   const completedCount = orders.filter((o) => o.status === 'Completed').length;
 
-  const totalEarned = useMemo(() => {
-    return orders
-      .filter((o) => o.status === 'Completed')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-  }, [orders]);
-
-  const formattedEarned = useMemo(() => {
-    if (totalEarned >= 1000000) return `${(totalEarned / 1000000).toFixed(1)}M`;
-    if (totalEarned >= 1000) return `${(totalEarned / 1000).toFixed(1)}k`;
-    return totalEarned.toLocaleString();
-  }, [totalEarned]);
-
   // Filtered orders list
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
@@ -339,17 +327,6 @@ function SupplierOrdersList() {
                 <Text style={statStyles.label}>{t('metricPacking')}</Text>
               </View>
 
-              {/* Metric 3: LKR earned */}
-              <View style={statStyles.column}>
-                <MaterialCommunityIcons
-                  name="shield-outline"
-                  size={16}
-                  color="#D9E8CAD1"
-
-                />
-                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{formattedEarned}</Text>
-                <Text style={statStyles.label}>{t('metricLkrEarned')}</Text>
-              </View>
             </StatsBox>
           </View>
         </View>
@@ -384,7 +361,12 @@ function SupplierOrdersList() {
         </View>
 
         {/* 4. Filter Chips Row */}
-        <View style={styles.filterTabsRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterTabsRow}
+          style={styles.filterTabsScroll}
+        >
           {/* Tab: All */}
           <TouchableOpacity
             activeOpacity={0.8}
@@ -527,7 +509,7 @@ function SupplierOrdersList() {
               </Text>
             </Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
 
         {/* 5. Farmer Request Cards List */}
         <View style={styles.cardsContainer}>
@@ -729,22 +711,26 @@ function SupplierOrdersList() {
                     </Text>
 
                     <View style={styles.summaryRight}>
-                      <Text
-                        style={[
-                          styles.totalCurrencyText,
-                          isDark && styles.totalCurrencyTextDark,
-                        ]}
-                      >
-                        LKR{' '}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.totalAmountText,
-                          isDark && styles.totalAmountTextDark,
-                        ]}
-                      >
-                        {order.totalAmount.toLocaleString()}
-                      </Text>
+                      {!isCompleted && (
+                        <>
+                          <Text
+                            style={[
+                              styles.totalCurrencyText,
+                              isDark && styles.totalCurrencyTextDark,
+                            ]}
+                          >
+                            LKR{' '}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.totalAmountText,
+                              isDark && styles.totalAmountTextDark,
+                            ]}
+                          >
+                            {order.totalAmount.toLocaleString()}
+                          </Text>
+                        </>
+                      )}
                       <MaterialCommunityIcons
                         name={isExpanded ? 'chevron-up' : 'chevron-down'}
                         size={20}
@@ -1278,10 +1264,13 @@ const styles = StyleSheet.create({
   },
 
   /* FILTER TABS ROW */
+  filterTabsScroll: {
+    marginBottom: 16,
+  },
   filterTabsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 16,
+    paddingRight: 16,
   },
   filterTab: {
     paddingVertical: 8,

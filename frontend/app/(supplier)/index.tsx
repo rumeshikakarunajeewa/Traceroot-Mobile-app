@@ -1,3 +1,4 @@
+import { useUnreadCount } from '@/hooks/useNotifications';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -45,6 +46,7 @@ export default function SupplierDashboardScreen() {
   const [orders, updateOrderStatus] = useSupplierOrders();
   const [profile] = useSupplierProfile();
   const { user, profile: authProfile } = useAuth();
+  const unreadNotificationsCount = useUnreadCount(user?.id);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -139,8 +141,8 @@ export default function SupplierDashboardScreen() {
       typeof profile.avatarUrl === 'string'
         ? profile.avatarUrl
         : profile.avatarUrl?.uri || authProfile?.avatar_url || user?.user_metadata?.avatar_url || undefined,
-    unreadNotificationsCount: pendingCount,
-  }), [profile, authProfile, user, pendingCount]);
+    unreadNotificationsCount,
+  }), [profile, authProfile, user, unreadNotificationsCount]);
 
   const handleQuickAction = (action: SupplierQuickActionItem) => {
     if (action.id === 'add_product') {
@@ -234,13 +236,7 @@ export default function SupplierDashboardScreen() {
     );
   };
 
-  const handleNotificationPress = () => {
-    Alert.alert(
-      'Notifications',
-      `You have ${pendingCount} pending farmer orders awaiting verification.`,
-      [{ text: 'Close' }]
-    );
-  };
+  const handleNotificationPress = () => router.push('/(supplier)/notifications');
 
   return (
     <SafeAreaView

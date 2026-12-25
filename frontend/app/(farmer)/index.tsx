@@ -1,3 +1,4 @@
+import { NotificationBadge } from '@/components/NotificationBadge';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
@@ -46,7 +47,7 @@ import { useFarmerProfile, refreshFarmerProfile, watchFarmerName } from '../../s
 import { useDarkMode } from '../../src/store/uiStore';
 import { useAuth } from '../../src/hooks/useAuth';
 import { useAuth as useAuthState } from '../../src/store/authStore';
-import { notificationsService } from '../../src/services/notifications.service';
+import { useUnreadCount } from '@/hooks/useNotifications';
 
 export default function FarmerHomeScreen() {
   const [isDark] = useDarkMode();
@@ -71,29 +72,8 @@ export default function FarmerHomeScreen() {
   const [photoModalVisible, setPhotoModalVisible] = useState(false);
   const [selectedFieldForPhoto, setSelectedFieldForPhoto] = useState<FieldItem | null>(null);
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
-  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const { farmerId } = useAuth();
-  const userId = authUser?.id;
-  useFocusEffect(useCallback(() => {
-    setHasUnreadNotifications(false);
-    if (!userId) return;
-    let version = 0;
-    const refreshUnread = async () => {
-      const current = ++version;
-      try {
-        const count = await notificationsService.getUnreadCount(userId);
-        if (current === version) setHasUnreadNotifications(count > 0);
-      } catch {
-        // Retry on the next notification or screen focus.
-      }
-    };
-    void refreshUnread();
-    const unsubscribe = notificationsService.subscribeToBuyerNotifications(userId, refreshUnread);
-    return () => {
-      version++;
-      unsubscribe();
-    };
-  }, [userId]));
+  const unreadCount = useUnreadCount(authUser?.id);
   const displayName = [
     farmerId === farmerProfile.id ? farmerProfile.fullName : '',
     authProfile && authProfile.id === farmerId ? authProfile.full_name : '',
@@ -627,8 +607,7 @@ export default function FarmerHomeScreen() {
               accessibilityLabel="Notifications"
             >
               <Feather name="bell" size={16} color={isDark ? '#E5EFE7' : '#203E26'} />
-              {/* Notification orange indicator dot */}
-              {hasUnreadNotifications && <View style={styles.notifDot} />}
+              {unreadCount > 0 && <NotificationBadge count={unreadCount} />}
             </TouchableOpacity>
           </View>
         </Animated.View>

@@ -1,3 +1,4 @@
+import { NotificationBadge } from '../NotificationBadge';
 import { Feather } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -72,7 +73,7 @@ export const SupplierHeader: React.FC<SupplierHeaderProps> = ({
       >
         <Feather name="bell" size={16} color={isDark ? '#E5EFE7' : '#203E26'} />
         {Boolean(profile.unreadNotificationsCount) && (
-          <View style={styles.notificationDot} />
+          <NotificationBadge count={profile.unreadNotificationsCount ?? 0} />
         )}
       </TouchableOpacity>
     </View>

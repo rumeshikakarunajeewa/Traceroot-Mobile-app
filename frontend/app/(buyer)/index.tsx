@@ -23,7 +23,7 @@ import { BuyerQuickActions } from '../../src/components/buyer/BuyerQuickActions'
 import { BuyerTraceabilityCard } from '../../src/components/buyer/BuyerTraceabilityCard';
 import { BuyerListingCard } from '../../src/components/buyer/BuyerListingCard';
 import { ordersService } from '../../src/services/orders.service';
-import { notificationsService } from '../../src/services/notifications.service';
+import { useUnreadCount } from '@/hooks/useNotifications';
 
 import {
   mockQuickActions,
@@ -43,7 +43,7 @@ export default function BuyerHomeScreen() {
   const [listings, setListings] = useState<ProduceListing[]>([]);
   const [orders, setOrders] = useState<BuyerOrder[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+  const unreadNotificationsCount = useUnreadCount(user?.id);
   const [searchQuery, setSearchQuery] = useState('');
   const [actions, setActions] = useState(mockQuickActions);
 
@@ -79,37 +79,6 @@ export default function BuyerHomeScreen() {
     useCallback(() => {
       loadHomeData();
     }, [loadHomeData])
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      const buyerId = user?.id;
-      if (!buyerId) {
-        setUnreadNotificationsCount(0);
-        return;
-      }
-
-      let isActive = true;
-      const loadUnreadCount = async () => {
-        try {
-          const count = await notificationsService.getUnreadCount(buyerId);
-          if (isActive) setUnreadNotificationsCount(count);
-        } catch (error) {
-          console.warn('[BuyerDashboard] Failed to load unread notifications:', error);
-        }
-      };
-
-      void loadUnreadCount();
-      const unsubscribe = notificationsService.subscribeToBuyerNotifications(
-        buyerId,
-        loadUnreadCount
-      );
-
-      return () => {
-        isActive = false;
-        unsubscribe();
-      };
-    }, [user?.id])
   );
 
   const handleRefresh = useCallback(async () => {

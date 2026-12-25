@@ -65,6 +65,7 @@ export default function SupplierLayout() {
       />
 
       {/* Hidden subroutes (not in bottom tab bar, rendered on demand) */}
+      <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen name="catalogue/new" />
       <Tabs.Screen name="catalogue/[id]" />
       <Tabs.Screen name="orders/[id]" />

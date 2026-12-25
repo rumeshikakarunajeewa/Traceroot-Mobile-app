@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 
-export type BuyerNotificationType =
+export type AppNotificationType =
   | 'order'
   | 'contract'
   | 'message'
@@ -8,12 +8,12 @@ export type BuyerNotificationType =
   | 'sync'
   | 'system';
 
-export interface BuyerNotification {
+export interface AppNotification {
   id: string;
   user_id: string;
   title: string;
   body: string;
-  type: BuyerNotificationType;
+  type: AppNotificationType;
   ref_id: string | null;
   ref_key: string | null;
   is_read: boolean;
@@ -21,7 +21,7 @@ export interface BuyerNotification {
 }
 
 class NotificationsService {
-  async fetchBuyerNotifications(userId: string): Promise<BuyerNotification[]> {
+  async fetchNotifications(userId: string): Promise<AppNotification[]> {
     const { data, error } = await supabase
       .from('notifications')
       .select('id, user_id, title, body, type, ref_id, ref_key, is_read, created_at')
@@ -33,7 +33,7 @@ class NotificationsService {
       throw new Error(`Failed to load notifications: ${error.message}`);
     }
 
-    return (data || []) as BuyerNotification[];
+    return (data || []) as AppNotification[];
   }
 
   async getUnreadCount(userId: string): Promise<number> {
@@ -74,9 +74,9 @@ class NotificationsService {
     }
   }
 
-  subscribeToBuyerNotifications(userId: string, onChange: () => void) {
+  subscribeToNotifications(userId: string, onChange: () => void) {
     const channel = supabase
-      .channel(`buyer-notifications-${userId}-${Date.now()}`)
+      .channel(`notifications-${userId}-${Date.now()}`)
       .on(
         'postgres_changes',
         {
