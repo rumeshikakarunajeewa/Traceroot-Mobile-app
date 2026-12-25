@@ -1,3 +1,5 @@
+import { AppModal } from '@/components/ui/Popup';
+import { FarmerSupplyOrderDetail } from './FarmerSupplyOrderDetail';
 import { SupplierCatalogueHeader } from '@/components/farmer/SupplierCatalogueHeader';
 import { AppAlert } from '@/components/ui/popupQueue';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -45,6 +47,13 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
   const [orders, setOrders] = useState<SupplierOrderRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const closeDetail = () => setDetailId(null);
+  const browseProducts = () => {
+    closeDetail();
+    if (onBrowse) onBrowse();
+    else router.navigate({ pathname: '/(farmer)/suppliers', params: { section: 'products' } });
+  };
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<OrderFilter>('All');
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -216,7 +225,7 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
     const orderId = item.dbId || item.id;
     const expanded = !declined && expandedId === orderId;
     const actionLabel = delivered ? 'Supplier Details' : 'Track Order';
-    const openOrder = () => router.push({
+    const openOrder = () => delivered ? setDetailId(orderId) : router.push({
       pathname: '/(farmer)/suppliers/orders/[id]',
       params: { id: orderId },
     });
@@ -522,7 +531,7 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
               </Text>
               <TouchableOpacity
                 style={styles.browseButton}
-                onPress={onBrowse ?? (() => router.navigate('/(farmer)/suppliers'))}
+                onPress={browseProducts}
               >
                 <Feather name="shopping-bag" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                 <Text style={styles.browseButtonText}>Browse Marketplace</Text>
@@ -530,6 +539,16 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
             </View>
           }
         />
+      )}
+      {detailId && (
+        <AppModal visible animationType="slide" onRequestClose={closeDetail}>
+          <FarmerSupplyOrderDetail
+            id={detailId}
+            onClose={closeDetail}
+            onBrowse={browseProducts}
+            beforeNavigate={closeDetail}
+          />
+        </AppModal>
       )}
     </SafeAreaView>
   );

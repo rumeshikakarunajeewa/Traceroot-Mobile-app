@@ -10,7 +10,7 @@ import {
   Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, router } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import { openTraceScanner } from '../../../src/utils/openTraceScanner';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -21,10 +21,53 @@ import { useDarkMode } from '../../../src/store/uiStore';
 import { authService } from '../../../src/services/auth.service';
 import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
 import { RateUserModal } from '../../../src/components/common/RateUserModal';
-import { shareOrderInvoice } from '../../../src/services/orderInvoice.service';
+import { useAuth } from '@/store/authStore';
+import { downloadOrderInvoice } from '../../../src/services/orderInvoice.service';
+
+import { traceQrService } from '@/services/traceQr.service';
+import { useBuyerTabBarLayout } from '@/components/buyer/BuyerBottomTabBar';
+import { traceReportUrl } from '@/utils/traceReport';
+
+function OrderTraceQr({ harvestId, isDark }: { harvestId?: string; isDark: boolean }) {
+  const [status, setStatus] = useState<'loading' | 'approved' | 'unavailable' | 'error'>('loading');
+
+  useFocusEffect(React.useCallback(() => {
+    if (!harvestId) return;
+    let active = true;
+    setStatus('loading');
+    traceQrService.getStatus(harvestId).then(
+      result => {
+        if (active) setStatus(result === 'approved' ? 'approved' : 'unavailable');
+      },
+      () => { if (active) setStatus('error'); }
+    );
+    return () => { active = false; };
+  }, [harvestId]));
+
+  if (harvestId && status === 'approved') {
+    const data = encodeURIComponent(traceReportUrl(harvestId));
+    return (
+      <Image
+        accessibilityLabel="Scan to view the farm traceability report"
+        style={styles.traceQr}
+        source={{ uri: 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&ecc=M&qzone=4&color=163820&bgcolor=FFFFFF&data=' + data }}
+        onError={() => setStatus('error')}
+      />
+    );
+  }
+
+  return (
+    <Text style={[styles.traceQrMessage, isDark && styles.traceBatchIdDark]}>
+      {!harvestId || status === 'unavailable' ? 'No approved QR code available.'
+        : status === 'error' ? 'Could not load the QR code.' : 'Loading QR code?'}
+    </Text>
+  );
+}
 
 export default function OrderDetailScreen() {
   const [isDark] = useDarkMode();
+  const { profile, user } = useAuth();
+  const { totalHeight } = useBuyerTabBarLayout();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [order, setOrder] = useState<BuyerOrder | null>(null);
@@ -142,10 +185,6 @@ export default function OrderDetailScreen() {
 
   const statusConfig = getOrderStatusConfig(order.status);
   const isGreenhouse = order.farmingType === 'greenhouse';
-  const subtotal = order.totalPrice;
-  const transportFee = Math.round(subtotal * 0.08);
-  const platformFee = 250;
-  const grandTotal = subtotal + transportFee + platformFee;
 
   const handleVerifyQR = () => {
     openTraceScanner(
@@ -153,40 +192,29 @@ export default function OrderDetailScreen() {
     );
   };
 
-  const handleCallCourier = () => {
-    if (order.courierPhone) {
-      Alert.alert(
-        'Call Driver',
-        `Connecting to ${order.courierName || 'Assigned Driver'} at ${order.courierPhone}`,
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Call', style: 'default' },
-        ]
-      );
-    }
-  };
-
   const handleDownloadInvoice = async () => {
     if (!order || isPreparingInvoice) return;
     setIsPreparingInvoice(true);
     try {
-      await shareOrderInvoice({
-        invoiceNumber: `INV-${order.orderNumber}`,
+      await downloadOrderInvoice({
+        invoiceNumber: order.invoiceNumber || `INV-${order.orderNumber}`,
         orderNumber: order.orderNumber,
-        issueDate: order.createdAt,
-        buyerName: 'Buyer',
+        issueDate: new Date().toLocaleDateString('en-GB'),
+        orderDate: order.createdAt,
+        buyerName: profile?.full_name || user?.user_metadata?.full_name || user?.email || 'Buyer',
         farmerName: order.farmerName,
         cropName: order.cropName,
         quantity: order.quantityKg,
-        unit: 'kg',
+        unit: order.unit || 'kg',
         unitPrice: order.pricePerKg,
         total: order.totalPrice,
         currency: order.currency,
-        status: order.status,
+        status: order.recordedStatus || order.status,
         batch: order.batchId,
       });
-    } catch {
-      Alert.alert('Invoice unavailable', 'Could not generate or share the PDF. Please try again.');
+    } catch (error) {
+      console.warn('Invoice download failed', error);
+      Alert.alert('Invoice unavailable', 'Could not save the PDF. Please try again.');
     } finally {
       setIsPreparingInvoice(false);
     }
@@ -230,7 +258,7 @@ export default function OrderDetailScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: totalHeight + 20 }]}
       >
         {/* Produce Summary Card */}
         <View style={[styles.produceCard, isDark && styles.produceCardDark]}>
@@ -340,11 +368,12 @@ export default function OrderDetailScreen() {
               </Text>
             </View>
           </View>
+          <OrderTraceQr key={order.harvestId} harvestId={order.harvestId} isDark={isDark} />
           <View style={[styles.traceHintRow, isDark && styles.traceHintRowDark]}>
             <Text
               style={[styles.traceHintText, isDark && styles.traceHintTextDark]}
             >
-              Cryptographically verified farm logbook. Tap to inspect audit seal.
+              Tap to scan a QR code and verify this order.
             </Text>
             <MaterialCommunityIcons
               name="chevron-right"
@@ -424,92 +453,16 @@ export default function OrderDetailScreen() {
                         </Text>
                       )}
                     </View>
-                    <Text
-                      style={[
-                        styles.milestoneDescription,
-                        isDark && styles.milestoneDescriptionDark,
-                      ]}
-                    >
-                      {step.description}
-                    </Text>
+                    {step.description ? (
+                      <Text style={[styles.milestoneDescription, isDark && styles.milestoneDescriptionDark]}>
+                        {step.description}
+                      </Text>
+                    ) : null}
                   </View>
                 </View>
               );
             })}
           </View>
-        </View>
-
-        {/* Destination & Logistics */}
-        <View style={[styles.sectionCard, isDark && styles.sectionCardDark]}>
-          <View style={styles.sectionHeader}>
-            <MaterialCommunityIcons
-              name="truck-outline"
-              size={18}
-              color={isDark ? '#4ADE80' : '#16301A'}
-            />
-            <Text
-              style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}
-            >
-              Logistics & Destination
-            </Text>
-          </View>
-
-          <View style={styles.logisticsRow}>
-            <MaterialCommunityIcons
-              name="map-marker-radius"
-              size={18}
-              color={isDark ? '#4ADE80' : '#1E3523'}
-            />
-            <View style={styles.logisticsTextContainer}>
-              <Text
-                style={[styles.logisticsLabel, isDark && styles.logisticsLabelDark]}
-              >
-                Receiving Facility
-              </Text>
-              <Text
-                style={[styles.logisticsValue, isDark && styles.logisticsValueDark]}
-              >
-                {order.deliveryAddress}
-              </Text>
-            </View>
-          </View>
-
-          {order.courierName && (
-            <View style={[styles.logisticsRow, { marginTop: 12 }]}>
-              <MaterialCommunityIcons
-                name="shield-car"
-                size={18}
-                color={isDark ? '#4ADE80' : '#1E3523'}
-              />
-              <View style={styles.logisticsTextContainer}>
-                <Text
-                  style={[
-                    styles.logisticsLabel,
-                    isDark && styles.logisticsLabelDark,
-                  ]}
-                >
-                  Assigned Carrier
-                </Text>
-                <Text
-                  style={[
-                    styles.logisticsValue,
-                    isDark && styles.logisticsValueDark,
-                  ]}
-                >
-                  {order.courierName}
-                </Text>
-              </View>
-              {order.courierPhone && (
-                <TouchableOpacity
-                  onPress={handleCallCourier}
-                  style={styles.callCourierBtn}
-                >
-                  <MaterialCommunityIcons name="phone" size={14} color="#FFFFFF" />
-                  <Text style={styles.callCourierBtnText}>Call</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
         </View>
 
         {/* Cost Breakdown */}
@@ -523,49 +476,20 @@ export default function OrderDetailScreen() {
             <Text
               style={[styles.sectionTitle, isDark && styles.sectionTitleDark]}
             >
-              Payment & Escrow Details
+              Payment Details
             </Text>
           </View>
-
-          <View style={styles.billRow}>
-            <Text style={[styles.billLabel, isDark && styles.billLabelDark]}>
-              {order.cropName} ({order.quantityKg} kg @ {order.currency} {order.pricePerKg})
-            </Text>
-            <Text style={[styles.billValue, isDark && styles.billValueDark]}>
-              {order.currency} {subtotal.toLocaleString()}
-            </Text>
-          </View>
-
-          <View style={styles.billRow}>
-            <Text style={[styles.billLabel, isDark && styles.billLabelDark]}>
-              Cold-Chain Logistics Fee
-            </Text>
-            <Text style={[styles.billValue, isDark && styles.billValueDark]}>
-              {order.currency} {transportFee.toLocaleString()}
-            </Text>
-          </View>
-
-          <View style={styles.billRow}>
-            <Text style={[styles.billLabel, isDark && styles.billLabelDark]}>
-              TraceRoot Escrow Guarantee
-            </Text>
-            <Text style={[styles.billValue, isDark && styles.billValueDark]}>
-              {order.currency} {platformFee.toLocaleString()}
-            </Text>
-          </View>
-
-          <View style={[styles.billDivider, isDark && styles.billDividerDark]} />
 
           <View style={styles.totalBillRow}>
             <Text
               style={[styles.totalBillLabel, isDark && styles.totalBillLabelDark]}
             >
-              Total Escrow Paid
+              Product Total
             </Text>
             <Text
               style={[styles.totalBillValue, isDark && styles.totalBillValueDark]}
             >
-              {order.currency} {grandTotal.toLocaleString()}
+              {order.currency} {order.totalPrice.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Text>
           </View>
         </View>
@@ -615,9 +539,14 @@ export default function OrderDetailScreen() {
             ]}
           >
             <MaterialCommunityIcons name="download-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.downloadInvoiceBtnText}>{isPreparingInvoice ? 'Preparing PDF…' : 'Share PDF Bill'}</Text>
+            <Text style={styles.downloadInvoiceBtnText}>{isPreparingInvoice ? 'Preparing PDF…' : 'Download PDF Bill'}</Text>
           </TouchableOpacity>
         </View>
+        {Platform.OS === 'android' && (
+          <Text style={[styles.milestoneDescription, isDark && styles.milestoneDescriptionDark]}>
+            Choose “Save as PDF” in the preview, then tap the PDF icon to save.
+          </Text>
+        )}
 
         {(order.status === 'Delivered' || order.status === 'delivered') && order.farmerId ? (
           <TouchableOpacity
@@ -732,7 +661,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 20,
     gap: 16,
-    paddingBottom: 40,
   },
   produceCard: {
     flexDirection: 'row',
@@ -896,6 +824,19 @@ const styles = StyleSheet.create({
   recordsCountTextDark: {
     color: '#4ADE80',
   },
+  traceQr: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 200,
+    aspectRatio: 1,
+    marginVertical: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  traceQrMessage: {
+    marginVertical: 12,
+    textAlign: 'center',
+    color: '#556A55',
+  },
   traceHintRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -990,6 +931,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   milestoneTitleRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -1025,73 +967,6 @@ const styles = StyleSheet.create({
   },
   milestoneDescriptionDark: {
     color: '#C5D6C7',
-  },
-  logisticsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  logisticsTextContainer: {
-    flex: 1,
-  },
-  logisticsLabel: {
-    fontSize: 11,
-    color: '#768776',
-  },
-  logisticsLabelDark: {
-    color: '#98B39B',
-  },
-  logisticsValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#16301A',
-    marginTop: 1,
-  },
-  logisticsValueDark: {
-    color: '#F0F5F1',
-  },
-  callCourierBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1E3523',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    gap: 4,
-  },
-  callCourierBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  billRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  billLabel: {
-    fontSize: 12.5,
-    color: '#6A7B6B',
-  },
-  billLabelDark: {
-    color: '#98B39B',
-  },
-  billValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#16301A',
-  },
-  billValueDark: {
-    color: '#F0F5F1',
-  },
-  billDivider: {
-    height: 0.5,
-    backgroundColor: '#ECE7DD',
-    marginVertical: 10,
-  },
-  billDividerDark: {
-    backgroundColor: '#263B2B',
   },
   totalBillRow: {
     flexDirection: 'row',

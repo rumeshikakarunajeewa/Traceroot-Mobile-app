@@ -132,23 +132,8 @@ export const BuyerOrderCard: React.FC<BuyerOrderCardProps> = ({
         {/* 3. Expanded Detail Sections */}
         {isExpanded && (
           <View style={styles.expandedSection}>
-            {/* Delivery & Farming Info Tiles */}
+            {/* Farming Info */}
             <View style={styles.tilesRow}>
-              {/* Delivery Tile */}
-              <View style={[styles.infoTile, isDark && styles.infoTileDark]}>
-                <View style={styles.tileHeader}>
-                  <MaterialCommunityIcons
-                    name="truck-delivery-outline"
-                    size={13}
-                    color={isDark ? '#98B39B' : '#7A8B7D'}
-                  />
-                  <Text style={[styles.tileLabel, isDark && styles.tileLabelDark]}>Delivery</Text>
-                </View>
-                <Text style={[styles.tileValue, isDark && styles.tileValueDark]} numberOfLines={1}>
-                  {order.deliveryDateEst}
-                </Text>
-              </View>
-
               {/* Farming Tile */}
               <View style={[styles.infoTile, isDark && styles.infoTileDark]}>
                 <View style={styles.tileHeader}>

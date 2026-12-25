@@ -1,6 +1,7 @@
 import { AppModal as Modal } from '@/components/ui/Popup';
 import React, { useState, useMemo, useEffect } from 'react';
-import * as Linking from 'expo-linking';
+import { shareTraceQr, traceQrImage } from '@/services/traceExport.service';
+import { traceReportUrl } from '@/utils/traceReport';
 import { verifyJourneyHashChain } from '../../../src/utils/sha256';
 import {
   View,
@@ -72,7 +73,22 @@ export default function TraceabilityTimelineScreen() {
   const [qrRequest, setQrRequest] = useState<TraceQrRequest | null>(null);
   const [qrRequestLoading, setQrRequestLoading] = useState(false);
   const [qrRequestError, setQrRequestError] = useState<string | null>(null);
-  const qrApproved = qrRequest?.status === 'approved';
+  const [sharingQr, setSharingQr] = useState(false);
+  const qrApproved = qrRequest?.harvestId === crop?.id && qrRequest?.status === 'approved';
+
+  const handleShareQr = async () => {
+    if (!crop || !qrApproved || sharingQr) return;
+    setSharingQr(true);
+    setQrRequestError(null);
+    try {
+      await shareTraceQr(crop.id);
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      setQrRequestError(error instanceof Error ? error.message : 'Could not share the QR code.');
+    } finally {
+      setSharingQr(false);
+    }
+  };
 
   const openQrModal = () => {
     setQrModalVisible(true);
@@ -133,11 +149,7 @@ export default function TraceabilityTimelineScreen() {
     [cropRecords]
   );
 
-  const qrReportUrl = useMemo(() => {
-    if (!crop?.id) return '';
-    const baseUrl = (process.env.EXPO_PUBLIC_APP_URL || 'https://traceroot.app').replace(/\/$/, '');
-    return `${baseUrl}/trace/${crop.id}`;
-  }, [crop]);
+  const qrReportUrl = crop?.id ? traceReportUrl(crop.id) : '';
 
   const requestQrApproval = async () => {
     if (!crop?.id || !qrReportUrl) return;
@@ -585,16 +597,22 @@ export default function TraceabilityTimelineScreen() {
         )}
       </ScrollView>
 
-      {/* ─── Bottom Floating Button: Generate QR Traceability Card (Photo 3) ─── */}
       {crop && (
         <View style={[styles.bottomBarWrapper, { paddingBottom: Math.max(insets.bottom, 14) }]}>
           <TouchableOpacity
             style={styles.generateQrBtn}
+            onPress={() => router.push({ pathname: '/trace/[id]', params: { id: crop.id } })}
+          >
+            <Feather name="file-text" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Text style={styles.generateQrBtnText}>View Audit Report</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.generateQrBtn, { flex: 0.65 }]}
             activeOpacity={0.88}
             onPress={openQrModal}
           >
-            <Feather name="camera" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-            <Text style={styles.generateQrBtnText}>Generate QR Traceability Card</Text>
+            <MaterialCommunityIcons name="qrcode" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+            <Text style={styles.generateQrBtnText}>QR Code</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -613,7 +631,7 @@ export default function TraceabilityTimelineScreen() {
               <View style={styles.qrModalHeader}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.qrModalTitle}>TraceRoot Traceability Card</Text>
-                  <Text style={styles.qrModalSubtitle}>Public Tamper-Proof Audit Certificate</Text>
+                  <Text style={styles.qrModalSubtitle}>TraceRoot Audit Report</Text>
                 </View>
                 <TouchableOpacity
                   style={styles.qrModalCloseBtn}
@@ -625,17 +643,16 @@ export default function TraceabilityTimelineScreen() {
               </View>
 
               {/* Certificate Card Content */}
-              <View style={styles.certCardBody}>
-                {/* Organic Badge */}
+              <ScrollView contentContainerStyle={styles.certCardBody}>
                 <View style={styles.certBadgePill}>
                   <Ionicons name="leaf" size={13} color="#184223" style={{ marginRight: 4 }} />
-                  <Text style={styles.certBadgeText}>100% Certified Organic · TraceRoot Verified</Text>
+                  <Text style={styles.certBadgeText}>{qrApproved ? 'QR approved' : 'QR approval required'}</Text>
                 </View>
 
                 {/* Crop & Batch Info */}
                 <Text style={styles.certCropTitle}>{crop.cropName}</Text>
-                <Text style={styles.certBatchText}>Batch: {crop.batchId || 'BATCH-TOM-2026-09'}</Text>
-                <Text style={styles.certFarmText}>Farm: {crop.name || 'Kandy Farm · Greenhouse Plot 1'}</Text>
+                <Text style={styles.certBatchText}>Batch: {crop.batchId || `BATCH-${crop.id.slice(0, 8).toUpperCase()}`}</Text>
+                {crop.name ? <Text style={styles.certFarmText}>Farm: {crop.name}</Text> : null}
 
                 {/* Visual QR Code Display */}
                 <View style={styles.qrGraphicContainer}>
@@ -645,7 +662,7 @@ export default function TraceabilityTimelineScreen() {
                     ) : qrApproved && qrReportUrl ? (
                       <Image
                         source={{
-                          uri: `https://api.qrserver.com/v1/create-qr-code/?size=320x320&ecc=M&margin=8&color=163820&bgcolor=FFFFFF&data=${encodeURIComponent(qrReportUrl)}`,
+                          uri: traceQrImage(crop.id),
                         }}
                         style={{ width: 170, height: 170, borderRadius: 6 }}
                         resizeMode="contain"
@@ -698,23 +715,18 @@ export default function TraceabilityTimelineScreen() {
                     {hashVerification.status}: {hashVerification.shortHash} · {hashVerification.verifiedCount}/{hashVerification.totalCount} records
                   </Text>
                 </View>
-              </View>
+              </ScrollView>
 
-              {/* Modal Buttons */}
+              {qrApproved && qrRequestError ? <Text style={styles.qrApprovalError}>{qrRequestError}</Text> : null}
               <View style={styles.qrModalActionsRow}>
                 <TouchableOpacity
                   style={[styles.shareBtn, !qrApproved && { opacity: 0.45 }]}
                   activeOpacity={0.85}
-                  disabled={!qrApproved}
-                  onPress={() => {
-                    setQrModalVisible(false);
-                    if (crop?.id) {
-                      router.push(`/trace/${crop.id}` as any);
-                    }
-                  }}
+                  disabled={!qrApproved || sharingQr}
+                  onPress={handleShareQr}
                 >
                   <Feather name="share-2" size={16} color="#1E3E26" style={{ marginRight: 6 }} />
-                  <Text style={styles.shareBtnText}>Share Certificate</Text>
+                  <Text style={styles.shareBtnText}>{sharingQr ? 'Sharing…' : 'Share QR'}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1282,6 +1294,8 @@ const styles = StyleSheet.create({
 
   /* Bottom Floating Bar */
   bottomBarWrapper: {
+    flexDirection: 'row',
+    gap: 8,
     position: 'absolute',
     bottom: 0,
     left: 0,
@@ -1293,6 +1307,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#EBE8DE',
   },
   generateQrBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1306,6 +1321,8 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   generateQrBtnText: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 15,
     fontWeight: '700',
     color: '#FFFFFF',
@@ -1320,6 +1337,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   qrModalCard: {
+    maxHeight: '95%',
     width: '100%',
     maxWidth: 420,
     backgroundColor: '#FFFFFF',
@@ -1467,6 +1485,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   certHashText: {
+    flexShrink: 1,
     fontSize: 11,
     fontWeight: '600',
     color: '#21562F',

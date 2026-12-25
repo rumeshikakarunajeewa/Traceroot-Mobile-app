@@ -14,6 +14,54 @@ import {
   OrderTrackingMilestone,
 } from '../types/buyer.types';
 
+const eventTitles: Record<string, string> = {
+  placed: 'Order placed',
+  accepted: 'Order accepted',
+  confirmed: 'Order confirmed',
+  processing: 'Processing',
+  growing: 'Growing',
+  ready: 'Order ready',
+  in_transit: 'In transit',
+  delivered: 'Delivered',
+  declined: 'Order declined',
+  cancelled: 'Order cancelled',
+};
+
+function buildOrderTimeline(
+  createdAt: string,
+  status: string,
+  timestamps: Record<string, string> | null,
+  declineReason?: string
+): OrderTrackingMilestone[] {
+  const state = status.toLowerCase();
+  const current = ['new', 'pending'].includes(state) ? 'placed' : state;
+  const events = new Map<string, number>();
+  for (const [key, date] of Object.entries(timestamps ?? {})) {
+    const stage = key.toLowerCase();
+    const time = Date.parse(date);
+    if (Object.hasOwn(eventTitles, stage) && Number.isFinite(time)) events.set(stage, time);
+  }
+  if (!events.has('placed')) events.set('placed', Date.parse(createdAt));
+  // Older orders may have a current status without a recorded transition time.
+  if (!events.has(current)) events.set(current, NaN);
+
+  return [...events].sort(([a, left], [b, right]) => {
+    if (a === 'placed' || b === current) return -1;
+    if (b === 'placed' || a === current) return 1;
+    return left - right;
+  }).map(([stage, time]) => ({
+    stage,
+    title: eventTitles[stage] ?? status,
+    timestamp: Number.isFinite(time) ? new Date(time).toLocaleString('en-GB', {
+      day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    }) : undefined,
+    description: stage === 'declined' && declineReason ? declineReason
+      : stage === current ? 'Current status' : '',
+    isCurrent: stage === current,
+    isCompleted: stage !== current || stage === 'delivered',
+  }));
+}
+
 export interface PlaceOrderParams {
   buyerId: string;
   cropId?: string;
@@ -586,41 +634,7 @@ class OrdersService {
     const farmingType: FarmingType =
       crop?.farming_type === 'greenhouse' ? 'greenhouse' : 'open-field';
 
-    const timestamps = row.status_timestamps || {};
-    const trackingSteps: OrderTrackingMilestone[] = [
-      {
-        stage: 'placed',
-        title: 'Order Placed & Escrow Locked',
-        description: `Contract initiated with ${farmer?.full_name || 'Farmer'}.`,
-        timestamp: timestamps.placed ? this.formatDate(timestamps.placed) : this.formatDate(row.created_at),
-        isCompleted: true,
-        isCurrent: rawStatus === 'new',
-      },
-      {
-        stage: 'growing',
-        title: 'Cultivation & Stage Verification',
-        description: 'Optimal nutrient, irrigation, and weather parameters recorded.',
-        timestamp: timestamps.accepted ? this.formatDate(timestamps.accepted) : (rawStatus === 'accepted' ? 'In Progress' : 'Pending Acceptance'),
-        isCompleted: Boolean(timestamps.accepted || rawStatus === 'ready' || rawStatus === 'delivered'),
-        isCurrent: rawStatus === 'accepted',
-      },
-      {
-        stage: 'harvest',
-        title: 'Harvest & Sorting',
-        description: 'Harvest grading and tamper-proof verification stamp applied.',
-        timestamp: timestamps.ready ? this.formatDate(timestamps.ready) : (rawStatus === 'ready' ? 'Ready for Dispatch' : 'Awaiting Harvest'),
-        isCompleted: Boolean(timestamps.ready || rawStatus === 'delivered'),
-        isCurrent: rawStatus === 'ready',
-      },
-      {
-        stage: 'delivery',
-        title: 'Direct Hub Delivery',
-        description: 'Final weight inspection and digital delivery confirmation.',
-        timestamp: timestamps.delivered ? this.formatDate(timestamps.delivered) : (rawStatus === 'delivered' ? 'Completed' : 'Pending Delivery'),
-        isCompleted: Boolean(timestamps.delivered || rawStatus === 'delivered'),
-        isCurrent: rawStatus === 'delivered',
-      },
-    ];
+    const trackingSteps = buildOrderTimeline(row.created_at, rawStatus, row.status_timestamps, row.decline_reason);
 
     let progressPercentage = 25;
     if (rawStatus === 'accepted') progressPercentage = 50;
@@ -631,6 +645,9 @@ class OrdersService {
     return {
       id: row.id,
       orderNumber: row.id,
+      invoiceNumber: row.invoice_number || undefined,
+      unit: row.unit,
+      recordedStatus: eventTitles[rawStatus.toLowerCase()] ?? rawStatus,
       createdAt: this.formatDate(row.created_at),
       status: mappedStatus,
       cropName: crop?.name || row.linked_crop_batch || 'Produce Batch',

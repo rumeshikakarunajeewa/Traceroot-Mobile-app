@@ -1,6 +1,11 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import Animated, {
+  cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue,
+  withDelay, withRepeat, withSequence, withTiming,
+} from 'react-native-reanimated';
 import {
   ActivityIndicator, Image, ImageBackground, RefreshControl, ScrollView, StyleSheet, Switch,
   Text, TouchableOpacity, View, type ImageSourcePropType,
@@ -34,6 +39,39 @@ interface ProfileOverviewProps {
   onNotifications: (value: boolean) => void;
   onDarkMode: (value: boolean) => void;
   onLogout: () => void;
+}
+
+function GoldSweep() {
+  const reducedMotion = useReducedMotion();
+  const position = useSharedValue(-65);
+  useFocusEffect(useCallback(() => {
+    if (reducedMotion) return;
+    position.value = -65;
+    position.value = withRepeat(
+      withSequence(
+        withTiming(65, { duration: 1700, easing: Easing.linear }),
+        withDelay(3000, withTiming(-65, { duration: 0 })),
+      ),
+      -1,
+    );
+    return () => cancelAnimation(position);
+  }, [position, reducedMotion]));
+
+  const motion = useAnimatedStyle(() => ({
+    transform: [{ translateX: `${position.value}%` as const }],
+  }));
+  if (reducedMotion) return null;
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, motion]}>
+      <LinearGradient
+        colors={['#FFCC4400', '#FFCC4440', '#FFF2AABF', '#FFCC4440', '#FFCC4400']}
+        locations={[0.39, 0.48, 0.5, 0.52, 0.61]}
+        start={{ x: 0, y: 0.5 }}
+        end={{ x: 1, y: 0.5 }}
+        style={styles.sweep}
+      />
+    </Animated.View>
+  );
 }
 
 export function ProfileOverview(props: ProfileOverviewProps) {
@@ -91,6 +129,7 @@ export function ProfileOverview(props: ProfileOverviewProps) {
           </View>
           {!!props.bio?.trim() && <Text style={styles.bio}>{props.bio}</Text>}
           <View style={styles.stats}>
+            {role === 'Farmer' && <GoldSweep />}
             {stats.map(({ icon, label, value }, index) => (
               <View key={icon} style={[styles.stat, index > 0 && styles.statDivider]}>
                 <MaterialCommunityIcons name={icon} size={17} color="#BAE5C4" />
@@ -185,7 +224,8 @@ const styles = StyleSheet.create({
   name: { color: '#FFFFFF', fontSize: 21, fontWeight: '800', marginVertical: 4 },
   subtitle: { color: '#E4F4E5', fontSize: 12, lineHeight: 17 },
   bio: { color: '#F5FAF6', fontSize: 14, lineHeight: 21 },
-  stats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, backgroundColor: '#FFFFFF1F', borderRadius: 16 },
+  stats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, backgroundColor: '#FFFFFF1F', borderRadius: 16, overflow: 'hidden' },
+  sweep: { ...StyleSheet.absoluteFill, top: -20, bottom: -20, transform: [{ rotate: '10deg' }] },
   stat: { flex: 1, alignItems: 'center', gap: 3, paddingHorizontal: 3 },
   statDivider: { borderLeftWidth: 1, borderColor: '#FFFFFF40' },
   statValue: { fontSize: 17, fontWeight: '800', color: '#FFFFFF', textAlign: 'center' },

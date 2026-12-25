@@ -10,6 +10,7 @@ export default function BuyerTabsLayout() {
 
   return (
     <Tabs
+      backBehavior="history"
       tabBar={(props) => <BuyerBottomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
@@ -24,14 +25,6 @@ export default function BuyerTabsLayout() {
         },
       }}
     >
-      {/* Hidden QR Scanner Screen */}
-      <Tabs.Screen
-        name="scan-qr"
-        options={{
-          href: null,
-        }}
-      />
-
       {/* 1. Home Screen */}
       <Tabs.Screen
         name="index"
@@ -72,6 +65,7 @@ export default function BuyerTabsLayout() {
         }}
       />
 
+      <Tabs.Screen name="scan-qr" options={{ href: null }} />
       <Tabs.Screen
         name="notifications"
         options={{

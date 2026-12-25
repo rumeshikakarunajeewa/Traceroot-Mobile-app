@@ -98,6 +98,9 @@ export interface OrderTrackingMilestone {
 }
 
 export interface BuyerOrder {
+  invoiceNumber?: string;
+  unit?: string;
+  recordedStatus?: string;
   id: string;
   orderNumber: string; // e.g. "ORD-0012"
   createdAt: string;   // e.g. "18 Oct 2026, 09:30 AM"

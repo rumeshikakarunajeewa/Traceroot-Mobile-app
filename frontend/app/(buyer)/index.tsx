@@ -277,7 +277,7 @@ export default function BuyerHomeScreen() {
         </View>
 
         {filteredListings.length > 0 ? (
-          filteredListings.slice(0, 4).map((listing) => (
+          filteredListings.slice(0, 3).map((listing) => (
             <BuyerListingCard
               key={listing.id}
               listing={listing}
