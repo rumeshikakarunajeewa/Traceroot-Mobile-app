@@ -16,7 +16,6 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons, Feather } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../../src/lib/theme';
 import { authService } from '../../src/services/auth.service';
 import { getCurrentGpsLocation } from '../../src/services/location.service';
 import { refreshFarmerProfile } from '../../src/store/farmerProfileStore';
@@ -112,7 +111,7 @@ export default function RegisterFarmerScreen() {
         }),
       ]),
     ]).start();
-  }, []);
+  }, [buttonFade, buttonSlide, fieldsFade, fieldsSlide, headerFade, headerSlide]);
 
   // Calculate completed fields count and percentage
   const fieldsList: (keyof FormState)[] = [
@@ -447,7 +446,7 @@ export default function RegisterFarmerScreen() {
             <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
               <TouchableOpacity
                 style={[styles.saveButton, locating && { opacity: 0.5 }]}
-                disabled={locating}
+                disabled={locating || isSubmitting}
                 activeOpacity={0.9}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
@@ -460,6 +459,7 @@ export default function RegisterFarmerScreen() {
             <TouchableOpacity
               style={styles.skipButton}
               activeOpacity={0.6}
+              disabled={isSubmitting}
               onPress={handleSkip}
             >
               <Text style={styles.skipButtonText}>Skip for now</Text>

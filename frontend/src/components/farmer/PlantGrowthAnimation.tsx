@@ -38,7 +38,7 @@ export const PlantGrowthAnimation: React.FC<PlantGrowthAnimationProps> = ({ isFo
     return () => {
       if (loopRef.current) loopRef.current.stop();
     };
-  }, [isFocused]);
+  }, [animProgress, isFocused]);
 
   // Water drops over 2nd sprout (x=150, which is around 40.5% width)
   const drop1Y = animProgress.interpolate({

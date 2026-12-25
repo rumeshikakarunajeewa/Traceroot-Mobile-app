@@ -8,12 +8,11 @@ import {
   TouchableOpacity,
   Animated,
   Platform,
-  useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
-import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCropsStore } from '../../../src/store/cropStore';
@@ -26,13 +25,10 @@ const HERO_HEIGHT = 310;
 export default function CropFarmingJourneyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
 
   // Reactive shared crop store so photo changes and new records sync across all dashboard views and crops list
   const {
     fields,
-    records,
-    getFieldById,
     updateFieldPhoto,
     addRecordToCrop,
     stageApplicabilities,
@@ -48,7 +44,7 @@ export default function CropFarmingJourneyScreen() {
     if (id) {
       syncFarmerRecords(id).catch(() => { });
     }
-  }, [id, field]);
+  }, [id, field, syncCrops, syncFarmerRecords]);
 
   // Photo change modal state
   const [photoModalVisible, setPhotoModalVisible] = useState(false);
@@ -71,7 +67,7 @@ export default function CropFarmingJourneyScreen() {
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
-      if (active && field?.imageUrl !== currentImageUri) setCurrentImageUri(field?.imageUrl);
+      if (active) setCurrentImageUri(field?.imageUrl);
     });
     return () => { active = false; };
   }, [field?.imageUrl]);
@@ -141,7 +137,7 @@ export default function CropFarmingJourneyScreen() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [addBarFadeAnim, addBarTranslateY, contentFade, contentSlide, headerScaleAnim]);
 
   const showToast = (message: string) => {
     setToastMessage(message);

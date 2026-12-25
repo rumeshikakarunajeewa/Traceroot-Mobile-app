@@ -85,7 +85,7 @@ export default function NewFarmingRecordScreen() {
     activityId?: string;
   }>();
 
-  const { fields, getFieldById, customActivities, saveActivityNotes, createNewCrop } = useCropsStore();
+  const { fields, customActivities, saveActivityNotes, createNewCrop } = useCropsStore();
 
   const [addCropModalVisible, setAddCropModalVisible] = useState(false);
 
@@ -207,15 +207,15 @@ export default function NewFarmingRecordScreen() {
 
   const [fruitSize, setFruitSize] = useState<string>('');
   const [ripenessLevel, setRipenessLevel] = useState<string>('Breaker / Turning');
-  const [cropDamage, setCropDamage] = useState<string>('Zero Damage (Clean)');
+  const [cropDamage] = useState<string>('Zero Damage (Clean)');
   const [harvestReadiness, setHarvestReadiness] = useState<string>('Ready in 2-3 Days');
 
   const [harvestMethod, setHarvestMethod] = useState<string>('Manual Hand Picking');
   const [cropCondition, setCropCondition] = useState<string>('Fully ripe, firm, morning harvest');
   const [sortingMethod, setSortingMethod] = useState<string>('Manual Hand Sorting');
   const [cleaningMethod, setCleaningMethod] = useState<string>('Wipe Clean');
-  const [acceptedQty, setAcceptedQty] = useState<string>('');
-  const [rejectedQty, setRejectedQty] = useState<string>('');
+  const [acceptedQty] = useState<string>('');
+  const [rejectedQty] = useState<string>('');
   const [harvestBatchCode, setHarvestBatchCode] = useState<string>('');
 
   // Validation

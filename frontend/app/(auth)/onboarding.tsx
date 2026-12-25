@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Animated, Easing } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { AppButton } from '../../src/components/common/AppButton';
@@ -46,7 +45,7 @@ export default function OnboardingScreen() {
         })
       ])
     ).start();
-  }, []);
+  }, [fadeAnim, floatAnim, slideAnim]);
 
   const handleNext = () => {
     router.push('/(auth)/onboarding-step-2');

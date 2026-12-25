@@ -100,7 +100,7 @@ export default function FarmerCropsScreen() {
       countRecordsAnim.removeAllListeners();
       countGrowthAnim.removeAllListeners();
     };
-  }, [totalCropsCount, totalRecordsCount, avgGrowthPercent]);
+  }, [totalCropsCount, totalRecordsCount, avgGrowthPercent, headerFade, headerSlide, statsFade, statsSlide, listFade, listSlide, countCropsAnim, countRecordsAnim, countGrowthAnim]);
 
   const onRefresh = async () => {
     setRefreshing(true);

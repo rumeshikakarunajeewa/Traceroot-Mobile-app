@@ -86,7 +86,9 @@ export default function FarmerHomeScreen() {
       return !['farmer', 'traceroot user', 'user'].includes(name.trim().toLowerCase());
     })
     ?.trim() || 'Farmer';
+  const [journeyNow, setJourneyNow] = useState(Date.now);
   useFocusEffect(useCallback(() => {
+    setJourneyNow(Date.now());
     if (!farmerId || farmerId !== farmerProfile.id) return;
     return watchFarmerName(farmerId);
   }, [farmerId, farmerProfile.id]));
@@ -510,7 +512,7 @@ export default function FarmerHomeScreen() {
         const cropRecs = records.filter((r) => r.cropId === f.id);
         const evidenceRecs = cropRecs.filter((r) => Boolean(r.photoEvidenceAttached || r.photoUrl));
         const daysCount = f.startDate
-          ? Math.max(1, Math.floor((Date.now() - new Date(f.startDate).getTime()) / 86400000) + 1)
+          ? Math.max(1, Math.floor((journeyNow - new Date(f.startDate).getTime()) / 86400000) + 1)
           : f.daysCount || 1;
         const stageIdx = f.currentStageIndex ?? 1;
         const growthPercentage =
@@ -526,7 +528,7 @@ export default function FarmerHomeScreen() {
           growthPercentage,
         };
       });
-  }, [fields, records]);
+  }, [fields, records, journeyNow]);
 
   return (
     <SafeAreaView style={[styles.safeArea, isDark && styles.safeAreaDark]} edges={['top', 'left', 'right']}>
