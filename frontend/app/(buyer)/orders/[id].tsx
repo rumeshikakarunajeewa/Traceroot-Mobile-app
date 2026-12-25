@@ -1,3 +1,4 @@
+import { OrderCancellation } from '@/components/OrderCancellation';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useEffect } from 'react';
 import {
@@ -216,9 +217,19 @@ export default function OrderDetailScreen() {
       </View>
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: totalHeight + 20 }]}
       >
+        {(order.status === 'Pending' || order.status === 'Growing') && (
+          <OrderCancellation key={order.id} id={order.id}
+            mode={order.status === 'Pending' ? 'direct' : 'request'}
+            state={order.cancellationState} reason={order.cancellationReason}
+            reload={async () => {
+              const latest = await ordersService.fetchOrderById(order.id);
+              if (latest) setOrder(latest);
+            }} />
+        )}
         {/* Produce Summary Card */}
         <View style={[styles.produceCard, isDark && styles.produceCardDark]}>
           <Image

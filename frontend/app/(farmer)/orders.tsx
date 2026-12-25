@@ -21,7 +21,6 @@ import {
   markReady,
   markDelivered,
   Order,
-  OrderStatus,
 } from '../../src/lib/api/orders';
 import { ordersService } from '../../src/services/orders.service';
 import OrderSummaryCard from '../../src/components/farmer/OrderSummaryCard';
@@ -148,82 +147,20 @@ export default function FarmerOrdersScreen() {
     setModalAction('decline');
   };
 
-  const handleConfirmAccept = async () => {
-    if (!selectedOrder) return;
-    const orderId = selectedOrder.id;
+  const applyChange = async (result: Promise<{ success: boolean; error?: string }>, message: string) => {
     setModalAction(null);
-
-    // Optimistic UI update
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'accepted' as OrderStatus,
-              status_timestamps: { ...o.status_timestamps, accepted: new Date().toISOString() },
-            }
-          : o
-      )
-    );
-
-    await acceptOrder(orderId);
-    Alert.alert('Order Accepted', `Order ${orderId} has been accepted and moved to in-progress.`);
+    const saved = await result;
+    await loadOrders();
+    if (saved.success) Alert.alert('Order updated', message);
+    else Alert.alert('Could not update order', saved.error || 'Please refresh the order.');
   };
 
-  const handleConfirmDecline = async (reason?: string) => {
-    if (!selectedOrder) return;
-    const orderId = selectedOrder.id;
-    setModalAction(null);
-
-    // Optimistic UI update
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'declined' as OrderStatus,
-              decline_reason: reason || null,
-              status_timestamps: { ...o.status_timestamps, declined: new Date().toISOString() },
-            }
-          : o
-      )
-    );
-
-    await declineOrder(orderId, reason);
-    Alert.alert('Order Declined', `Order ${orderId} has been declined.`);
-  };
-
-  const handleMarkReady = async (orderId: string) => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'ready' as OrderStatus,
-              status_timestamps: { ...o.status_timestamps, ready: new Date().toISOString() },
-            }
-          : o
-      )
-    );
-    await markReady(orderId);
-    Alert.alert('Status Updated', `Order ${orderId} is now marked as Ready for Delivery.`);
-  };
-
-  const handleMarkDelivered = async (orderId: string) => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'delivered' as OrderStatus,
-              status_timestamps: { ...o.status_timestamps, delivered: new Date().toISOString() },
-            }
-          : o
-      )
-    );
-    await markDelivered(orderId);
-    Alert.alert('Order Delivered', `Order ${orderId} marked as Delivered. Earnings updated!`);
-  };
+  const handleConfirmAccept = () => selectedOrder &&
+    applyChange(acceptOrder(selectedOrder.id), 'Order accepted.');
+  const handleConfirmDecline = (reason?: string) => selectedOrder &&
+    applyChange(declineOrder(selectedOrder.id, reason), 'Order declined.');
+  const handleMarkReady = (id: string) => applyChange(markReady(id), 'Order ready for dispatch.');
+  const handleMarkDelivered = (id: string) => applyChange(markDelivered(id), 'Order delivered.');
 
   if (isLoading && !isRefreshing) {
     return (
@@ -319,7 +256,7 @@ export default function FarmerOrdersScreen() {
                 order={order}
                 onPress={() => {
                   // If order details screen is opened
-                  router.push(`/orders/${order.id}` as any);
+                  router.push(`/(farmer)/orders/${order.id}` as any);
                 }}
                 onAccept={order.status === 'new' ? () => handleOpenAccept(order) : undefined}
                 onDecline={order.status === 'new' ? () => handleOpenDecline(order) : undefined}

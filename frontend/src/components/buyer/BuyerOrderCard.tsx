@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   View,
@@ -132,6 +133,13 @@ export const BuyerOrderCard: React.FC<BuyerOrderCardProps> = ({
         {/* 3. Expanded Detail Sections */}
         {isExpanded && (
           <View style={styles.expandedSection}>
+            <TouchableOpacity
+              onPress={() => router.push({ pathname: '/(buyer)/orders/[id]', params: { id: order.id } })}
+              style={{ paddingVertical: 12 }}>
+              <Text style={{ color: isDark ? '#ACDBB0' : '#295A34', fontWeight: '700' }}>
+                {isPending || isGrowing ? 'Order details & cancellation' : 'View order details'}
+              </Text>
+            </TouchableOpacity>
             {/* Farming Info */}
             <View style={styles.tilesRow}>
               {/* Farming Tile */}

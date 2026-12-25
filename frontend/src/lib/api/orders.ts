@@ -25,6 +25,8 @@ export interface Order {
   total_price: number;
   status: OrderStatus;
   status_timestamps: Record<string, string | null>;
+  cancellation_state?: 'pending' | 'declined' | 'approved' | null;
+  cancellation_reason?: string | null;
   decline_reason?: string | null;
   deadline?: string;
   buyer_notes?: string;

@@ -81,7 +81,7 @@ export const mockQuickActions: QuickActionItem[] = [
     title: "My Agreements",
     iconName: "file-document-outline",
     isActive: false,
-    route: "/(buyer)/agreements",
+    route: "/(buyer)/explore?tab=myAgreements",
   },
 ];
 

@@ -63,6 +63,8 @@ export default function FarmerNotificationsScreen() {
         router.push({ pathname: '/(farmer)/buybacks', params: { applicationId: item.inbox.ref_id } });
       } else if (item.inbox.ref_key?.startsWith('trace_qr:') && item.inbox.ref_id) {
         router.push({ pathname: '/(farmer)/contracts', params: { id: item.inbox.ref_id } });
+      } else if (item.inbox.type === 'order' && item.inbox.ref_key?.startsWith('ORD-')) {
+        router.push({ pathname: '/(farmer)/orders/[id]', params: { id: item.inbox.ref_key } });
       } else if (item.inbox.ref_key?.startsWith('order:')) {
         router.push('/(farmer)/orders');
       }

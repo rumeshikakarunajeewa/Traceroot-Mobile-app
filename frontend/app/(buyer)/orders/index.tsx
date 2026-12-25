@@ -206,7 +206,7 @@ export default function BuyerOrdersScreen() {
         {/* Supply agreements with farmers */}
         <TouchableOpacity
           activeOpacity={0.88}
-          onPress={() => router.push('/(buyer)/agreements' as any)}
+          onPress={() => router.push({ pathname: '/(buyer)/explore', params: { tab: 'myAgreements' } } as any)}
           style={[styles.agreementsLink, isDark && styles.agreementsLinkDark]}
           accessibilityRole="button"
           accessibilityLabel="Open my agreements with farmers"
@@ -249,21 +249,16 @@ export default function BuyerOrdersScreen() {
             <Text style={statStyles.label}>Growing</Text>
           </View>
 
-          {/* Stat 3: LKR spent (with circular soft tint backdrop) */}
+          {/* Stat 3: Delivered orders */}
           <View style={statStyles.column}>
             <MaterialCommunityIcons
-              name="shield-check-outline"
+              name="check-circle-outline"
               size={16}
               color="#D9E8CAD1"
 
             />
-            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
-              {(() => {
-                const total = orders.reduce((acc, o) => acc + (o.totalPrice || 0), 0);
-                return total >= 1000 ? `${Math.round(total / 1000)}k` : `${total}`;
-              })()}
-            </Text>
-            <Text style={statStyles.label}>LKR spent</Text>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{counts.delivered}</Text>
+            <Text style={statStyles.label}>Delivered</Text>
           </View>
         </StatsBox>
 

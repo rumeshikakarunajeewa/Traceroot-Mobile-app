@@ -98,6 +98,8 @@ export interface OrderTrackingMilestone {
 export interface BuyerOrder {
   invoiceNumber?: string;
   unit?: string;
+  cancellationState?: 'pending' | 'declined' | 'approved' | null;
+  cancellationReason?: string | null;
   recordedStatus?: string;
   id: string;
   orderNumber: string; // e.g. "ORD-0012"

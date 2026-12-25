@@ -1,3 +1,4 @@
+import { OrderCancellation } from '@/components/OrderCancellation';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useEffect } from 'react';
 import {
@@ -15,14 +16,13 @@ import { StatusBar } from 'expo-status-bar';
 
 import {
   Order,
-  INITIAL_MOCK_ORDERS,
   acceptOrder,
   declineOrder,
   markReady,
   markDelivered,
-  OrderStatus,
 } from '../../../src/lib/api/orders';
-import { supabase } from '../../../src/lib/supabase';
+import { ordersService } from '@/services/orders.service';
+import { useAuth } from '@/store/authStore';
 import StatusBadge from '../../../src/components/farmer/StatusBadge';
 import ProgressBar from '../../../src/components/farmer/ProgressBar';
 import AcceptDeclineModal from '../../../src/components/farmer/AcceptDeclineModal';
@@ -32,67 +32,38 @@ import { useDarkMode } from '../../../src/store/uiStore';
 export default function OrderDetailsScreen() {
   const [isDark] = useDarkMode();
   const params = useLocalSearchParams<{ id?: string }>();
-  const orderId = params.id || 'ORD-0012';
+  const orderId = params.id;
+  const { user } = useAuth();
+  const farmerId = user?.id;
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const [order, setOrder] = useState<Order>(() => {
-    return (
-      INITIAL_MOCK_ORDERS.find((o) => o.id === orderId) ||
-      INITIAL_MOCK_ORDERS[0]
-    );
-  });
+  const reload = React.useCallback(async () => {
+    if (!farmerId || !orderId) return;
+    const rows = await ordersService.fetchFarmerOrders(farmerId, orderId);
+    setOrder(rows[0] ?? null);
+    setLoading(false);
+  }, [farmerId, orderId]);
 
   useEffect(() => {
-    async function loadDetail() {
-      if (!orderId) return;
-      try {
-        const { data, error } = await supabase
-          .from('orders')
-          .select(`
-            id, created_at, crop_id, quantity, unit, unit_price, status, status_timestamps,
-            decline_reason, deadline, buyer_notes, linked_crop_batch, crop_route_id, invoice_number, buyer_id,
-            crops(name, image_url, farming_type),
-            buyers(name, phone, email, avatar_url)
-          `)
-          .eq('id', orderId)
-          .single();
-
-        if (data && !error) {
-          const qty = Number(data.quantity) || 1;
-          const price = Number(data.unit_price) || 0;
-          const buyer = data.buyers as any;
-          const crop = data.crops as any;
-
-          setOrder({
-            id: data.id,
-            created_at: data.created_at,
-            crop_id: data.crop_id || '',
-            crop_name: crop?.name || data.linked_crop_batch || 'Organic Crop',
-            crop_image: crop?.image_url || undefined,
-            quantity: qty,
-            unit: data.unit || 'kg',
-            buyer_id: data.buyer_id || '',
-            buyer_name: buyer?.name || 'Buyer',
-            unit_price: price,
-            total_price: qty * price,
-            status: (data.status as OrderStatus) || 'new',
-            status_timestamps: data.status_timestamps || {},
-            decline_reason: data.decline_reason || null,
-            deadline: data.deadline || 'Standard Dispatch',
-            buyer_notes: data.buyer_notes || undefined,
-            linked_crop_batch: data.linked_crop_batch || undefined,
-            crop_route_id: data.crop_route_id || (data.crop_id ? `field-${data.crop_id}` : undefined),
-            invoice_number: data.invoice_number || `INV-${data.id}`,
-          });
-        }
-      } catch (e) {
-        console.warn('Error loading order detail from Supabase:', e);
-      }
-    }
-    loadDetail();
-  }, [orderId]);
+    if (!farmerId || !orderId) return;
+    void Promise.resolve().then(reload);
+    return ordersService.subscribeToOrders({ farmerId }, ({ new: row }) => {
+      if (row?.id === orderId) void reload();
+    });
+  }, [farmerId, orderId, reload]);
 
   const [modalAction, setModalAction] = useState<'accept' | 'decline' | null>(null);
   const [invoiceVisible, setInvoiceVisible] = useState<boolean>(false);
+
+  if (!order || order.id !== orderId) {
+    return (
+      <SafeAreaView style={{ padding: 24 }}>
+        <Text>{loading ? 'Loading order?' : 'Order unavailable.'}</Text>
+        <TouchableOpacity onPress={() => router.back()}><Text>Go back</Text></TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
 
   const formattedDate = new Date(order.created_at).toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -100,48 +71,17 @@ export default function OrderDetailsScreen() {
     year: 'numeric',
   });
 
-  const handleConfirmAccept = async () => {
+  const applyChange = async (result: Promise<{ success: boolean; error?: string }>, message: string) => {
     setModalAction(null);
-    setOrder((prev) => ({
-      ...prev,
-      status: 'accepted' as OrderStatus,
-      status_timestamps: { ...prev.status_timestamps, accepted: new Date().toISOString() },
-    }));
-    await acceptOrder(order.id);
-    Alert.alert('Order Accepted', `Order ${order.id} is now accepted.`);
+    const saved = await result;
+    await reload();
+    if (saved.success) Alert.alert('Order updated', message);
+    else Alert.alert('Could not update order', saved.error || 'Please refresh the order.');
   };
-
-  const handleConfirmDecline = async (reason?: string) => {
-    setModalAction(null);
-    setOrder((prev) => ({
-      ...prev,
-      status: 'declined' as OrderStatus,
-      decline_reason: reason || null,
-      status_timestamps: { ...prev.status_timestamps, declined: new Date().toISOString() },
-    }));
-    await declineOrder(order.id, reason);
-    Alert.alert('Order Declined', `Order ${order.id} has been declined.`);
-  };
-
-  const handleMarkReady = async () => {
-    setOrder((prev) => ({
-      ...prev,
-      status: 'ready' as OrderStatus,
-      status_timestamps: { ...prev.status_timestamps, ready: new Date().toISOString() },
-    }));
-    await markReady(order.id);
-    Alert.alert('Ready for Delivery', `Order ${order.id} is ready for dispatch.`);
-  };
-
-  const handleMarkDelivered = async () => {
-    setOrder((prev) => ({
-      ...prev,
-      status: 'delivered' as OrderStatus,
-      status_timestamps: { ...prev.status_timestamps, delivered: new Date().toISOString() },
-    }));
-    await markDelivered(order.id);
-    Alert.alert('Delivered', `Order ${order.id} has been marked as delivered.`);
-  };
+  const handleConfirmAccept = () => applyChange(acceptOrder(order.id), 'Order accepted.');
+  const handleConfirmDecline = (reason?: string) => applyChange(declineOrder(order.id, reason), 'Order declined.');
+  const handleMarkReady = () => applyChange(markReady(order.id), 'Order ready for dispatch.');
+  const handleMarkDelivered = () => applyChange(markDelivered(order.id), 'Order delivered.');
 
   const handleNavigateToCrop = () => {
     const targetCropId = (order as any).crop_route_id || 'field-tomato';
@@ -195,6 +135,11 @@ export default function OrderDetailsScreen() {
           {/* Progress */}
           <ProgressBar status={order.status} />
         </View>
+
+        {order.cancellation_state === 'pending' && (
+          <OrderCancellation id={order.id} mode="review" state={order.cancellation_state}
+            reason={order.cancellation_reason} reload={reload} />
+        )}
 
         {/* Crop Information */}
         <View style={[styles.card, isDark && styles.cardDark]}>
@@ -337,7 +282,7 @@ export default function OrderDetailsScreen() {
           </View>
         )}
 
-        {order.status === 'accepted' && (
+        {order.cancellation_state !== 'pending' && order.status === 'accepted' && (
           <TouchableOpacity
             style={styles.singleActionBtn}
             onPress={handleMarkReady}
@@ -347,7 +292,7 @@ export default function OrderDetailsScreen() {
           </TouchableOpacity>
         )}
 
-        {order.status === 'ready' && (
+        {order.cancellation_state !== 'pending' && order.status === 'ready' && (
           <TouchableOpacity
             style={[styles.singleActionBtn, { backgroundColor: '#2E6838' }]}
             onPress={handleMarkDelivered}

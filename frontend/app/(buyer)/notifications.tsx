@@ -150,7 +150,7 @@ export default function BuyerNotificationsScreen() {
         router.push('/(buyer)/messages');
       }
     } else if (notification.type === 'contract') {
-      router.push('/(buyer)/agreements' as any);
+      router.push({ pathname: '/(buyer)/explore', params: { tab: 'myAgreements' } } as any);
     } else if (notification.type === 'verification') {
       router.push('/(buyer)/profile');
     }

@@ -41,7 +41,7 @@ type MarketplaceTab = 'crops' | 'agreements' | 'myAgreements';
 export default function BuyerExploreScreen() {
   const [isDark] = useDarkMode();
   const { user } = useAuth();
-  const params = useLocalSearchParams<{ search?: string; crop?: string }>();
+  const params = useLocalSearchParams<{ search?: string; crop?: string; tab?: string }>();
   const routeSearch = params.search || params.crop || '';
   const [previousRouteSearch, setPreviousRouteSearch] = useState(routeSearch);
   const [searchQuery, setSearchQuery] = useState(routeSearch);
@@ -50,13 +50,21 @@ export default function BuyerExploreScreen() {
     setSearchQuery(routeSearch);
   }
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all');
-  const [activeTab, setActiveTab] = useState<MarketplaceTab>('crops');
+  const [activeTab, setActiveTab] = useState<MarketplaceTab>(
+    params.tab === 'agreements' || params.tab === 'myAgreements' ? params.tab : 'crops'
+  );
   const [listings, setListings] = useState<ProduceListing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [agreementListing, setAgreementListing] = useState<AgreementListingInfo | null>(null);
   const [orderListing, setOrderListing] = useState<ProduceListing | null>(null);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    if (params.tab === 'agreements' || params.tab === 'myAgreements') {
+      setActiveTab(params.tab);
+    }
+  }, [params.tab]));
 
   // Load real produce listings from Supabase
   const loadListings = useCallback(async () => {

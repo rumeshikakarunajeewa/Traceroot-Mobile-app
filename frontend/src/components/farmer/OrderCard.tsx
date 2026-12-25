@@ -154,6 +154,12 @@ export default function OrderCard({
 
       {/* Progress Bar (Placed -> Accepted -> Ready -> Delivered) */}
       <ProgressBar status={order.status} />
+      {order.cancellation_state === 'pending' && (
+        <TouchableOpacity onPress={onPress} style={{ padding: 12, borderRadius: 12, backgroundColor: '#FFF1D6' }}>
+          <Text style={{ color: '#78420B', fontWeight: '700' }}>Review cancellation request ?</Text>
+          <Text numberOfLines={2} style={{ color: '#78420B' }}>{order.cancellation_reason}</Text>
+        </TouchableOpacity>
+      )}
 
       {/* Collapsed actions if not expanded */}
       {!isExpanded && order.status === 'new' && (
@@ -236,7 +242,7 @@ export default function OrderCard({
           </TouchableOpacity>
 
           {/* 5. ACTION BUTTONS IN EXPANDED VIEW */}
-          {order.status === 'accepted' && (
+          {order.cancellation_state !== 'pending' && order.status === 'accepted' && (
             <TouchableOpacity
               style={styles.markReadyBtn}
               onPress={onMarkReady}
@@ -272,7 +278,7 @@ export default function OrderCard({
             </View>
           )}
 
-          {order.status === 'ready' && (
+          {order.cancellation_state !== 'pending' && order.status === 'ready' && (
             <TouchableOpacity
               style={styles.deliveredExpandedBtn}
               onPress={onMarkDelivered}

@@ -24,6 +24,8 @@ const eventTitles: Record<string, string> = {
   in_transit: 'In transit',
   delivered: 'Delivered',
   declined: 'Order declined',
+  cancellation_requested: 'Cancellation requested',
+  cancellation_declined: 'Cancellation declined',
   cancelled: 'Order cancelled',
 };
 
@@ -327,11 +329,11 @@ class OrdersService {
   /**
    * Fetch all orders belonging to a Farmer with joined crop and buyer details.
    */
-  async fetchFarmerOrders(farmerId: string): Promise<Order[]> {
+  async fetchFarmerOrders(farmerId: string, orderId?: string): Promise<Order[]> {
     try {
       if (!farmerId || farmerId === 'farmer-1') return [];
 
-      const { data, error } = await supabase
+      const query = supabase
         .from('orders')
         .select(`
           id,
@@ -341,7 +343,7 @@ class OrdersService {
           unit,
           unit_price,
           status,
-          status_timestamps,
+          status_timestamps, cancellation_state, cancellation_reason,
           decline_reason,
           deadline,
           buyer_notes,
@@ -352,6 +354,8 @@ class OrdersService {
         `)
         .eq('farmer_id', farmerId)
         .order('created_at', { ascending: false });
+      if (orderId) query.eq('id', orderId);
+      const { data, error } = await query;
 
       if (error) {
         console.warn('[OrdersService] Error fetching farmer orders:', error.message);
@@ -399,6 +403,8 @@ class OrdersService {
           total_price: qty * price,
           status: (row.status as OrderStatus) || 'new',
           status_timestamps: row.status_timestamps || { placed: row.created_at },
+          cancellation_state: row.cancellation_state,
+          cancellation_reason: row.cancellation_reason,
           decline_reason: row.decline_reason || null,
           deadline: row.deadline || 'Standard Dispatch',
           buyer_notes: row.buyer_notes || undefined,
@@ -431,17 +437,17 @@ class OrdersService {
           unit,
           unit_price,
           status,
-          status_timestamps,
+          status_timestamps, cancellation_state, cancellation_reason,
           decline_reason,
           deadline,
           buyer_notes,
           linked_crop_batch,
           crop_route_id,
           invoice_number,
-          crops (
-            name,
-            emoji,
-            image_url,
+          crops:harvests!orders_crop_id_fkey (
+            name:crop_name,
+            emoji:crop_emoji,
+            image_url:cover_image_url,
             farming_type,
             current_stage
           ),
@@ -489,17 +495,17 @@ class OrdersService {
           unit,
           unit_price,
           status,
-          status_timestamps,
+          status_timestamps, cancellation_state, cancellation_reason,
           decline_reason,
           deadline,
           buyer_notes,
           linked_crop_batch,
           crop_route_id,
           invoice_number,
-          crops (
-            name,
-            emoji,
-            image_url,
+          crops:harvests!orders_crop_id_fkey (
+            name:crop_name,
+            emoji:crop_emoji,
+            image_url:cover_image_url,
             farming_type,
             current_stage
           ),
@@ -524,6 +530,13 @@ class OrdersService {
       console.warn('[OrdersService] fetchOrderById failed:', err);
       return null;
     }
+  }
+
+  async changeCancellation(orderId: string, action: 'cancel' | 'request' | 'approve' | 'decline', reason?: string) {
+    const { error } = await supabase.rpc('buyer_order_cancellation', {
+      p_order_id: orderId, p_action: action, p_reason: reason?.trim() || null,
+    });
+    if (error) throw new Error(error.message);
   }
 
   /**
@@ -559,7 +572,7 @@ class OrdersService {
         payload.decline_reason = declineReason;
       }
 
-      const { error } = await supabase.from('orders').update(payload).eq('id', orderId);
+      const { error } = await supabase.from('orders').update(payload).eq('id', orderId).select('id').single();
 
       if (error) {
         console.warn(`[OrdersService] Failed to update order status to ${newStatus}:`, error.message);
@@ -621,7 +634,7 @@ class OrdersService {
 
     // Map database order status to Buyer UI Status
     let mappedStatus: BuyerOrderStatus = 'Pending';
-    if (rawStatus === 'accepted' || rawStatus === 'ready' || rawStatus === 'Growing' || rawStatus === 'in_transit') {
+    if (['accepted','ready','growing','processing','confirmed','in_transit'].includes(rawStatus.toLowerCase())) {
       mappedStatus = 'Growing';
     } else if (rawStatus === 'delivered' || rawStatus === 'Delivered') {
       mappedStatus = 'Delivered';
@@ -647,6 +660,8 @@ class OrdersService {
       orderNumber: row.id,
       invoiceNumber: row.invoice_number || undefined,
       unit: row.unit,
+      cancellationState: row.cancellation_state,
+      cancellationReason: row.cancellation_reason,
       recordedStatus: eventTitles[rawStatus.toLowerCase()] ?? rawStatus,
       createdAt: this.formatDate(row.created_at),
       status: mappedStatus,

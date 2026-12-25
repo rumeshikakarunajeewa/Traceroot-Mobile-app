@@ -25,7 +25,7 @@ export const BuyerQuickActions: React.FC<BuyerQuickActionsProps> = ({
         {actions.map((action) => {
           const isActive = !!action.isActive;
           const isHalfWidthAction =
-            action.route === '/(buyer)/orders' || action.route === '/(buyer)/agreements';
+            action.route === '/(buyer)/orders' || action.route === '/(buyer)/explore?tab=myAgreements';
           return (
             <TouchableOpacity
               key={action.id}
