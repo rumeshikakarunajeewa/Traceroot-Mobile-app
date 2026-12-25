@@ -131,20 +131,6 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
   },
 ];
 
-/** Fetch all orders belonging to the current farmer */
-export const fetchOrders = async (farmerId: string): Promise<Order[]> => {
-  try {
-    const realOrders = await ordersService.fetchFarmerOrders(farmerId);
-    if (realOrders.length > 0) {
-      return realOrders;
-    }
-    // Return empty array if farmer has no orders yet (or mock during development testing)
-    return realOrders;
-  } catch {
-    return INITIAL_MOCK_ORDERS;
-  }
-};
-
 /** Accept a pending order */
 export const acceptOrder = async (orderId: string) => {
   return await ordersService.updateOrderStatus(orderId, 'accepted');

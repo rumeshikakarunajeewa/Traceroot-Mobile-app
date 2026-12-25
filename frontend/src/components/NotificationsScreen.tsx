@@ -62,6 +62,7 @@ export default function NotificationsScreen({ role, children }: {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isClearing, setIsClearing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const userId = user?.id;
 
@@ -111,6 +112,34 @@ export default function NotificationsScreen({ role, children }: {
     setIsRefreshing(true);
     void loadNotifications();
   }, [loadNotifications]);
+
+  const confirmClearHistory = () => {
+    if (!userId || isClearing) return;
+    Alert.alert(
+      'Clear notification history?',
+      'This permanently deletes all your read and unread notifications.' +
+        (role === 'farmer' ? ' Active harvest reminders will stay visible.' : ''),
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear history',
+          style: 'destructive',
+          onPress: async () => {
+            setIsClearing(true);
+            try {
+              await notificationsService.clearHistory(userId);
+              setNotifications([]);
+              await loadNotifications();
+            } catch {
+              Alert.alert('Could not clear notification history', 'Please try again.');
+            } finally {
+              setIsClearing(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const handleMarkAllAsRead = async () => {
     if (!userId) return;
@@ -208,9 +237,12 @@ export default function NotificationsScreen({ role, children }: {
           <Feather name="arrow-left" size={22} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Notifications</Text>
+      </View>
+      <View style={styles.actions}>
         <Pressable
           onPress={handleMarkAllAsRead}
-          disabled={!notifications.some((notification) => !notification.is_read)}
+          style={styles.action}
+          disabled={isClearing || !notifications.some((notification) => !notification.is_read)}
           accessibilityRole="button"
           accessibilityLabel="Mark all notifications as read"
         >
@@ -222,6 +254,18 @@ export default function NotificationsScreen({ role, children }: {
             ]}
           >
             Mark all read
+          </Text>
+        </Pressable>
+        <Pressable
+          style={[styles.action, (isLoading || isClearing || !notifications.length) && styles.disabledText]}
+          accessibilityRole="button"
+          accessibilityLabel="Clear notification history"
+          disabled={isLoading || isClearing || !notifications.length}
+          onPress={confirmClearHistory}
+        >
+          <Feather name="trash-2" size={15} color={isDark ? '#FFAAA1' : colors.danger} />
+          <Text style={[styles.markAll, { color: isDark ? '#FFAAA1' : colors.danger }]}>
+            {isClearing ? 'Clearing…' : 'Clear history'}
           </Text>
         </Pressable>
       </View>
@@ -313,8 +357,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  backButton: { width: 76, justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '700' },
+  backButton: { width: 44, height: 44, justifyContent: 'center' },
+  headerTitle: { flex: 1, marginRight: 44, textAlign: 'center', fontSize: 18, fontWeight: '700' },
+  actions: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 16, flexWrap: 'wrap' },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   markAll: { fontSize: 13, fontWeight: '600' },
   disabledText: { opacity: 0.45 },
   content: { padding: 16, flexGrow: 1 },

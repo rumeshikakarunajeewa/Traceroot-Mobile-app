@@ -172,21 +172,21 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({
         {/* Metric 1: Humidity */}
         <View style={statStyles.column}>
           <Ionicons name="water-outline" size={18} color="#D9E8CAD1" />
-          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{hasWeather ? `${weather.humidityPercent}%` : '--'}</Text>
+          <Text style={[statStyles.value, styles.weatherStatValue]} numberOfLines={1} adjustsFontSizeToFit>{hasWeather ? `${weather.humidityPercent}%` : '--'}</Text>
           <Text style={statStyles.label}>Humidity</Text>
         </View>
 
         {/* Metric 2: Precipitation */}
         <View style={statStyles.column}>
           <Ionicons name="rainy-outline" size={18} color="#D9E8CAD1" />
-          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{hasWeather ? `${weather.precipitationPercent}%` : '--'}</Text>
+          <Text style={[statStyles.value, styles.weatherStatValue]} numberOfLines={1} adjustsFontSizeToFit>{hasWeather ? `${weather.precipitationPercent}%` : '--'}</Text>
           <Text style={statStyles.label}>Precip.</Text>
         </View>
 
         {/* Metric 3: Wind */}
         <View style={statStyles.column}>
           <MaterialCommunityIcons name="weather-windy" size={18} color="#D9E8CAD1" />
-          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{hasWeather ? `${weather.windSpeedKmh} km/h` : '--'}</Text>
+          <Text style={[statStyles.value, styles.weatherStatValue]} numberOfLines={1} adjustsFontSizeToFit>{hasWeather ? `${weather.windSpeedKmh} km/h` : '--'}</Text>
           <Text style={statStyles.label}>Wind</Text>
         </View>
       </StatsBox>
@@ -195,6 +195,10 @@ export const FarmerWeatherCard: React.FC<FarmerWeatherCardProps> = ({
 };
 
 const styles = StyleSheet.create({
+  weatherStatValue: {
+    fontSize: 20,
+    lineHeight: 24,
+  },
   cardContainer: {
     borderRadius: 28,
     paddingTop: 18,

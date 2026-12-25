@@ -8,6 +8,7 @@ import ProgressBar from './ProgressBar';
 import InvoiceModal from './InvoiceModal';
 import { Order } from '../../lib/api/orders';
 import { useDarkMode } from '../../store/uiStore';
+import { getCropImageUrl } from '../../utils/cropImages';
 
 interface OrderCardProps {
   order: Order;
@@ -31,8 +32,6 @@ export default function OrderCard({
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [invoiceVisible, setInvoiceVisible] = useState<boolean>(false);
 
-  const placeholder = 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=500&auto=format&fit=crop&q=80';
-
   const formattedDate = new Date(order.created_at).toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',
@@ -45,32 +44,18 @@ export default function OrderCard({
 
   // Map to the crop detail route
   const handleNavigateToCrop = () => {
-    let targetCropId = order.crop_route_id;
-    if (!targetCropId) {
-      const lower = order.crop_name.toLowerCase();
-      if (lower.includes('tomato')) targetCropId = 'field-tomato';
-      else if (lower.includes('carrot')) targetCropId = 'field-carrots';
-      else if (lower.includes('bean')) targetCropId = 'field-beans';
-      else if (lower.includes('potato')) targetCropId = 'field-potato';
-      else targetCropId = 'field-tomato';
-    }
-
-    router.push({
-      pathname: '/harvests/[id]',
-      params: { id: targetCropId },
-    } as any);
+    if (!order.crop_id) return;
+    router.push({ pathname: '/(farmer)/harvests/[id]', params: { id: order.crop_id } });
   };
 
   // Navigate to buyer profile
   const handleNavigateToBuyerProfile = () => {
-    const buyerId = order.buyer_id || 'buyer-saman';
+    const buyerId = order.buyer_id;
+    if (!buyerId) return;
     router.push({
-      pathname: '/(farmer)/buyers',
-      params: {
-        id: buyerId,
-        name: order.buyer_name,
-      },
-    } as any);
+      pathname: '/(farmer)/buyers/[id]',
+      params: { id: buyerId },
+    });
   };
 
   // Navigate to messages with this buyer
@@ -89,16 +74,16 @@ export default function OrderCard({
     }
   };
 
-  const deadline = order.deadline || '25 Sep 2026';
-  const buyerNotes = order.buyer_notes || 'Greenhouse-grown preferred. No pesticides after 7 Sep.';
+  const deadline = order.deadline || 'Not specified';
+  const buyerNotes = order.buyer_notes || 'No buyer notes.';
   const linkedCropText = order.linked_crop_batch || `${order.crop_name} — Batch #3 (Kandy Farm)`;
 
   return (
     <View style={[styles.card, isDark && styles.cardDark]}>
       {/* Top Section: Image, Crop & Buyer info, Status Badge */}
-      <View style={styles.topRow}>
+      <TouchableOpacity style={styles.topRow} onPress={onPress} accessibilityRole="button" accessibilityLabel={`View order ${order.id}, ${order.crop_name}`}>
         <Image
-          source={{ uri: order.crop_image || placeholder }}
+          source={{ uri: order.crop_image || getCropImageUrl(order.crop_name) }}
           style={styles.cropImage}
         />
 
@@ -124,7 +109,7 @@ export default function OrderCard({
         <View style={styles.badgeWrapper}>
           <StatusBadge status={order.status} />
         </View>
-      </View>
+      </TouchableOpacity>
 
       {/* Price & Chevron Scroll/Expand Button */}
       <View style={[styles.priceRow, isDark && styles.priceRowDark]}>
@@ -156,7 +141,7 @@ export default function OrderCard({
       <ProgressBar status={order.status} />
       {order.cancellation_state === 'pending' && (
         <TouchableOpacity onPress={onPress} style={{ padding: 12, borderRadius: 12, backgroundColor: '#FFF1D6' }}>
-          <Text style={{ color: '#78420B', fontWeight: '700' }}>Review cancellation request ?</Text>
+          <Text style={{ color: '#78420B', fontWeight: '700' }}>Review cancellation request</Text>
           <Text numberOfLines={2} style={{ color: '#78420B' }}>{order.cancellation_reason}</Text>
         </TouchableOpacity>
       )}
@@ -195,7 +180,7 @@ export default function OrderCard({
             </View>
           </View>
 
-          {/* 3. LINKED TO YOUR CROP CARD */}
+          {!!order.crop_id && (
           <TouchableOpacity
             style={[styles.cropLinkedCard, isDark && styles.cropLinkedCardDark]}
             onPress={handleNavigateToCrop}
@@ -217,6 +202,7 @@ export default function OrderCard({
               <Text style={[styles.viewCropBtnText, isDark && styles.viewCropBtnTextDark]}>View</Text>
             </View>
           </TouchableOpacity>
+          )}
 
           {/* 4. INVOICE / BILL GENERATION CARD (Replaces the QR card) */}
           <TouchableOpacity

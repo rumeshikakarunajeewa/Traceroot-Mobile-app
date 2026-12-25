@@ -301,7 +301,11 @@ class OrdersService {
           linked_crop_batch,
           crop_route_id,
           invoice_number,
-          buyer_id
+          buyer_id,
+          crops:harvests!orders_crop_id_fkey (
+            name:crop_name,
+            image_url:cover_image_url
+          )
         `)
         .eq('farmer_id', farmerId)
         .order('created_at', { ascending: false });
@@ -309,8 +313,7 @@ class OrdersService {
       const { data, error } = await query;
 
       if (error) {
-        console.warn('[OrdersService] Error fetching farmer orders:', error.message);
-        return [];
+        throw new Error(error.message);
       }
 
       if (!Array.isArray(data) || data.length === 0) {
@@ -344,8 +347,8 @@ class OrdersService {
           id: row.id,
           created_at: row.created_at,
           crop_id: row.crop_id || '',
-          crop_name: row.linked_crop_batch || 'Organic Produce',
-          crop_image: undefined,
+          crop_name: row.crops?.name || row.linked_crop_batch || 'Organic Produce',
+          crop_image: getCropImageUrl(row.crops?.name || row.linked_crop_batch, row.crops?.image_url),
           quantity: qty,
           unit: row.unit || 'kg',
           buyer_id: row.buyer_id || '',
@@ -360,13 +363,13 @@ class OrdersService {
           deadline: row.deadline || 'Standard Dispatch',
           buyer_notes: row.buyer_notes || undefined,
           linked_crop_batch: row.linked_crop_batch || undefined,
-          crop_route_id: row.crop_route_id || (row.crop_id ? `field-${row.crop_id}` : undefined),
+          crop_route_id: row.crop_id || undefined,
           invoice_number: row.invoice_number || `INV-${row.id}`,
         };
       });
     } catch (err) {
       console.warn('[OrdersService] fetchFarmerOrders failed:', err);
-      return [];
+      throw err;
     }
   }
 
@@ -501,13 +504,22 @@ class OrdersService {
   ): Promise<{ success: boolean; error?: string }> {
     try {
       // 1. Fetch current status_timestamps
-      const { data: currentOrder } = await supabase
+      const { data: currentOrder, error: readError } = await supabase
         .from('orders')
-        .select('status_timestamps')
+        .select('status, status_timestamps, cancellation_state')
         .eq('id', orderId)
         .single();
 
-      const existingTimestamps = currentOrder?.status_timestamps || {};
+      if (readError || !currentOrder) {
+        return { success: false, error: readError?.message || 'Order unavailable.' };
+      }
+      const previous: Partial<Record<OrderStatus, OrderStatus>> = {
+        accepted: 'new', declined: 'new', ready: 'accepted', delivered: 'ready',
+      };
+      if (currentOrder.status !== previous[newStatus] || currentOrder.cancellation_state === 'pending') {
+        return { success: false, error: 'Order changed or cancellation awaiting review. Refresh the order.' };
+      }
+      const existingTimestamps = currentOrder.status_timestamps || {};
       const updatedTimestamps = {
         ...existingTimestamps,
         [newStatus]: new Date().toISOString(),
@@ -523,7 +535,10 @@ class OrdersService {
         payload.decline_reason = declineReason;
       }
 
-      const { error } = await supabase.from('orders').update(payload).eq('id', orderId).select('id').single();
+      const { error } = await supabase.from('orders').update(payload)
+        .eq('id', orderId)
+        .eq('status', currentOrder.status)
+        .select('id').single();
 
       if (error) {
         console.warn(`[OrdersService] Failed to update order status to ${newStatus}:`, error.message);

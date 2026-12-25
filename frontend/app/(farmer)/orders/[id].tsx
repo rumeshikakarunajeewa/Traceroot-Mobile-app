@@ -1,6 +1,6 @@
 import { OrderCancellation } from '@/components/OrderCancellation';
-import { AppAlert as Alert } from '@/components/ui/popupQueue';
-import React, { useState, useEffect } from 'react';
+import { useFarmerOrderScreen } from '@/hooks/useFarmerOrderScreen';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -15,14 +15,12 @@ import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 
 import {
-  Order,
   acceptOrder,
   declineOrder,
   markReady,
   markDelivered,
 } from '../../../src/lib/api/orders';
-import { ordersService } from '@/services/orders.service';
-import { useAuth } from '@/store/authStore';
+import { getCropImageUrl } from '@/utils/cropImages';
 import StatusBadge from '../../../src/components/farmer/StatusBadge';
 import ProgressBar from '../../../src/components/farmer/ProgressBar';
 import AcceptDeclineModal from '../../../src/components/farmer/AcceptDeclineModal';
@@ -33,33 +31,16 @@ export default function OrderDetailsScreen() {
   const [isDark] = useDarkMode();
   const params = useLocalSearchParams<{ id?: string }>();
   const orderId = params.id;
-  const { user } = useAuth();
-  const farmerId = user?.id;
-  const [order, setOrder] = useState<Order | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const reload = React.useCallback(async () => {
-    if (!farmerId || !orderId) return;
-    const rows = await ordersService.fetchFarmerOrders(farmerId, orderId);
-    setOrder(rows[0] ?? null);
-    setLoading(false);
-  }, [farmerId, orderId]);
-
-  useEffect(() => {
-    if (!farmerId || !orderId) return;
-    void Promise.resolve().then(reload);
-    return ordersService.subscribeToOrders({ farmerId }, ({ new: row }) => {
-      if (row?.id === orderId) void reload();
-    });
-  }, [farmerId, orderId, reload]);
-
+  const { orders, isLoading: loading, isError, reload, save, busy } = useFarmerOrderScreen(orderId ?? '');
+  const order = orders[0];
   const [modalAction, setModalAction] = useState<'accept' | 'decline' | null>(null);
   const [invoiceVisible, setInvoiceVisible] = useState<boolean>(false);
 
-  if (!order || order.id !== orderId) {
+  if (isError || !order || order.id !== orderId) {
     return (
       <SafeAreaView style={{ padding: 24 }}>
-        <Text>{loading ? 'Loading order?' : 'Order unavailable.'}</Text>
+        <Text>{loading ? 'Loading order...' : isError ? 'Unable to load order.' : 'Order unavailable.'}</Text>
+        {isError && <TouchableOpacity onPress={reload}><Text>Retry</Text></TouchableOpacity>}
         <TouchableOpacity onPress={() => router.back()}><Text>Go back</Text></TouchableOpacity>
       </SafeAreaView>
     );
@@ -71,35 +52,30 @@ export default function OrderDetailsScreen() {
     year: 'numeric',
   });
 
-  const applyChange = async (result: Promise<{ success: boolean; error?: string }>, message: string) => {
+  const applyChange = (change: Parameters<typeof save>[0], message: string) => {
     setModalAction(null);
-    const saved = await result;
-    await reload();
-    if (saved.success) Alert.alert('Order updated', message);
-    else Alert.alert('Could not update order', saved.error || 'Please refresh the order.');
+    return save(change, message);
   };
-  const handleConfirmAccept = () => applyChange(acceptOrder(order.id), 'Order accepted.');
-  const handleConfirmDecline = (reason?: string) => applyChange(declineOrder(order.id, reason), 'Order declined.');
-  const handleMarkReady = () => applyChange(markReady(order.id), 'Order ready for dispatch.');
-  const handleMarkDelivered = () => applyChange(markDelivered(order.id), 'Order delivered.');
+  const handleConfirmAccept = () => applyChange(() => acceptOrder(order.id), 'Order accepted.');
+  const handleConfirmDecline = (reason?: string) => applyChange(() => declineOrder(order.id, reason), 'Order declined.');
+  const handleMarkReady = () => applyChange(() => markReady(order.id), 'Order ready for dispatch.');
+  const handleMarkDelivered = () => applyChange(() => markDelivered(order.id), 'Order delivered.');
 
   const handleNavigateToCrop = () => {
-    const targetCropId = (order as any).crop_route_id || 'field-tomato';
+    const targetCropId = order.crop_id;
     router.push({
-      pathname: '/harvests/[id]',
+      pathname: '/(farmer)/harvests/[id]',
       params: { id: targetCropId },
     } as any);
   };
 
   const handleNavigateToBuyerProfile = () => {
-    const buyerId = order.buyer_id || 'buyer-saman';
+    const buyerId = order.buyer_id;
+    if (!buyerId) return;
     router.push({
-      pathname: '/(farmer)/buyers',
-      params: {
-        id: buyerId,
-        name: order.buyer_name,
-      },
-    } as any);
+      pathname: '/(farmer)/buyers/[id]',
+      params: { id: buyerId },
+    });
   };
 
   return (
@@ -146,11 +122,7 @@ export default function OrderDetailsScreen() {
           <Text style={[styles.cardSectionTitle, isDark && styles.cardSectionTitleDark]}>Crop Information</Text>
           <View style={styles.cropRow}>
             <Image
-              source={{
-                uri:
-                  order.crop_image ||
-                  'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=500&auto=format&fit=crop&q=80',
-              }}
+              source={{ uri: order.crop_image || getCropImageUrl(order.crop_name) }}
               style={styles.cropImage}
             />
             <View style={styles.cropDetails}>
@@ -161,7 +133,7 @@ export default function OrderDetailsScreen() {
               <Text style={[styles.unitPrice, isDark && styles.unitPriceDark]}>
                 Unit Price: LKR {order.unit_price}/{order.unit}
               </Text>
-              <Text style={[styles.batchRef, isDark && styles.batchRefDark]}>Batch: TR-2026-LOT-08</Text>
+              {!!order.linked_crop_batch && <Text style={[styles.batchRef, isDark && styles.batchRefDark]}>{order.linked_crop_batch}</Text>}
             </View>
           </View>
 
@@ -217,17 +189,15 @@ export default function OrderDetailsScreen() {
         <View style={[styles.card, isDark && styles.cardDark]}>
           <Text style={[styles.cardSectionTitle, isDark && styles.cardSectionTitleDark]}>Delivery Information</Text>
           <View style={styles.infoRow}>
-            <Text style={[styles.infoLabel, isDark && styles.infoLabelDark]}>Delivery Method</Text>
-            <Text style={[styles.infoValue, isDark && styles.infoValueDark]}>Direct Farm Pickup / Courier</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={[styles.infoLabel, isDark && styles.infoLabelDark]}>Delivery Address</Text>
-            <Text style={[styles.infoValue, isDark && styles.infoValueDark]}>Colombo 07, Western Province</Text>
-          </View>
-          <View style={styles.infoRow}>
             <Text style={[styles.infoLabel, isDark && styles.infoLabelDark]}>Expected Dispatch</Text>
-            <Text style={[styles.infoValue, isDark && styles.infoValueDark]}>Within 2-3 business days</Text>
+            <Text style={[styles.infoValue, isDark && styles.infoValueDark]}>{order.deadline || 'Not specified'}</Text>
           </View>
+          <Text style={[styles.traceDesc, isDark && styles.traceDescDark]}>
+            Buyer notes: {order.buyer_notes || 'No buyer notes.'}
+          </Text>
+          {!!order.decline_reason && <Text style={[styles.traceDesc, isDark && styles.traceDescDark]}>
+            Decline reason: {order.decline_reason}
+          </Text>}
         </View>
 
         {/* Purchase Invoice & Bill (Replaces QR Card) */}
@@ -246,11 +216,11 @@ export default function OrderDetailsScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Linked Crop Journey */}
+        {!!order.crop_id && (
         <View style={[styles.card, isDark && styles.cardDark]}>
           <Text style={[styles.cardSectionTitle, isDark && styles.cardSectionTitleDark]}>Linked Crop Production</Text>
           <Text style={[styles.traceDesc, isDark && styles.traceDescDark]}>
-            Linked to {order.linked_crop_batch || `${order.crop_name} Batch #3`}. Tap below to view crop lifecycle and farming journey records.
+            Linked to {order.linked_crop_batch || order.crop_name}. Tap below to view crop lifecycle and farming journey records.
           </Text>
           <TouchableOpacity
             style={[styles.linkCropBtn, isDark && styles.linkCropBtnDark]}
@@ -262,8 +232,10 @@ export default function OrderDetailsScreen() {
           </TouchableOpacity>
         </View>
 
+        )}
+
         {/* Actions Bar */}
-        {order.status === 'new' && (
+        {order.status === 'new' && !busy && (
           <View style={styles.actionsBar}>
             <TouchableOpacity
               style={styles.acceptActionBtn}
@@ -282,7 +254,7 @@ export default function OrderDetailsScreen() {
           </View>
         )}
 
-        {order.cancellation_state !== 'pending' && order.status === 'accepted' && (
+        {!busy && order.cancellation_state !== 'pending' && order.status === 'accepted' && (
           <TouchableOpacity
             style={styles.singleActionBtn}
             onPress={handleMarkReady}
@@ -292,7 +264,7 @@ export default function OrderDetailsScreen() {
           </TouchableOpacity>
         )}
 
-        {order.cancellation_state !== 'pending' && order.status === 'ready' && (
+        {!busy && order.cancellation_state !== 'pending' && order.status === 'ready' && (
           <TouchableOpacity
             style={[styles.singleActionBtn, { backgroundColor: '#2E6838' }]}
             onPress={handleMarkDelivered}

@@ -21,6 +21,11 @@ export interface AppNotification {
 }
 
 class NotificationsService {
+  async clearHistory(userId: string): Promise<void> {
+    const { error } = await supabase.rpc('clear_notification_history', { p_user_id: userId });
+    if (error) throw new Error(error.message);
+  }
+
   async fetchNotifications(userId: string): Promise<AppNotification[]> {
     const { data, error } = await supabase
       .from('notifications')
