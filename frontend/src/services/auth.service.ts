@@ -346,8 +346,8 @@ class AuthService {
 
       const actualRole = profile.role;
 
-      // Enforce strict role matching: block login if selected tab doesn't match fixed registered role
-      if (selectedRole && actualRole !== selectedRole) {
+      // Enforce strict role matching (allow admins to sign in from any role tab)
+      if (selectedRole && actualRole !== 'admin' && actualRole !== selectedRole) {
         await supabase.auth.signOut();
 
         const readableActual = actualRole.charAt(0).toUpperCase() + actualRole.slice(1);
@@ -363,6 +363,14 @@ class AuthService {
           error: `This account is permanently registered as a ${readableActual}, not a ${readableSelected}. Account roles cannot be changed after creation. Please select "${readableActual}" above to sign in.`,
         };
       }
+
+      authStateUpdater?.({
+        user: data.user,
+        profile,
+        session: data.session,
+        token: data.session?.access_token || null,
+        isLoading: false,
+      });
 
       return {
         user: data.user,
