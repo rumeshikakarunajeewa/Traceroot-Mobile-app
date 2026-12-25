@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import React, { useState, useMemo, useEffect } from 'react';
 import { shareTraceQr, traceQrImage } from '@/services/traceExport.service';
@@ -375,36 +376,32 @@ export default function TraceabilityTimelineScreen() {
                 </View>
 
                 {/* Bottom Frosted Glass Box: 3 Stats */}
-                <View style={styles.frostedStatsBox}>
+                <StatsBox>
                   {/* Stat 1: Records */}
-                  <View style={styles.statCol}>
-                    <Ionicons name="document-text-outline" size={16} color="#FFFFFF" style={{ marginBottom: 4 }} />
-                    <Text style={styles.statColValue}>
+                  <View style={statStyles.column}>
+                    <Ionicons name="document-text-outline" size={16} color="#D9E8CAD1" style={{ marginBottom: 4 }} />
+                    <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
                       {cropRecords.length > 0 ? cropRecords.length : crop.recordCount || 8}
                     </Text>
-                    <Text style={styles.statColLabel}>Records</Text>
+                    <Text style={statStyles.label}>Records</Text>
                   </View>
-
-                  <View style={styles.statDivider} />
 
                   {/* Stat 2: With photo */}
-                  <View style={styles.statCol}>
-                    <Ionicons name="camera-outline" size={16} color="#FFFFFF" style={{ marginBottom: 4 }} />
-                    <Text style={styles.statColValue}>
+                  <View style={statStyles.column}>
+                    <Ionicons name="camera-outline" size={16} color="#D9E8CAD1" style={{ marginBottom: 4 }} />
+                    <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
                       {photoRecordsCount > 0 ? photoRecordsCount : crop.evidenceCount || 6}
                     </Text>
-                    <Text style={styles.statColLabel}>With photo</Text>
+                    <Text style={statStyles.label}>With photo</Text>
                   </View>
-
-                  <View style={styles.statDivider} />
 
                   {/* Stat 3: Days grown */}
-                  <View style={styles.statCol}>
-                    <Ionicons name="sunny-outline" size={16} color="#FFFFFF" style={{ marginBottom: 4 }} />
-                    <Text style={styles.statColValue}>{crop.daysCount || 34}</Text>
-                    <Text style={styles.statColLabel}>Days grown</Text>
+                  <View style={statStyles.column}>
+                    <Ionicons name="sunny-outline" size={16} color="#D9E8CAD1" style={{ marginBottom: 4 }} />
+                    <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{crop.daysCount || 34}</Text>
+                    <Text style={statStyles.label}>Days grown</Text>
                   </View>
-                </View>
+                </StatsBox>
               </LinearGradient>
             </View>
 
@@ -1039,36 +1036,6 @@ const styles = StyleSheet.create({
     color: '#E0ECE4',
     marginTop: 2,
     fontWeight: '500',
-  },
-  frostedStatsBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    paddingVertical: 10,
-  },
-  statCol: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  statColValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  statColLabel: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: '#E0EAE2',
-    marginTop: 1,
-  },
-  statDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: 'rgba(255, 255, 255, 0.22)',
   },
 
   /* Horizontal Stepper Track */

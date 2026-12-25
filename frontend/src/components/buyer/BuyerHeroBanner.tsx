@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -87,33 +88,31 @@ export const BuyerHeroBanner: React.FC<BuyerHeroBannerProps> = ({
           </View>
 
           {/* Glassmorphic Stats Container */}
-          <View style={styles.statsContainer}>
+          <StatsBox>
             {/* Stat 1: Active Orders */}
-            <View style={styles.statCol}>
+            <View style={statStyles.column}>
               <MaterialCommunityIcons
                 name="basket-outline"
                 size={16}
-                color="#E0EBE1"
-                style={styles.statIcon}
+                color="#D9E8CAD1"
+
               />
-              <Text style={styles.statNumber}>{stats.activeOrders}</Text>
-              <Text style={styles.statLabel}>Active Orders</Text>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.activeOrders}</Text>
+              <Text style={statStyles.label}>Active Orders</Text>
             </View>
 
-            <View style={styles.statDivider} />
-
             {/* Stat 3: Farms */}
-            <View style={styles.statCol}>
+            <View style={statStyles.column}>
               <MaterialCommunityIcons
                 name="shield-check-outline"
                 size={16}
-                color="#E0EBE1"
-                style={styles.statIcon}
+                color="#D9E8CAD1"
+
               />
-              <Text style={styles.statNumber}>{stats.verifiedFarmsCount}</Text>
-              <Text style={styles.statLabel}>Farms</Text>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.verifiedFarmsCount}</Text>
+              <Text style={statStyles.label}>Farms</Text>
             </View>
-          </View>
+          </StatsBox>
         </View>
       </ImageBackground>
     </View>
@@ -225,40 +224,5 @@ const styles = StyleSheet.create({
   },
   searchButtonTextDark: {
     color: '#E8F5E9',
-  },
-  statsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderRadius: 20,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-  },
-  statCol: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statIcon: {
-    marginBottom: 2,
-  },
-  statNumber: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-  },
-  statLabel: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.82)',
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  statDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
 });

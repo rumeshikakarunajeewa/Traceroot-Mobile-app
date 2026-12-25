@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
@@ -387,29 +388,26 @@ export default function BuyerProfileViewScreen() {
               </Text>
 
               {/* Glassmorphism Stats Bar */}
-              <View style={styles.glassStatsBar}>
-                <View style={styles.glassStatCol}>
-                  <Text style={styles.glassStatNum}>{buyer.ordersCount}</Text>
-                  <Text style={styles.glassStatLabel}>Orders</Text>
+              <StatsBox>
+                <View style={statStyles.column}>
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{buyer.ordersCount}</Text>
+                  <Text style={statStyles.label}>Orders</Text>
                 </View>
-                <View style={styles.glassDivider} />
-                <View style={styles.glassStatCol}>
-                  <Text style={styles.glassStatNum}>{buyer.contractsCount}</Text>
-                  <Text style={styles.glassStatLabel}>Contracts</Text>
+                <View style={statStyles.column}>
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{buyer.contractsCount}</Text>
+                  <Text style={statStyles.label}>Contracts</Text>
                 </View>
-                <View style={styles.glassDivider} />
-                <View style={styles.glassStatCol}>
-                  <Text style={styles.glassStatNum}>{buyer.kgSourced}</Text>
-                  <Text style={styles.glassStatLabel}>Sourced</Text>
+                <View style={statStyles.column}>
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{buyer.kgSourced}</Text>
+                  <Text style={statStyles.label}>Sourced</Text>
                 </View>
-                <View style={styles.glassDivider} />
-                <View style={styles.glassStatCol}>
-                  <Text style={styles.glassStatNum}>
+                <View style={statStyles.column}>
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
                     {formatRatingScore(ratingSummary.averageRating)}
                   </Text>
-                  <Text style={styles.glassStatLabel}>Rating</Text>
+                  <Text style={statStyles.label}>Rating</Text>
                 </View>
-              </View>
+              </StatsBox>
             </View>
           </ImageBackground>
         </View>
@@ -910,34 +908,6 @@ const styles = StyleSheet.create({
     color: '#E5F0E8',
     lineHeight: 17,
     marginBottom: 14,
-  },
-  glassStatsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  glassStatCol: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  glassStatNum: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  glassStatLabel: {
-    fontSize: 11,
-    color: '#D2E5DA',
-    marginTop: 2,
-  },
-  glassDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
 
   // 2. Trust Score Card

@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -126,17 +127,16 @@ export const SupplierProjectApplications: React.FC<SupplierProjectApplicationsPr
 
   return (
     <View>
-      <View style={[styles.summary, isDark && styles.cardDark]}>
-        <View style={styles.summaryItem}>
-          <Text style={[styles.summaryValue, isDark && styles.textDark]}>{groups.length}</Text>
-          <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Projects</Text>
+      <StatsBox solid style={{ marginBottom: 14 }}>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{groups.length}</Text>
+          <Text style={statStyles.label}>Projects</Text>
         </View>
-        <View style={[styles.summaryDivider, isDark && styles.summaryDividerDark]} />
-        <View style={styles.summaryItem}>
-          <Text style={[styles.summaryValue, isDark && styles.textDark]}>{applications.length}</Text>
-          <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Requests</Text>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{applications.length}</Text>
+          <Text style={statStyles.label}>Requests</Text>
         </View>
-      </View>
+      </StatsBox>
 
       {groups.map((group) => {
         const isExpanded = !!expanded[group.key];
@@ -318,22 +318,6 @@ const styles = StyleSheet.create({
   textDark: { color: '#F0F5F1' },
   mutedDark: { color: '#98B39B' },
   highlightDark: { color: '#4ADE80' },
-  summary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#ECE7DC',
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    marginBottom: 14,
-  },
-  summaryItem: { flex: 1, alignItems: 'center' },
-  summaryValue: { fontSize: 17, fontWeight: '800', color: '#1C3723' },
-  summaryLabel: { fontSize: 10.5, color: '#6B7E6F', marginTop: 2, fontWeight: '600' },
-  summaryDivider: { width: 1, height: 28, backgroundColor: '#ECE7DC' },
-  summaryDividerDark: { backgroundColor: '#253B2A' },
   projectCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,

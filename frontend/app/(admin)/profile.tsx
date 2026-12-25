@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
@@ -274,35 +275,31 @@ export default function AdminProfileScreen() {
               </Text>
 
               {/* Live Statistics Panel */}
-              <View style={styles.statsPanel}>
-                <View style={styles.statColumn}>
-                  <Feather name="users" size={14} color="#A3C6AB" />
-                  <Text style={styles.statValue}>
+              <StatsBox>
+                <View style={statStyles.column}>
+                  <Feather name="users" size={14} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
                     {loading ? '—' : totalUsers}
                   </Text>
-                  <Text style={styles.statLabel}>Users</Text>
+                  <Text style={statStyles.label}>Users</Text>
                 </View>
 
-                <View style={styles.statDivider} />
-
-                <View style={styles.statColumn}>
-                  <Feather name="shield" size={14} color="#A3C6AB" />
-                  <Text style={styles.statValue}>
+                <View style={statStyles.column}>
+                  <Feather name="shield" size={14} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
                     {loading ? '—' : verifiedUsers}
                   </Text>
-                  <Text style={styles.statLabel}>Verified</Text>
+                  <Text style={statStyles.label}>Verified</Text>
                 </View>
 
-                <View style={styles.statDivider} />
-
-                <View style={styles.statColumn}>
-                  <Feather name="bell" size={14} color="#A3C6AB" />
-                  <Text style={styles.statValue}>
+                <View style={statStyles.column}>
+                  <Feather name="bell" size={14} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
                     {loading ? '—' : openFlags}
                   </Text>
-                  <Text style={styles.statLabel}>Open flags</Text>
+                  <Text style={statStyles.label}>Open flags</Text>
                 </View>
-              </View>
+              </StatsBox>
             </LinearGradient>
           </ImageBackground>
         </View>
@@ -768,40 +765,6 @@ const styles = StyleSheet.create({
     color: '#D9E8DC',
     marginBottom: 16,
     fontWeight: '400',
-  },
-  statsPanel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-  },
-  statColumn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-  },
-  statValue: {
-    fontSize: 18,
-    fontWeight: '700',
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    color: '#FFFFFF',
-    marginTop: 2,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: '#A3C6AB',
-  },
-  statDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
   },
   trustCard: {
     flexDirection: 'row',

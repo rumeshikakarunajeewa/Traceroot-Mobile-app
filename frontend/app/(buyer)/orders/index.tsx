@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
@@ -223,48 +224,48 @@ export default function BuyerOrdersScreen() {
         {/* ========================================================
             2. DARK FOREST GREEN STATS SUMMARY CARD
            ======================================================== */}
-        <View style={[styles.statsCard, isDark && styles.statsCardDark]}>
+        <StatsBox solid style={{ marginBottom: 16 }}>
           {/* Stat 1: Orders */}
-          <View style={styles.statColumn}>
+          <View style={statStyles.column}>
             <MaterialCommunityIcons
               name="basket-outline"
               size={16}
-              color="#97AFA0"
-              style={styles.statIcon}
+              color="#D9E8CAD1"
+
             />
-            <Text style={styles.statValue}>{counts.all}</Text>
-            <Text style={styles.statLabel}>Orders</Text>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{counts.all}</Text>
+            <Text style={statStyles.label}>Orders</Text>
           </View>
 
           {/* Stat 2: Growing */}
-          <View style={styles.statColumn}>
+          <View style={statStyles.column}>
             <MaterialCommunityIcons
               name="sprout-outline"
               size={16}
-              color="#97AFA0"
-              style={styles.statIcon}
+              color="#D9E8CAD1"
+
             />
-            <Text style={styles.statValue}>{counts.growing}</Text>
-            <Text style={styles.statLabel}>Growing</Text>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{counts.growing}</Text>
+            <Text style={statStyles.label}>Growing</Text>
           </View>
 
           {/* Stat 3: LKR spent (with circular soft tint backdrop) */}
-          <View style={styles.statColumnHighlight}>
+          <View style={statStyles.column}>
             <MaterialCommunityIcons
               name="shield-check-outline"
               size={16}
-              color="#C0D7C9"
-              style={styles.statIcon}
+              color="#D9E8CAD1"
+
             />
-            <Text style={styles.statValue}>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
               {(() => {
                 const total = orders.reduce((acc, o) => acc + (o.totalPrice || 0), 0);
                 return total >= 1000 ? `${Math.round(total / 1000)}k` : `${total}`;
               })()}
             </Text>
-            <Text style={styles.statLabel}>LKR spent</Text>
+            <Text style={statStyles.label}>LKR spent</Text>
           </View>
-        </View>
+        </StatsBox>
 
         {/* ========================================================
             3. HORIZONTAL FILTER TABS
@@ -548,47 +549,6 @@ const styles = StyleSheet.create({
   },
 
   /* 2. Forest Green Stats Card */
-  statsCard: {
-    backgroundColor: '#1C3725',
-    borderRadius: 24,
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-    shadowColor: '#1C3725',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  statColumn: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statColumnHighlight: {
-    flex: 1.1,
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 20,
-    paddingVertical: 8,
-  },
-  statIcon: {
-    marginBottom: 4,
-  },
-  statValue: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-    marginBottom: 2,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: '#9BB2A4',
-    fontWeight: '500',
-  },
 
   /* 3. Filter Tabs */
   filterTabsContainer: {
@@ -759,11 +719,6 @@ const styles = StyleSheet.create({
   },
   headerRightBtnDark: {
     backgroundColor: '#18271C',
-    borderWidth: 1,
-    borderColor: '#263B2B',
-  },
-  statsCardDark: {
-    backgroundColor: '#142517',
     borderWidth: 1,
     borderColor: '#263B2B',
   },

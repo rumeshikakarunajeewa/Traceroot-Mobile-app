@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -320,47 +321,43 @@ function SupplierOrdersList() {
             </Text>
 
             {/* Glassmorphism Metrics Bar */}
-            <View style={styles.glassMetricsBar}>
+            <StatsBox>
               {/* Metric 1: New */}
-              <View style={styles.metricColumn}>
+              <View style={statStyles.column}>
                 <MaterialCommunityIcons
                   name="bell-outline"
                   size={16}
-                  color="#A7CFA9"
-                  style={styles.metricIcon}
+                  color="#D9E8CAD1"
+
                 />
-                <Text style={styles.metricValue}>{newCount}</Text>
-                <Text style={styles.metricLabel}>{t('metricNew')}</Text>
+                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{newCount}</Text>
+                <Text style={statStyles.label}>{t('metricNew')}</Text>
               </View>
 
-              <View style={styles.metricDivider} />
-
               {/* Metric 2: Packing */}
-              <View style={styles.metricColumn}>
+              <View style={statStyles.column}>
                 <MaterialCommunityIcons
                   name="basket-outline"
                   size={16}
-                  color="#A7CFA9"
-                  style={styles.metricIcon}
+                  color="#D9E8CAD1"
+
                 />
-                <Text style={styles.metricValue}>{packingCount}</Text>
-                <Text style={styles.metricLabel}>{t('metricPacking')}</Text>
+                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{packingCount}</Text>
+                <Text style={statStyles.label}>{t('metricPacking')}</Text>
               </View>
 
-              <View style={styles.metricDivider} />
-
               {/* Metric 3: LKR earned */}
-              <View style={styles.metricColumn}>
+              <View style={statStyles.column}>
                 <MaterialCommunityIcons
                   name="shield-outline"
                   size={16}
-                  color="#A7CFA9"
-                  style={styles.metricIcon}
+                  color="#D9E8CAD1"
+
                 />
-                <Text style={styles.metricValue}>{formattedEarned}</Text>
-                <Text style={styles.metricLabel}>{t('metricLkrEarned')}</Text>
+                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{formattedEarned}</Text>
+                <Text style={statStyles.label}>{t('metricLkrEarned')}</Text>
               </View>
-            </View>
+            </StatsBox>
           </View>
         </View>
 
@@ -1260,41 +1257,6 @@ const styles = StyleSheet.create({
   heroHeadlineItalic: {
     fontStyle: 'italic',
     color: '#F3E4B8', // Warm golden cream italic
-  },
-  glassMetricsBar: {
-    backgroundColor: 'rgba(20, 38, 24, 0.72)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    borderRadius: 18,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  metricColumn: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  metricIcon: {
-    marginBottom: 2,
-  },
-  metricValue: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: serifFont,
-  },
-  metricLabel: {
-    fontSize: 10.5,
-    color: 'rgba(255, 255, 255, 0.78)',
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  metricDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
   },
 
   /* SEARCH BAR */

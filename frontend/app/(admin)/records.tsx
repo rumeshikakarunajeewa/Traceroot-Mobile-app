@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
@@ -454,25 +455,25 @@ export default function AdminRecordsScreen() {
                 </View>
               </View>
 
-              <View style={styles.recordsShelf}>
-                <View style={styles.recordStatCol}>
-                  <MaterialCommunityIcons name="shield-check" size={15} color="#A6C0A1" />
-                  <Text style={styles.recordStatNumber}>{loading ? '—' : verifiedPct}</Text>
-                  <Text style={styles.recordStatLabel}>Verified</Text>
+              <StatsBox>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="shield-check" size={15} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : verifiedPct}</Text>
+                  <Text style={statStyles.label}>Verified</Text>
                 </View>
 
-                <View style={styles.recordStatCol}>
-                  <MaterialCommunityIcons name="file-document-edit-outline" size={15} color="#A6C0A1" />
-                  <Text style={styles.recordStatNumber}>{loading ? '—' : correctionsCount}</Text>
-                  <Text style={styles.recordStatLabel}>Corrections</Text>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="file-document-edit-outline" size={15} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : correctionsCount}</Text>
+                  <Text style={statStyles.label}>Corrections</Text>
                 </View>
 
-                <View style={styles.recordStatCol}>
-                  <MaterialCommunityIcons name="bell-ring-outline" size={15} color="#A6C0A1" />
-                  <Text style={styles.recordStatNumber}>{loading ? '—' : flaggedCount}</Text>
-                  <Text style={styles.recordStatLabel}>Flagged</Text>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="bell-ring-outline" size={15} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : flaggedCount}</Text>
+                  <Text style={statStyles.label}>Flagged</Text>
                 </View>
-              </View>
+              </StatsBox>
             </LinearGradient>
           </ImageBackground>
         </View>
@@ -776,31 +777,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '700',
-  },
-  recordsShelf: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(16, 38, 22, 0.65)',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: spacing.sm,
-    justifyContent: 'space-around',
-    alignItems: 'center',
-  },
-  recordStatCol: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  recordStatNumber: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  recordStatLabel: {
-    color: '#A6C0A1',
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
   },
   immutabilityBanner: {
     flexDirection: 'row',

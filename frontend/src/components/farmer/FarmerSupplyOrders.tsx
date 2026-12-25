@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppModal } from '@/components/ui/Popup';
 import { FarmerSupplyOrderDetail } from './FarmerSupplyOrderDetail';
 import { SupplierCatalogueHeader } from '@/components/farmer/SupplierCatalogueHeader';
@@ -420,29 +421,26 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
       <SupplierCatalogueHeader active="My Orders" onSwitch={onBrowse} />
 
       {/* Overview Stats Bar */}
-      <View style={[styles.statsBar, isDark && styles.statsBarDark]}>
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, isDark && styles.statNumberDark]}>{metrics.total}</Text>
-          <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>Total Orders</Text>
+      <StatsBox solid style={{ marginHorizontal: 16, marginTop: 12 }}>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{metrics.total}</Text>
+          <Text style={statStyles.label}>Total Orders</Text>
         </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, { color: '#0284C7' }]}>{metrics.active}</Text>
-          <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>Active</Text>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{metrics.active}</Text>
+          <Text style={statStyles.label}>Active</Text>
         </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, { color: '#16A34A' }]}>{metrics.delivered}</Text>
-          <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>Delivered</Text>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{metrics.delivered}</Text>
+          <Text style={statStyles.label}>Delivered</Text>
         </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, isDark && styles.statNumberDark]}>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
             Rs. {(metrics.totalSpent / 1000).toFixed(0)}k
           </Text>
-          <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>Total Spent</Text>
+          <Text style={statStyles.label}>Total Spent</Text>
         </View>
-      </View>
+      </StatsBox>
 
       {/* Filter Tabs */}
       <View style={styles.tabsContainer}>
@@ -561,47 +559,6 @@ const styles = StyleSheet.create({
   },
   safeAreaDark: {
     backgroundColor: '#0E1710',
-  },
-  statsBar: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    marginHorizontal: 16,
-    marginTop: 12,
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: '#E2E5DF',
-    alignItems: 'center',
-  },
-  statsBarDark: {
-    backgroundColor: '#162219',
-    borderColor: '#24382A',
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1C3723',
-  },
-  statNumberDark: {
-    color: '#E8F5E9',
-  },
-  statLabel: {
-    fontSize: 10,
-    color: '#666',
-    marginTop: 2,
-  },
-  statLabelDark: {
-    color: '#9CB3A0',
-  },
-  statDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: '#EAE7E0',
   },
   tabsContainer: {
     marginTop: 10,

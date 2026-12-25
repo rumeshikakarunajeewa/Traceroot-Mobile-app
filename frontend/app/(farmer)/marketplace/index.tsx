@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -585,28 +586,26 @@ export default function FarmerMarketplaceScreen() {
         ) : (
         <>
         {/* Summary */}
-        <View style={[styles.summary, isDark && styles.cardDark]}>
-          <View style={styles.summaryItem}>
-            <Text style={[styles.summaryValue, isDark && styles.textDark]}>{stats.live}</Text>
-            <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Live</Text>
+        <StatsBox solid style={{ marginTop: 6, marginBottom: 14 }}>
+          <View style={statStyles.column}>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.live}</Text>
+            <Text style={statStyles.label}>Live</Text>
           </View>
-          <View style={[styles.summaryDivider, isDark && styles.summaryDividerDark]} />
-          <View style={styles.summaryItem}>
-            <Text style={[styles.summaryValue, isDark && styles.textDark]}>{stats.paused}</Text>
-            <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Paused / sold out</Text>
+          <View style={statStyles.column}>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.paused}</Text>
+            <Text style={statStyles.label}>Paused / sold out</Text>
           </View>
-          <View style={[styles.summaryDivider, isDark && styles.summaryDividerDark]} />
           <View style={[styles.summaryItem, { flex: 1.4 }]}>
             <Text
-              style={[styles.summaryValue, styles.summaryAccent, isDark && styles.accentDark]}
+              style={statStyles.value}
               numberOfLines={1}
               adjustsFontSizeToFit
             >
               LKR {formatNumber(Math.round(stats.stockValue))}
             </Text>
-            <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Live stock value</Text>
+            <Text style={statStyles.label}>Live stock value</Text>
           </View>
-        </View>
+        </StatsBox>
 
         <TouchableOpacity style={styles.publishBtn} onPress={() => openCreateForm()} activeOpacity={0.88}>
           <MaterialCommunityIcons name="storefront-outline" size={20} color="#FFFFFF" />
@@ -965,24 +964,7 @@ const styles = StyleSheet.create({
   segmentBadgeText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' },
   agreementIntro: { marginTop: 4, marginBottom: 14 },
 
-  summary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#ECE7DC',
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    marginTop: 6,
-    marginBottom: 14,
-  },
   summaryItem: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
-  summaryValue: { fontSize: 18, fontWeight: '800', color: '#1C3723' },
-  summaryAccent: { color: '#1E462C', fontSize: 15 },
-  summaryLabel: { fontSize: 10.5, color: '#6B7E6F', marginTop: 2, fontWeight: '600', textAlign: 'center' },
-  summaryDivider: { width: 1, height: 28, backgroundColor: '#ECE7DC' },
-  summaryDividerDark: { backgroundColor: '#253B2A' },
 
 
   publishBtn: {

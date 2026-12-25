@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import React from 'react';
 import {
@@ -254,31 +255,31 @@ export default function AdminOverviewScreen() {
               </View>
 
               {/* Live Stats Bar */}
-              <View style={styles.heroStatsBar}>
-                <View style={styles.statColumn}>
-                  <MaterialCommunityIcons name="account" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>{loading ? '—' : stats.farmers}</Text>
-                  <Text style={styles.statLabel}>Farmers</Text>
+              <StatsBox style={{ marginTop: spacing.sm }}>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="account" size={16} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : stats.farmers}</Text>
+                  <Text style={statStyles.label}>Farmers</Text>
                 </View>
 
-                <View style={styles.statColumn}>
-                  <MaterialCommunityIcons name="basket" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>{loading ? '—' : stats.buyers}</Text>
-                  <Text style={styles.statLabel}>Buyers</Text>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="basket" size={16} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : stats.buyers}</Text>
+                  <Text style={statStyles.label}>Buyers</Text>
                 </View>
 
-                <View style={styles.statColumn}>
-                  <MaterialCommunityIcons name="storefront-outline" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>{loading ? '—' : stats.suppliers}</Text>
-                  <Text style={styles.statLabel}>Suppliers</Text>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="storefront-outline" size={16} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : stats.suppliers}</Text>
+                  <Text style={statStyles.label}>Suppliers</Text>
                 </View>
 
-                <View style={styles.statColumn}>
-                  <MaterialCommunityIcons name="file-document-outline" size={16} color="#A6C0A1" />
-                  <Text style={styles.statNumber}>{loading ? '—' : stats.records}</Text>
-                  <Text style={styles.statLabel}>Records</Text>
+                <View style={statStyles.column}>
+                  <MaterialCommunityIcons name="file-document-outline" size={16} color="#D9E8CAD1" />
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{loading ? '—' : stats.records}</Text>
+                  <Text style={statStyles.label}>Records</Text>
                 </View>
-              </View>
+              </StatsBox>
             </LinearGradient>
           </ImageBackground>
         </View>
@@ -728,32 +729,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     color: '#F4D068',
     fontWeight: '800',
-  },
-  heroStatsBar: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(14, 30, 18, 0.65)',
-    borderRadius: radius.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    marginTop: spacing.sm,
-  },
-  statColumn: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  statNumber: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-  statLabel: {
-    color: '#A6C0A1',
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 1,
   },
   disclaimerText: {
     fontSize: 11,

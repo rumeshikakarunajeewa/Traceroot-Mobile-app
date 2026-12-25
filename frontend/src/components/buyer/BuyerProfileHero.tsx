@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import React from 'react';
 import {
   View,
@@ -90,52 +91,48 @@ export const BuyerProfileHero: React.FC<BuyerProfileHeroProps> = ({
           </Text>
 
           {/* Frosted Glass 3-Column Stats Container */}
-          <View style={styles.glassStatsBar}>
+          <StatsBox>
             {/* Orders Metric */}
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={onPressStatsOrders}
-              style={styles.statColumn}
+              style={statStyles.column}
             >
               <MaterialCommunityIcons
                 name="basket-outline"
                 size={18}
-                color="rgba(255, 255, 255, 0.85)"
+                color="#D9E8CAD1"
               />
-              <Text style={styles.statValue}>{profile.ordersCount ?? 0}</Text>
-              <Text style={styles.statLabel}>Orders</Text>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{profile.ordersCount ?? 0}</Text>
+              <Text style={statStyles.label}>Orders</Text>
             </TouchableOpacity>
-
-            <View style={styles.statDivider} />
 
             {/* Sourced Volume Metric */}
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={onPressStatsSourced}
-              style={styles.statColumn}
+              style={statStyles.column}
             >
               <MaterialCommunityIcons
                 name="chart-line"
                 size={18}
-                color="rgba(255, 255, 255, 0.85)"
+                color="#D9E8CAD1"
               />
-              <Text style={styles.statValue}>{profile.kgSourced ?? '0 kg'}</Text>
-              <Text style={styles.statLabel}>kg sourced</Text>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{profile.kgSourced ?? '0 kg'}</Text>
+              <Text style={statStyles.label}>kg sourced</Text>
             </TouchableOpacity>
 
-            <View style={styles.statDivider} />
-
             {/* Rating Metric */}
-            <View style={styles.statColumn}>
+            <View style={statStyles.column}>
               <MaterialCommunityIcons
                 name="star-outline"
                 size={18}
-                color="rgba(255, 255, 255, 0.85)"
+                color="#D9E8CAD1"
               />
-              <Text style={styles.statValue}>{formatRatingScore(profile.rating)}</Text>
-              <Text style={styles.statLabel}>Rating</Text>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{formatRatingScore(profile.rating)}</Text>
+              <Text style={statStyles.label}>Rating</Text>
             </View>
-          </View>
+          </StatsBox>
         </View>
       </ImageBackground>
     </View>
@@ -267,40 +264,5 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 14,
     fontWeight: '400',
-  },
-  glassStatsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.28)',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-  },
-  statColumn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 2,
-  },
-  statValue: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-    marginTop: 2,
-    marginBottom: 1,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.82)',
-    fontWeight: '500',
-  },
-  statDivider: {
-    width: 1,
-    height: 26,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
 });
