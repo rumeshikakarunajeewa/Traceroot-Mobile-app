@@ -19,7 +19,6 @@ import { AppInput } from '../../src/components/common/AppInput';
 import { colors, spacing, typography, radius } from '../../src/lib/theme';
 import { authService } from '../../src/services/auth.service';
 import { GoogleRoleConfirmModal } from '../../src/components/auth/GoogleRoleConfirmModal';
-import { isAdminIdentifier } from '../../src/constants/adminConfig';
 import {
   validateEmailSyntaxAndDomain,
   validateRealEmail,
@@ -102,7 +101,7 @@ export default function LoginScreen() {
     if (!trimmedInput) {
       newErrors.email = 'Email address is required.';
       valid = false;
-    } else if (!isAdminIdentifier(trimmedInput)) {
+    } else {
       const emailCheck = validateEmailSyntaxAndDomain(trimmedInput);
       if (!emailCheck.valid) {
         newErrors.email = emailCheck.error || 'Please enter a valid real email address.';
@@ -128,18 +127,16 @@ export default function LoginScreen() {
     const trimmedInput = email.trim();
     let normalizedLoginEmail = trimmedInput;
 
-    if (!isAdminIdentifier(trimmedInput)) {
-      const realEmailCheck = await validateRealEmail(trimmedInput);
-      if (!realEmailCheck.valid) {
-        setIsLoading(false);
-        setErrors((prev) => ({
-          ...prev,
-          email: realEmailCheck.error || 'Please enter a valid real email address.',
-        }));
-        return;
-      }
-      normalizedLoginEmail = realEmailCheck.normalizedEmail;
+    const realEmailCheck = await validateRealEmail(trimmedInput);
+    if (!realEmailCheck.valid) {
+      setIsLoading(false);
+      setErrors((prev) => ({
+        ...prev,
+        email: realEmailCheck.error || 'Please enter a valid real email address.',
+      }));
+      return;
     }
+    normalizedLoginEmail = realEmailCheck.normalizedEmail;
 
     const result = await authService.signIn({
       email: normalizedLoginEmail,
@@ -155,7 +152,7 @@ export default function LoginScreen() {
 
     // Redirect to the correct role dashboard based on user's profile
     if (result.actualRole === 'admin' || result.profile?.role === 'admin') {
-      router.replace('/(admin)');
+      setAuthError('Admin access is not available in the mobile app.');
       return;
     }
 
@@ -204,7 +201,7 @@ export default function LoginScreen() {
     }
 
     if (result.actualRole === 'admin' || result.profile?.role === 'admin') {
-      router.replace('/(admin)');
+      setAuthError('Admin access is not available in the mobile app.');
       return;
     }
 

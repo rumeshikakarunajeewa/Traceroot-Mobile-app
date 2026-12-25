@@ -209,8 +209,6 @@ export default function RegisterScreen() {
       router.replace('/(buyer)');
     } else if (targetRole === 'supplier') {
       router.replace('/(supplier)');
-    } else if (targetRole === 'admin') {
-      router.replace('/(admin)');
     } else {
       router.replace('/(auth)/login');
     }

@@ -17,7 +17,7 @@ export function useRoleGuard(expectedRole: UserRole) {
       if (role === 'farmer') router.replace('/(farmer)' as any);
       else if (role === 'buyer') router.replace('/(buyer)' as any);
       else if (role === 'supplier') router.replace('/(supplier)' as any);
-      else if (role === 'admin') router.replace('/(admin)' as any);
+      else if (role === 'admin') router.replace('/(auth)/login' as any);
     }
   }, [isInitialized, isAuthenticated, role, expectedRole]);
 }

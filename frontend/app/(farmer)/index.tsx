@@ -24,7 +24,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { FarmerWeatherCard, WeatherStatus } from '../../src/components/farmer/FarmerWeatherCard';
 import { getWeatherForFarmerProfile, getFarmerProfileLocationLabel } from '../../src/services/weather.service';
 import { supabase } from '../../src/lib/supabase';
-import { WeatherMetrics } from '../../src/types/farmer.types';
+import { WeatherMetrics , FieldItem, UpcomingItem } from '../../src/types/farmer.types';
 import { FieldCard } from '../../src/components/farmer/FieldCard';
 import { ActiveJourneyCard } from '../../src/components/farmer/ActiveJourneyCard';
 import { RecentRecordCard } from '../../src/components/farmer/RecentRecordCard';
@@ -35,7 +35,7 @@ import {
   mockFarmerStats,
   mockQuickFeatures,
 } from '../../src/constants/farmerMockData';
-import { FieldItem, UpcomingItem } from '../../src/types/farmer.types';
+
 import {
   useCropsStore,
   updateFieldPhoto,

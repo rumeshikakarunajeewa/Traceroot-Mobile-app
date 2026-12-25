@@ -58,7 +58,8 @@ export default function AuthCallbackScreen() {
         } else if (role === 'supplier') {
           router.replace('/(supplier)');
         } else if (role === 'admin') {
-          router.replace('/(admin)');
+          setErrorMessage('Admin access is not available in the mobile app.');
+          setIsProcessing(false);
         } else {
           router.replace('/(buyer)');
         }
