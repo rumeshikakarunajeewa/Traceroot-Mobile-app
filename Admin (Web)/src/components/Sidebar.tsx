@@ -68,15 +68,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { href: "/disputes", label: "Disputes", icon: Gavel },
     ],
   },
-  {
-    title: "Platform",
-    items: [
-      { href: "/notifications", label: "Broadcasts", icon: Bell },
-      { href: "/reports", label: "Reports & exports", icon: FileBarChart },
-      { href: "/audit-logs", label: "Audit log", icon: ScrollText },
-      { href: "/admins", label: "Admin accounts", icon: ShieldCheck, superAdminOnly: true },
-    ],
-  },
+
 ];
 
 export function Sidebar({ isSuperAdmin }: { isSuperAdmin: boolean }) {
