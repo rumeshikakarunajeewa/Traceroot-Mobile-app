@@ -18,9 +18,6 @@ import { BuyerOrder } from '../../../src/types/buyer.types';
 import { ordersService } from '../../../src/services/orders.service';
 import { getOrderStatusConfig } from '../../../src/components/orders/BuyerOrderCard';
 import { useDarkMode } from '../../../src/store/uiStore';
-import { authService } from '../../../src/services/auth.service';
-import { ratingsService, formatRatingScore } from '../../../src/services/ratings.service';
-import { RateUserModal } from '../../../src/components/common/RateUserModal';
 import { useAuth } from '@/store/authStore';
 import { downloadOrderInvoice } from '../../../src/services/orderInvoice.service';
 
@@ -72,9 +69,6 @@ export default function OrderDetailScreen() {
 
   const [order, setOrder] = useState<BuyerOrder | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [rateModalVisible, setRateModalVisible] = useState(false);
-  const [myFarmerRating, setMyFarmerRating] = useState<{ rating: number; reviewText: string } | null>(null);
-  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
   const [isPreparingInvoice, setIsPreparingInvoice] = useState(false);
 
   useEffect(() => {
@@ -87,14 +81,6 @@ export default function OrderDetailScreen() {
         const liveOrder = await ordersService.fetchOrderById(id);
         if (liveOrder) {
           setOrder(liveOrder);
-          const session = await authService.getSession();
-          if (session?.user?.id && liveOrder.farmerId) {
-            const existing = await ratingsService.getMyRatingForUser(
-              session.user.id,
-              liveOrder.farmerId
-            );
-            setMyFarmerRating(existing);
-          }
         }
       } catch (err) {
         console.warn('Error loading live order detail:', err);
@@ -117,33 +103,6 @@ export default function OrderDetailScreen() {
     };
   }, [id]);
 
-  const handleSubmitFarmerRating = async (score: number, reviewText: string) => {
-    if (!order?.farmerId) return;
-    setIsSubmittingRating(true);
-    const res = await ratingsService.submitUserRating({
-      targetUserId: order.farmerId,
-      targetRole: 'farmer',
-      rating: score,
-      reviewText,
-      contextType: 'buyer_order',
-      contextId: order.id,
-    });
-    setIsSubmittingRating(false);
-
-    if (!res.success) {
-      Alert.alert('Rating Failed', res.error || 'Could not submit farmer rating.');
-      return;
-    }
-
-    setMyFarmerRating({ rating: score, reviewText });
-    setRateModalVisible(false);
-    Alert.alert(
-      'Rating Submitted',
-      `${order.farmerName}'s rating is now ${formatRatingScore(res.averageRating)} (${res.totalRatings} review${
-        res.totalRatings === 1 ? '' : 's'
-      }).`
-    );
-  };
 
   if (isLoading) {
     return (
@@ -548,42 +507,7 @@ export default function OrderDetailScreen() {
           </Text>
         )}
 
-        {(order.status === 'Delivered' || order.status === 'delivered') && order.farmerId ? (
-          <TouchableOpacity
-            activeOpacity={0.88}
-            onPress={() => setRateModalVisible(true)}
-            style={[
-              styles.chatFarmerBtn,
-              isDark && styles.chatFarmerBtnDark,
-              { marginHorizontal: 16, marginTop: 10 },
-            ]}
-          >
-            <MaterialCommunityIcons name="star-outline" size={18} color="#D97706" />
-            <Text
-              style={[
-                styles.chatFarmerBtnText,
-                isDark && styles.chatFarmerBtnTextDark,
-              ]}
-            >
-              {myFarmerRating
-                ? `Update Farmer Rating (${myFarmerRating.rating}★)`
-                : 'Rate Farmer'}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
       </ScrollView>
-
-      <RateUserModal
-        visible={rateModalVisible}
-        targetName={order.farmerName}
-        targetRoleLabel="Farmer"
-        initialRating={myFarmerRating?.rating || 0}
-        initialReview={myFarmerRating?.reviewText || ''}
-        isSubmitting={isSubmittingRating}
-        isDark={isDark}
-        onClose={() => setRateModalVisible(false)}
-        onSubmit={handleSubmitFarmerRating}
-      />
     </SafeAreaView>
   );
 }

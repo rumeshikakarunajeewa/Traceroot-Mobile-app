@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
-import { ratingsService } from '../services/ratings.service';
 import { formatCoordinates } from '../services/location.service';
 
 export interface FarmerProfileData {
@@ -27,8 +26,6 @@ export interface FarmerProfileData {
   deliveryAvailable: boolean;
   farmingExperience: string;
   farmingMethod: string;
-  rating: number;
-  ratingCount?: number;
   cropsCount: number;
   ordersCount: number;
 }
@@ -65,8 +62,6 @@ export const INITIAL_FARMER_PROFILE: FarmerProfileData = {
   deliveryAvailable: true,
   farmingExperience: '',
   farmingMethod: 'Natural',
-  rating: 0,
-  ratingCount: 0,
   cropsCount: 0,
   ordersCount: 0,
 };
@@ -199,15 +194,8 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
         deliveryAvailable: currentProfile.deliveryAvailable ?? true,
         farmingExperience: fp?.description?.match(/Experience:\s*([^,]+)/)?.[1] || '',
         farmingMethod: fp?.farming_method || 'Natural',
-        // Show the farm's real location as soon as its profile arrives. Counts and
-        // ratings are fetched below and must not hold up the dashboard weather.
-        rating:
-          typeof fp?.rating === 'number'
-            ? Number(fp.rating)
-            : typeof dbProfile.rating === 'number'
-            ? Number(dbProfile.rating)
-            : 0,
-        ratingCount: currentProfile.id === userId ? currentProfile.ratingCount : 0,
+        // Show the farm's real location as soon as its profile arrives. Counts
+        // are fetched below and must not hold up the dashboard weather.
         cropsCount: currentProfile.id === userId ? currentProfile.cropsCount : 0,
         ordersCount: currentProfile.id === userId ? currentProfile.ordersCount : 0,
       };
@@ -217,17 +205,14 @@ export async function refreshFarmerProfile(): Promise<FarmerProfileData> {
 
       // Dashboard location/weather can render now. Fetch nonessential summary
       // data concurrently and merge it in once available.
-      const [cropsResult, ordersResult, ratingSummary] = await Promise.all([
+      const [cropsResult, ordersResult] = await Promise.all([
         supabase.from('harvests').select('*', { count: 'exact', head: true }).eq('farmer_id', userId),
         supabase.from('orders').select('*', { count: 'exact', head: true }).eq('farmer_id', userId),
-        ratingsService.getUserRatingSummary(userId),
       ]);
 
       if (revision !== profileRevision || currentProfile.id !== userId) return currentProfile;
       currentProfile = {
         ...currentProfile,
-        rating: ratingSummary.totalRatings > 0 ? ratingSummary.averageRating : currentProfile.rating,
-        ratingCount: ratingSummary.totalRatings,
         cropsCount: typeof cropsResult.count === 'number' ? cropsResult.count : 0,
         ordersCount: typeof ordersResult.count === 'number' ? ordersResult.count : 0,
       };

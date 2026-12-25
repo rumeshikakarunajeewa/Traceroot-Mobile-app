@@ -246,7 +246,6 @@ export interface AdminUserItem {
   province?: string;
   isVerified: boolean;
   trustScore: number;
-  rating?: number;
   farmName?: string;
   createdAt: string;
   updatedAt?: string;
@@ -774,7 +773,6 @@ class AdminService {
           province,
           is_verified,
           trust_score,
-          rating,
           farm_name,
           created_at,
           updated_at
@@ -806,7 +804,6 @@ class AdminService {
         province: row.province || undefined,
         isVerified: Boolean(row.is_verified),
         trustScore: Number(row.trust_score) || 80,
-        rating: row.rating ? Number(row.rating) : undefined,
         farmName: row.farm_name || undefined,
         createdAt: row.created_at,
         updatedAt: row.updated_at,

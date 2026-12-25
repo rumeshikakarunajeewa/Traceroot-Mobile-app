@@ -69,9 +69,6 @@ export default async function MemberPage(props: PageProps<"/users/[id]">) {
         <StatusBadge status={String(p.role)} />
         {p.role === "supplier" && (p.is_verified ? <Badge tone="green">Verified</Badge> : <Badge tone="gray">Unverified</Badge>)}
         <Badge tone="blue">Trust {m.extra.trustScore}</Badge>
-        <Badge tone="purple">
-          Rating {m.extra.rating.toFixed(1)} ({m.extra.ratingCount})
-        </Badge>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
