@@ -28,6 +28,8 @@ export function hasRole(admin: Pick<AdminUser, "role">, min: AdminRole): boolean
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
+const MAX_EMAIL_LENGTH = 254;
+const MAX_PASSWORD_LENGTH = 128;
 // used when the email doesn't exist so the timing is the same
 const DUMMY_HASH = "$2b$12$sQ0Bxeh7O7ygQujikxp.E.sHrJbb8UxduIQ.qBO7djo3lCnhdr88C";
 
@@ -39,17 +41,52 @@ export function hashPassword(password: string): Promise<string> {
 
 export function validatePasswordStrength(password: string): string | null {
   if (password.length < 10) return "Password must be at least 10 characters.";
-  if (password.length > 128) return "Password must be 128 characters or fewer.";
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return `Password must be ${MAX_PASSWORD_LENGTH} characters or fewer.`;
+  }
   if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
     return "Password must contain letters and numbers.";
   }
   return null;
 }
 
+function isValidEmailInput(email: string): boolean {
+  return (
+    email.length > 0 &&
+    email.length <= MAX_EMAIL_LENGTH &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  );
+}
+
+function extractClientIp(requestHeaders: Headers): string | null {
+  const forwarded = (requestHeaders.get("x-forwarded-for") ?? "")
+    .split(",")[0]
+    .trim();
+  const realIp = (requestHeaders.get("x-real-ip") ?? "").trim();
+  const candidate = forwarded || realIp;
+
+  if (!candidate || candidate.length > 45) {
+    return null;
+  }
+
+  return /^[0-9a-fA-F:.]+$/.test(candidate) ? candidate : null;
+}
+
 type LoginResult = { ok: true } | { ok: false; error: string };
 
 export async function login(emailInput: string, password: string): Promise<LoginResult> {
   const email = emailInput.trim().toLowerCase();
+  const generic = "Email or password is incorrect.";
+
+  if (
+    !isValidEmailInput(email) ||
+    !password ||
+    password.length > MAX_PASSWORD_LENGTH
+  ) {
+    await bcrypt.compare("invalid-password", DUMMY_HASH);
+    return { ok: false, error: generic };
+  }
+
   const sql = db();
   const [admin] = await sql<{
     id: string;
@@ -65,7 +102,6 @@ export async function login(emailInput: string, password: string): Promise<Login
   `;
 
   const matches = await bcrypt.compare(password, admin?.password_hash ?? DUMMY_HASH);
-  const generic = "Email or password is incorrect.";
 
   if (!admin) return { ok: false, error: generic };
 
@@ -74,11 +110,18 @@ export async function login(emailInput: string, password: string): Promise<Login
   }
 
   if (!matches) {
-    const failed = admin.failed_logins + 1;
+    const lockUntil = new Date(Date.now() + LOCK_MINUTES * 60_000);
     await sql`
       UPDATE admin_web.admin_users
-      SET failed_logins = ${failed >= MAX_FAILED_LOGINS ? 0 : failed},
-          locked_until = ${failed >= MAX_FAILED_LOGINS ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null}
+      SET
+        failed_logins = CASE
+          WHEN failed_logins + 1 >= ${MAX_FAILED_LOGINS} THEN 0
+          ELSE failed_logins + 1
+        END,
+        locked_until = CASE
+          WHEN failed_logins + 1 >= ${MAX_FAILED_LOGINS} THEN ${lockUntil}
+          ELSE null
+        END
       WHERE id = ${admin.id}
     `;
     return { ok: false, error: generic };
@@ -89,22 +132,29 @@ export async function login(emailInput: string, password: string): Promise<Login
   }
 
   const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || null;
+  const ip = extractClientIp(h);
   const userAgent = h.get("user-agent")?.slice(0, 300) ?? null;
   const expiresAt = new Date(Date.now() + sessionHours() * 3_600_000);
 
-  const [session] = await sql<{ id: string }[]>`
-    INSERT INTO admin_web.admin_sessions (admin_id, expires_at, ip_address, user_agent)
-    VALUES (${admin.id}, ${expiresAt}, ${ip}, ${userAgent})
-    RETURNING id
-  `;
-  await sql`
-    UPDATE admin_web.admin_users
-    SET failed_logins = 0, locked_until = NULL, last_login_at = NOW()
-    WHERE id = ${admin.id}
-  `;
+  const [session] = await sql.begin(async (tx) => {
+    const txSql = tx as unknown as typeof sql;
+    const rows = await txSql<{ id: string }[]>`
+      INSERT INTO admin_web.admin_sessions (admin_id, expires_at, ip_address, user_agent)
+      VALUES (${admin.id}, ${expiresAt}, ${ip}, ${userAgent})
+      RETURNING id
+    `;
+    await txSql`
+      UPDATE admin_web.admin_users
+      SET failed_logins = 0, locked_until = NULL, last_login_at = NOW()
+      WHERE id = ${admin.id}
+    `;
+    return rows;
+  });
 
-  const token = await signSessionToken({ sid: session.id, sub: admin.id, role: admin.role }, expiresAt);
+  const token = await signSessionToken(
+    { sid: session.id, sub: admin.id, role: admin.role },
+    expiresAt,
+  );
   const jar = await cookies();
   jar.set(SESSION_COOKIE, token, {
     httpOnly: true,
@@ -122,7 +172,7 @@ export async function logout(): Promise<void> {
   if (claims) {
     await db()`UPDATE admin_web.admin_sessions SET revoked_at = NOW() WHERE id = ${claims.sid} AND revoked_at IS NULL`;
   }
-  jar.delete(SESSION_COOKIE);
+  jar.delete({ name: SESSION_COOKIE, path: "/" });
 }
 
 export const getCurrentAdmin = cache(async (): Promise<AdminUser | null> => {
