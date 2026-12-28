@@ -4,18 +4,17 @@
     "slug": "traceroot",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/traceroot-splash.png",
+    "icon": "./assets/images/traceroot-app.png",
     "scheme": "traceroot",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/traceroot-app.png"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/traceroot-adaptive.png",
+        "monochromeImage": "./assets/images/traceroot-adaptive.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.traceroot",
@@ -25,7 +24,7 @@
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/traceroot-favicon.png"
     },
     "plugins": [
       [
@@ -38,7 +37,14 @@
       ],
       "expo-image",
       "expo-router",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/traceroot-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
       "expo-status-bar",
       "expo-web-browser",
       "expo-sharing"
@@ -57,6 +63,6 @@
         "projectId": "5e54e852-9b1e-4b21-ba84-2a344d313638"
       }
     },
-    "owner": "hemalsha_adsooriya"
+    "owner": "traceroot"
   }
 }
