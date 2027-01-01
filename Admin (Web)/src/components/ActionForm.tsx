@@ -20,6 +20,7 @@ export function ActionForm({
   variant = "secondary",
   size = "sm",
   reason,
+  reasonMaxLength = 500,
   reasonOptional = false,
   confirm,
   disabled,
@@ -31,6 +32,7 @@ export function ActionForm({
   variant?: "primary" | "secondary" | "danger" | "ghost";
   size?: "sm" | "md";
   reason?: string;
+  reasonMaxLength?: number;
   reasonOptional?: boolean;
   confirm?: string;
   disabled?: boolean;
@@ -91,7 +93,7 @@ export function ActionForm({
             <textarea
               name="reason"
               required={!reasonOptional}
-              maxLength={500}
+              maxLength={reasonMaxLength}
               rows={3}
               className="input"
               autoFocus

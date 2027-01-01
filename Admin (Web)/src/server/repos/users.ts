@@ -21,6 +21,16 @@ export interface Member {
   last_activity_at?: string;
 }
 
+export interface MemberHistoryEvent {
+  kind: string;
+  title: string;
+  detail?: string;
+  status?: string;
+  amount?: number;
+  at: string;
+  href?: string;
+}
+
 export async function listMembers(opts: { role?: string; search?: string; verified?: string }) {
   return adminRead(async (tx) => {
     const [row] = await tx`
@@ -50,9 +60,50 @@ export async function listMembers(opts: { role?: string; search?: string; verifi
 
 export async function getMember(userId: string) {
   return adminRead(async (tx) => {
-    const [[details], history, [extra]] = await Promise.all([
+    const [[details], history, agreements, applications, [extra]] = await Promise.all([
       tx`SELECT public.admin_user_details(${userId}::uuid) AS v`,
       tx`SELECT public.admin_user_history(${userId}::uuid, 60) AS v`,
+      tx<{
+        id: string;
+        crop_required: string;
+        status: string;
+        created_at: Date;
+        other_party: string | null;
+      }[]>`
+        SELECT c.id, c.crop_required, c.status, c.created_at,
+               CASE
+                 WHEN c.farmer_id = ${userId}::uuid THEN b.full_name
+                 ELSE COALESCE(f.farm_name, f.full_name)
+               END AS other_party
+        FROM public.contracts c
+        LEFT JOIN public.profiles f ON f.id = c.farmer_id
+        LEFT JOIN public.profiles b ON b.id = c.buyer_id
+        WHERE c.listing_id IS NOT NULL
+          AND (c.farmer_id = ${userId}::uuid OR c.buyer_id = ${userId}::uuid)
+        ORDER BY c.created_at DESC NULLS LAST
+        LIMIT 60
+      `,
+      tx<{
+        id: string;
+        status: string;
+        created_at: Date;
+        program_code: string | null;
+        crop_name: string | null;
+        other_party: string | null;
+      }[]>`
+        SELECT a.id, a.status, a.created_at, b.program_code, b.crop_name,
+               CASE
+                 WHEN a.farmer_id = ${userId}::uuid THEN s.full_name
+                 ELSE COALESCE(f.farm_name, f.full_name)
+               END AS other_party
+        FROM public.buyback_project_applications a
+        LEFT JOIN public.buyback_programs b ON b.id = a.program_id
+        LEFT JOIN public.profiles f ON f.id = a.farmer_id
+        LEFT JOIN public.profiles s ON s.id = a.supplier_id
+        WHERE a.farmer_id = ${userId}::uuid OR a.supplier_id = ${userId}::uuid
+        ORDER BY a.created_at DESC NULLS LAST
+        LIMIT 60
+      `,
       tx`
         SELECT p.trust_score, p.role_locked,
           (SELECT COUNT(*) FROM public.trace_qr_requests q WHERE q.farmer_id = p.id) AS qr_requests,
@@ -63,20 +114,36 @@ export async function getMember(userId: string) {
     if (!details?.v) return null;
     const d = details.v as any;
     const h = (history[0]?.v as any) ?? [];
+    const existingHistory: MemberHistoryEvent[] = Array.isArray(h) ? h : [];
+    const relationshipHistory: MemberHistoryEvent[] = [
+      ...agreements.map((agreement) => ({
+        kind: "agreement",
+        title: `Farmer–buyer agreement for ${agreement.crop_required}`,
+        detail: agreement.other_party ?? undefined,
+        status: agreement.status,
+        at: agreement.created_at.toISOString(),
+        href: `/agreements?q=${encodeURIComponent(agreement.id)}`,
+      })),
+      ...applications.map((application) => ({
+        kind: "buyback_application",
+        title: `Buy-back application for ${application.crop_name ?? "project"}`,
+        detail: [application.program_code, application.other_party].filter(Boolean).join(" · ") || undefined,
+        status: application.status,
+        at: application.created_at.toISOString(),
+        href: `/buybacks?tab=applications&q=${encodeURIComponent(application.id)}`,
+      })),
+    ];
+    const mergedHistory = [...existingHistory, ...relationshipHistory]
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      .slice(0, 60);
+
     return {
       profile: (d.profile ?? {}) as Record<string, any>,
       roleProfile: (d.role_profile ?? null) as Record<string, any> | null,
       auth: d.auth ?? null,
       verification: d.verification ?? null,
       stats: (d.stats ?? {}) as Record<string, any>,
-      history: (Array.isArray(h) ? h : []) as {
-        kind: string;
-        title: string;
-        detail?: string;
-        status?: string;
-        amount?: number;
-        at: string;
-      }[],
+      history: mergedHistory,
       extra: {
         trustScore: num(extra?.trust_score),
         qrRequests: num(extra?.qr_requests),

@@ -31,10 +31,18 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   superAdminOnly?: boolean;
+  exact?: boolean;
 }
 
 const NAV: { title: string; items: NavItem[] }[] = [
   { title: "", items: [{ href: "/overview", label: "Overview", icon: LayoutDashboard }] },
+  {
+    title: "CRM",
+    items: [
+      { href: "/crm", label: "CRM Overview", icon: Handshake, exact: true },
+      { href: "/crm/leads", label: "Leads", icon: Users },
+    ],
+  },
   {
     title: "People",
     items: [
@@ -97,7 +105,7 @@ export function Sidebar({ isSuperAdmin }: { isSuperAdmin: boolean }) {
               ) : null}
               <ul className="space-y-0.5">
                 {items.map((item) => {
-                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  const active = pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
                   const Icon = item.icon;
                   return (
                     <li key={item.href}>

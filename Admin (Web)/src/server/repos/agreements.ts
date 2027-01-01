@@ -69,7 +69,7 @@ export async function listApplications(opts: { q: string; status: string; page: 
   const status = opts.status || null;
   const where = sql`
     WHERE (${status}::text IS NULL OR a.status = ${status})
-      AND (${like}::text IS NULL OR b.program_code ILIKE ${like} OR b.crop_name ILIKE ${like}
+      AND (${like}::text IS NULL OR a.id::text ILIKE ${like} OR b.program_code ILIKE ${like} OR b.crop_name ILIKE ${like}
            OR f.full_name ILIKE ${like} OR s.full_name ILIKE ${like})
   `;
   const from = sql`
@@ -173,7 +173,7 @@ export async function listFarmerBuyerAgreements(opts: { q: string; status: strin
   const where = sql`
     WHERE c.listing_id IS NOT NULL
       AND (${status}::text IS NULL OR c.status = ${status})
-      AND (${like}::text IS NULL OR c.crop_required ILIKE ${like} OR l.title ILIKE ${like}
+      AND (${like}::text IS NULL OR c.id::text ILIKE ${like} OR c.crop_required ILIKE ${like} OR l.title ILIKE ${like}
            OR f.full_name ILIKE ${like} OR f.farm_name ILIKE ${like} OR b.full_name ILIKE ${like})
   `;
   const from = sql`

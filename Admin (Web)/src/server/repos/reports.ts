@@ -11,11 +11,22 @@ export interface ReportSummary {
   disputes: { filed: number; closed: number };
   verifications: { submitted: number; approved: number; rejected: number };
   topCrops: { crop: string; orders: number; value: number }[];
+  leads: {
+    created: number;
+    new: number;
+    contacted: number;
+    qualified: number;
+    converted: number;
+    disqualified: number;
+    highPriority: number;
+    dueToday: number;
+    overdue: number;
+  };
 }
 
-export async function getReportSummary(from: string, to: string): Promise<ReportSummary> {
+export async function getReportSummary(from: string, to: string, today: string): Promise<ReportSummary> {
   const sql = db();
-  const [members, orders, so, records, agreements, disputes, verifications, crops] = await Promise.all([
+  const [members, orders, so, records, agreements, disputes, verifications, crops, leads, leadFollowUps] = await Promise.all([
     sql<{ role: string; n: string }[]>`
       SELECT role, COUNT(*) AS n FROM public.profiles
       WHERE role IN ('farmer', 'buyer', 'supplier') AND created_at >= ${from} AND created_at < ${to}
@@ -46,6 +57,26 @@ export async function getReportSummary(from: string, to: string): Promise<Report
       FROM public.orders o LEFT JOIN public.harvests h ON h.id = o.crop_id
       WHERE o.created_at >= ${from} AND o.created_at < ${to} AND o.status NOT IN ('declined', 'cancelled')
       GROUP BY 1 ORDER BY value DESC LIMIT 5`,
+    sql`
+      SELECT COUNT(*) AS created,
+             COUNT(*) FILTER (WHERE status = 'new') AS new_leads,
+             COUNT(*) FILTER (WHERE status = 'contacted') AS contacted,
+             COUNT(*) FILTER (WHERE status = 'qualified') AS qualified,
+             COUNT(*) FILTER (WHERE status = 'converted') AS converted,
+             COUNT(*) FILTER (WHERE status = 'disqualified') AS disqualified,
+             COUNT(*) FILTER (WHERE priority = 'high') AS high_priority
+      FROM admin_web.crm_leads
+      WHERE created_at >= ${from} AND created_at < ${to}`,
+    sql`
+      SELECT COUNT(*) FILTER (
+               WHERE follow_up_date = ${today}::date
+                 AND status NOT IN ('converted', 'disqualified')
+             ) AS due_today,
+             COUNT(*) FILTER (
+               WHERE follow_up_date < ${today}::date
+                 AND status NOT IN ('converted', 'disqualified')
+             ) AS overdue
+      FROM admin_web.crm_leads`,
   ]);
   return {
     newMembers: Object.fromEntries(members.map((m) => [m.role, num(m.n)])),
@@ -56,6 +87,17 @@ export async function getReportSummary(from: string, to: string): Promise<Report
     disputes: { filed: num(disputes[0].n), closed: num(disputes[0].closed) },
     verifications: { submitted: num(verifications[0].n), approved: num(verifications[0].approved), rejected: num(verifications[0].rejected) },
     topCrops: crops.map((c) => ({ crop: c.crop, orders: num(c.n), value: num(c.value) })),
+    leads: {
+      created: num(leads[0].created),
+      new: num(leads[0].new_leads),
+      contacted: num(leads[0].contacted),
+      qualified: num(leads[0].qualified),
+      converted: num(leads[0].converted),
+      disqualified: num(leads[0].disqualified),
+      highPriority: num(leads[0].high_priority),
+      dueToday: num(leadFollowUps[0].due_today),
+      overdue: num(leadFollowUps[0].overdue),
+    },
   };
 }
 
