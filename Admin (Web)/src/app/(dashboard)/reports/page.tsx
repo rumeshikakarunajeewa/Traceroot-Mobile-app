@@ -13,6 +13,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ymd = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
 const midnight = (day: string) => new Date(`${day}T00:00:00+05:30`);
 
+function isCalendarDay(day: string): boolean {
+  if (!DAY.test(day)) return false;
+  const date = new Date(`${day}T00:00:00.000Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
+}
+
 const PRESETS = [
   { label: "Last 7 days", days: 7 },
   { label: "Last 30 days", days: 30 },
@@ -26,13 +32,15 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
   const today = ymd(new Date());
   let from = str(sp, "from");
   let to = str(sp, "to");
-  if (!DAY.test(to)) to = today;
-  if (!DAY.test(from)) from = ymd(new Date(midnight(to).getTime() - 29 * 86_400_000));
+  if (!isCalendarDay(to) || to > today) to = today;
+  if (!isCalendarDay(from) || from > today) {
+    from = ymd(new Date(midnight(to).getTime() - 29 * 86_400_000));
+  }
   if (from > to) [from, to] = [to, from];
 
   const fromIso = midnight(from).toISOString();
   const toIso = new Date(midnight(to).getTime() + 86_400_000).toISOString();
-  const s = await getReportSummary(fromIso, toIso);
+  const s = await getReportSummary(fromIso, toIso, today);
   const members = Object.values(s.newMembers).reduce((a, b) => a + b, 0);
   const range = `from=${from}&to=${to}`;
 
@@ -115,6 +123,40 @@ export default async function ReportsPage(props: PageProps<"/reports">) {
           )}
         </Card>
       </div>
+
+      <section aria-labelledby="lead-reports-heading" className="mt-8 space-y-3">
+        <h2 id="lead-reports-heading" className="text-sm font-semibold text-brand-800">
+          CRM lead reports
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Leads created · selected range"
+            value={formatNumber(s.leads.created)}
+            hint={`${formatNumber(s.leads.highPriority)} high priority`}
+          />
+          <StatCard
+            label="Current stages · leads created in selected range"
+            value={
+              <span className="text-sm">
+                {s.leads.new} new · {s.leads.contacted} contacted
+              </span>
+            }
+            hint={`${s.leads.qualified} qualified · ${s.leads.converted} converted · ${s.leads.disqualified} disqualified`}
+          />
+          <StatCard
+            label="Follow-ups due today"
+            value={formatNumber(s.leads.dueToday)}
+            hint="Across active leads"
+            tone={s.leads.dueToday > 0 ? "warn" : "good"}
+          />
+          <StatCard
+            label="Overdue follow-ups"
+            value={formatNumber(s.leads.overdue)}
+            hint="Across active leads"
+            tone={s.leads.overdue > 0 ? "warn" : "good"}
+          />
+        </div>
+      </section>
 
       <h2 className="mb-3 mt-8 flex items-center gap-2 text-sm font-semibold text-brand-800">
         <Download className="size-4" /> Download data ({from} to {to})
