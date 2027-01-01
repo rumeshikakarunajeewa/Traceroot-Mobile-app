@@ -150,7 +150,14 @@ export default async function MemberPage(props: PageProps<"/users/[id]">) {
               <li key={`${e.kind}-${e.at}-${i}`} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
                 <div>
                   <p className="text-sm">
-                    <Badge tone="gray">{humanize(e.kind)}</Badge> <span className="ml-1 font-medium">{e.title}</span>
+                    <Badge tone="gray">{humanize(e.kind)}</Badge>{" "}
+                    {e.href ? (
+                      <Link href={e.href} className="ml-1 font-medium text-brand-700 hover:underline">
+                        {e.title}
+                      </Link>
+                    ) : (
+                      <span className="ml-1 font-medium">{e.title}</span>
+                    )}
                   </p>
                   {e.detail ? <p className="mt-0.5 text-xs text-muted">{e.detail}</p> : null}
                 </div>
