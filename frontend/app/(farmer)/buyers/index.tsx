@@ -1,5 +1,6 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -17,13 +18,6 @@ import { StatusBar } from 'expo-status-bar';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { INITIAL_MOCK_ORDERS } from '../../../src/lib/api/orders';
-import { authService } from '../../../src/services/auth.service';
-import {
-  ratingsService,
-  formatRatingScore,
-  UserRatingSummary,
-} from '../../../src/services/ratings.service';
-import { RateUserModal } from '../../../src/components/common/RateUserModal';
 
 interface BuyerProfileData {
   id: string;
@@ -128,20 +122,12 @@ const MOCK_BUYERS: Record<string, BuyerProfileData> = {
   },
 };
 
-type ProfileTab = 'about' | 'orders' | 'reviews';
+type ProfileTab = 'about' | 'orders';
 
 export default function BuyerProfileViewScreen() {
   const [isDark] = useDarkMode();
   const params = useLocalSearchParams<{ id?: string; name?: string; company?: string }>();
   const [activeTab, setActiveTab] = useState<ProfileTab>('about');
-  const [ratingSummary, setRatingSummary] = useState<UserRatingSummary>({
-    averageRating: 0,
-    totalRatings: 0,
-    reviews: [],
-  });
-  const [myRating, setMyRating] = useState<{ rating: number; reviewText: string } | null>(null);
-  const [rateModalVisible, setRateModalVisible] = useState(false);
-  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
 
   // Lookup buyer or build graceful fallback from params
   const buyer: BuyerProfileData = useMemo(() => {
@@ -205,67 +191,7 @@ export default function BuyerProfileViewScreen() {
     );
   }, [buyer]);
 
-  const isRealBuyerUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    buyer.id
-  );
 
-  const loadBuyerRatings = useCallback(async () => {
-    if (!isRealBuyerUuid) {
-      setRatingSummary({ averageRating: 0, totalRatings: 0, reviews: [] });
-      setMyRating(null);
-      return;
-    }
-    const summary = await ratingsService.getUserRatingSummary(buyer.id);
-    setRatingSummary(summary);
-    const session = await authService.getSession();
-    if (session?.user?.id) {
-      const existing = await ratingsService.getMyRatingForUser(session.user.id, buyer.id);
-      setMyRating(existing);
-    }
-  }, [buyer.id, isRealBuyerUuid]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => {
-      if (active) {
-        void loadBuyerRatings();
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [loadBuyerRatings]);
-
-  const handleSubmitBuyerRating = async (score: number, reviewText: string) => {
-    if (!isRealBuyerUuid) {
-      Alert.alert('Demo Profile', 'Ratings can be submitted on live registered TraceRoot accounts.');
-      return;
-    }
-    setIsSubmittingRating(true);
-    const res = await ratingsService.submitUserRating({
-      targetUserId: buyer.id,
-      targetRole: 'buyer',
-      rating: score,
-      reviewText,
-      contextType: 'direct',
-    });
-    setIsSubmittingRating(false);
-
-    if (!res.success) {
-      Alert.alert('Rating Failed', res.error || 'Unable to submit rating.');
-      return;
-    }
-
-    setMyRating({ rating: score, reviewText });
-    setRateModalVisible(false);
-    Alert.alert(
-      'Rating Saved',
-      `${buyer.fullName}'s rating is now ${formatRatingScore(res.averageRating)} (${res.totalRatings} review${
-        res.totalRatings === 1 ? '' : 's'
-      }).`
-    );
-    void loadBuyerRatings();
-  };
 
   const handleCall = () => {
     Linking.openURL(`tel:${buyer.phone.replace(/\s+/g, '')}`).catch(() => {
@@ -387,29 +313,20 @@ export default function BuyerProfileViewScreen() {
               </Text>
 
               {/* Glassmorphism Stats Bar */}
-              <View style={styles.glassStatsBar}>
-                <View style={styles.glassStatCol}>
-                  <Text style={styles.glassStatNum}>{buyer.ordersCount}</Text>
-                  <Text style={styles.glassStatLabel}>Orders</Text>
+              <StatsBox>
+                <View style={statStyles.column}>
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{buyer.ordersCount}</Text>
+                  <Text style={statStyles.label}>Orders</Text>
                 </View>
-                <View style={styles.glassDivider} />
-                <View style={styles.glassStatCol}>
-                  <Text style={styles.glassStatNum}>{buyer.contractsCount}</Text>
-                  <Text style={styles.glassStatLabel}>Contracts</Text>
+                <View style={statStyles.column}>
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{buyer.contractsCount}</Text>
+                  <Text style={statStyles.label}>Contracts</Text>
                 </View>
-                <View style={styles.glassDivider} />
-                <View style={styles.glassStatCol}>
-                  <Text style={styles.glassStatNum}>{buyer.kgSourced}</Text>
-                  <Text style={styles.glassStatLabel}>Sourced</Text>
+                <View style={statStyles.column}>
+                  <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{buyer.kgSourced}</Text>
+                  <Text style={statStyles.label}>Sourced</Text>
                 </View>
-                <View style={styles.glassDivider} />
-                <View style={styles.glassStatCol}>
-                  <Text style={styles.glassStatNum}>
-                    {formatRatingScore(ratingSummary.averageRating)}
-                  </Text>
-                  <Text style={styles.glassStatLabel}>Rating</Text>
-                </View>
-              </View>
+              </StatsBox>
             </View>
           </ImageBackground>
         </View>
@@ -439,9 +356,9 @@ export default function BuyerProfileViewScreen() {
 
         {/* 3. TAB SELECTION */}
         <View style={styles.tabsRow}>
-          {(['about', 'orders', 'reviews'] as ProfileTab[]).map((tab) => {
+          {(['about', 'orders'] as ProfileTab[]).map((tab) => {
             const isActive = activeTab === tab;
-            const label = tab === 'about' ? 'About' : tab === 'orders' ? 'Orders' : 'Reviews';
+            const label = tab === 'about' ? 'About' : 'Orders';
             return (
               <TouchableOpacity
                 key={tab}
@@ -623,88 +540,6 @@ export default function BuyerProfileViewScreen() {
           </View>
         )}
 
-        {activeTab === 'reviews' && (
-          <View style={styles.tabContent}>
-            <View style={[styles.sectionCard, isDark && styles.sectionCardDark]}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 10,
-                }}
-              >
-                <Text style={[styles.sectionCardTitle, isDark && styles.sectionCardTitleDark, { marginBottom: 0 }]}>
-                  Farmer Feedback & Ratings ({ratingSummary.totalRatings})
-                </Text>
-                {isRealBuyerUuid && (
-                  <TouchableOpacity
-                    onPress={() => setRateModalVisible(true)}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      backgroundColor: isDark ? '#253B29' : '#EBF4EC',
-                      paddingHorizontal: 10,
-                      paddingVertical: 5,
-                      borderRadius: 10,
-                      gap: 4,
-                    }}
-                  >
-                    <Ionicons name="star-outline" size={13} color="#D97706" />
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: '700',
-                        color: isDark ? '#A7CFA9' : '#255D35',
-                      }}
-                    >
-                      {myRating ? 'Edit Rating' : 'Rate Buyer'}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {ratingSummary.reviews.length === 0 ? (
-                <Text style={[styles.reviewBody, isDark && styles.reviewBodyDark]}>
-                  No reviews yet.
-                </Text>
-              ) : (
-                ratingSummary.reviews.map((rev, idx) => (
-                  <View
-                    key={rev.id}
-                    style={[
-                      styles.reviewItem,
-                      isDark && styles.reviewItemDark,
-                      idx === ratingSummary.reviews.length - 1 && { borderBottomWidth: 0 },
-                    ]}
-                  >
-                    <View style={styles.reviewHeader}>
-                      <Text style={[styles.reviewAuthor, isDark && styles.reviewAuthorDark]}>
-                        {rev.reviewerName}
-                      </Text>
-                      <View style={styles.starsRow}>
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Ionicons
-                            key={s}
-                            name={s <= rev.rating ? 'star' : 'star-outline'}
-                            size={13}
-                            color="#F59E0B"
-                          />
-                        ))}
-                      </View>
-                    </View>
-                    {rev.reviewText ? (
-                      <Text style={[styles.reviewBody, isDark && styles.reviewBodyDark]}>
-                        {rev.reviewText}
-                      </Text>
-                    ) : null}
-                  </View>
-                ))
-              )}
-            </View>
-          </View>
-        )}
-
         {/* Primary Action Button */}
         <TouchableOpacity
           style={[styles.primaryActionBtn, isDark && styles.primaryActionBtnDark]}
@@ -716,17 +551,6 @@ export default function BuyerProfileViewScreen() {
         </TouchableOpacity>
       </ScrollView>
 
-      <RateUserModal
-        visible={rateModalVisible}
-        targetName={buyer.fullName}
-        targetRoleLabel="Buyer"
-        initialRating={myRating?.rating || 0}
-        initialReview={myRating?.reviewText || ''}
-        isSubmitting={isSubmittingRating}
-        isDark={isDark}
-        onClose={() => setRateModalVisible(false)}
-        onSubmit={handleSubmitBuyerRating}
-      />
     </SafeAreaView>
   );
 }
@@ -910,34 +734,6 @@ const styles = StyleSheet.create({
     color: '#E5F0E8',
     lineHeight: 17,
     marginBottom: 14,
-  },
-  glassStatsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderRadius: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  glassStatCol: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  glassStatNum: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  glassStatLabel: {
-    fontSize: 11,
-    color: '#D2E5DA',
-    marginTop: 2,
-  },
-  glassDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
 
   // 2. Trust Score Card

@@ -13,6 +13,14 @@ import { useDarkMode } from '../../store/uiStore';
 
 export const getOrderStatusConfig = (status: OrderStatus) => {
   switch (status) {
+    case 'Cancelled':
+      return {
+        label: 'Cancelled',
+        bg: '#FDE8E8',
+        text: '#932A27',
+        dotColor: '#B74139',
+        icon: 'close-circle-outline' as const,
+      };
     case 'Growing':
     case 'in_transit':
       return {

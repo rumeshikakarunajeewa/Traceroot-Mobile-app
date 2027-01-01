@@ -8,12 +8,11 @@ import {
   TouchableOpacity,
   Animated,
   Platform,
-  useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
-import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCropsStore } from '../../../src/store/cropStore';
@@ -26,13 +25,10 @@ const HERO_HEIGHT = 310;
 export default function CropFarmingJourneyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth } = useWindowDimensions();
 
   // Reactive shared crop store so photo changes and new records sync across all dashboard views and crops list
   const {
     fields,
-    records,
-    getFieldById,
     updateFieldPhoto,
     addRecordToCrop,
     stageApplicabilities,
@@ -48,7 +44,7 @@ export default function CropFarmingJourneyScreen() {
     if (id) {
       syncFarmerRecords(id).catch(() => { });
     }
-  }, [id, field]);
+  }, [id, field, syncCrops, syncFarmerRecords]);
 
   // Photo change modal state
   const [photoModalVisible, setPhotoModalVisible] = useState(false);
@@ -71,7 +67,7 @@ export default function CropFarmingJourneyScreen() {
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
-      if (active && field?.imageUrl !== currentImageUri) setCurrentImageUri(field?.imageUrl);
+      if (active) setCurrentImageUri(field?.imageUrl);
     });
     return () => { active = false; };
   }, [field?.imageUrl]);
@@ -141,7 +137,7 @@ export default function CropFarmingJourneyScreen() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [addBarFadeAnim, addBarTranslateY, contentFade, contentSlide, headerScaleAnim]);
 
   const showToast = (message: string) => {
     setToastMessage(message);
@@ -322,7 +318,7 @@ export default function CropFarmingJourneyScreen() {
         {/* Gradient Scrim Overlay for crystal-clear text readability over any background photo */}
         <LinearGradient
           colors={[
-            'rgba(0, 0, 0, 0.45)', // Darker top for back & bookmark buttons
+            'rgba(0, 0, 0, 0.45)', // Darker top for the back button
             'rgba(0, 0, 0, 0.05)', // Clear middle so the tomato photo shines through
             'rgba(7, 24, 13, 0.70)', // Rich dark organic green tint
             'rgba(6, 20, 11, 0.96)', // Solid contrast base behind titles and pills
@@ -352,15 +348,6 @@ export default function CropFarmingJourneyScreen() {
         >
           <Feather name="chevron-left" size={16} color="#FFFFFF" style={{ marginRight: 2 }} />
           <Text style={styles.backPillText}>My Crops</Text>
-        </TouchableOpacity>
-
-        {/* Right Bookmark Pill Button */}
-        <TouchableOpacity
-          style={styles.bookmarkButton}
-          activeOpacity={0.8}
-          onPress={() => Alert.alert('Saved', `${field?.cropName || 'Crop'} bookmarked!`)}
-        >
-          <Ionicons name="bookmark-outline" size={17} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -466,6 +453,16 @@ export default function CropFarmingJourneyScreen() {
             </View>
           </View>
 
+          {field && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={styles.traceabilityBtn}
+              onPress={() => router.push({ pathname: '/trace/[id]', params: { id: field.id } })}
+            >
+              <Text style={styles.traceabilityBtnText}>View Audit Report</Text>
+            </TouchableOpacity>
+          )}
+
           {/* Section: Farming Journey */}
           <Text style={styles.sectionHeading}>Farming Journey</Text>
 
@@ -520,6 +517,7 @@ export default function CropFarmingJourneyScreen() {
                   {/* Right Stage Card (Clickable to open Stage Details) */}
                   <TouchableOpacity
                     activeOpacity={0.88}
+                    accessibilityRole="button"
                     onPress={() => handleOpenStage(stage)}
                     style={[
                       styles.stageCard,
@@ -528,7 +526,7 @@ export default function CropFarmingJourneyScreen() {
                       isNotApplicable && styles.stageCardNA,
                     ]}
                   >
-                    {/* Top Row: Title, Date, View / Status */}
+                    {/* Stage title, date and status */}
                     <View style={styles.stageCardHeader}>
                       <Text
                         style={[
@@ -556,13 +554,7 @@ export default function CropFarmingJourneyScreen() {
                           </View>
                         ) : null}
 
-                        {/* View -> Link */}
-                        <TouchableOpacity
-                          activeOpacity={0.7}
-                          onPress={() => handleOpenStage(stage)}
-                        >
-                          <Text style={styles.viewLinkText}>View →</Text>
-                        </TouchableOpacity>
+                        <Ionicons name="chevron-forward" size={16} color="#3B7A4E" />
                       </View>
                     </View>
 
@@ -777,16 +769,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 13.5,
     fontWeight: '700',
-  },
-  bookmarkButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(0, 0, 0, 0.36)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 0.8,
-    borderColor: 'rgba(255, 255, 255, 0.3)',
   },
 
   /* Sticky Compact Header */
@@ -1092,11 +1074,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     marginTop: 2,
     marginBottom: 6,
-  },
-  viewLinkText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#3B7A4E',
   },
   stageCardFooter: {
     flexDirection: 'row',

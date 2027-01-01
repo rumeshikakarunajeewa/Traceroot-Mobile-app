@@ -121,7 +121,7 @@ runTest('All 10 core domain tables have RLS enabled in migration 011', () => {
 });
 
 runTest('No service-role keys bundled in mobile client or admin screen code', () => {
-  // Check client files in src and app (including app/(admin))
+  // Check client files in src and app
   function scanDir(dir) {
     if (!fs.existsSync(dir)) return;
     const entries = fs.readdirSync(dir, { withFileTypes: true });

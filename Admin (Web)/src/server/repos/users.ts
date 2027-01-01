@@ -54,7 +54,7 @@ export async function getMember(userId: string) {
       tx`SELECT public.admin_user_details(${userId}::uuid) AS v`,
       tx`SELECT public.admin_user_history(${userId}::uuid, 60) AS v`,
       tx`
-        SELECT p.trust_score, p.rating, p.rating_count, p.role_locked,
+        SELECT p.trust_score, p.role_locked,
           (SELECT COUNT(*) FROM public.trace_qr_requests q WHERE q.farmer_id = p.id) AS qr_requests,
           (SELECT COUNT(*) FROM public.disputes d WHERE d.reporter_id = p.id OR d.respondent_id = p.id) AS disputes
         FROM public.profiles p WHERE p.id = ${userId}::uuid
@@ -79,8 +79,6 @@ export async function getMember(userId: string) {
       }[],
       extra: {
         trustScore: num(extra?.trust_score),
-        rating: num(extra?.rating),
-        ratingCount: num(extra?.rating_count),
         qrRequests: num(extra?.qr_requests),
         disputes: num(extra?.disputes),
       },

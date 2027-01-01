@@ -25,6 +25,8 @@ export interface Order {
   total_price: number;
   status: OrderStatus;
   status_timestamps: Record<string, string | null>;
+  cancellation_state?: 'pending' | 'declined' | 'approved' | null;
+  cancellation_reason?: string | null;
   decline_reason?: string | null;
   deadline?: string;
   buyer_notes?: string;
@@ -128,20 +130,6 @@ export const INITIAL_MOCK_ORDERS: Order[] = [
     invoice_number: 'INV-2026-0004',
   },
 ];
-
-/** Fetch all orders belonging to the current farmer */
-export const fetchOrders = async (farmerId: string): Promise<Order[]> => {
-  try {
-    const realOrders = await ordersService.fetchFarmerOrders(farmerId);
-    if (realOrders.length > 0) {
-      return realOrders;
-    }
-    // Return empty array if farmer has no orders yet (or mock during development testing)
-    return realOrders;
-  } catch {
-    return INITIAL_MOCK_ORDERS;
-  }
-};
 
 /** Accept a pending order */
 export const acceptOrder = async (orderId: string) => {

@@ -1,3 +1,6 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
+import { AppModal } from '@/components/ui/Popup';
+import { FarmerSupplyOrderDetail } from './FarmerSupplyOrderDetail';
 import { SupplierCatalogueHeader } from '@/components/farmer/SupplierCatalogueHeader';
 import { AppAlert } from '@/components/ui/popupQueue';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -45,6 +48,13 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
   const [orders, setOrders] = useState<SupplierOrderRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const closeDetail = () => setDetailId(null);
+  const browseProducts = () => {
+    closeDetail();
+    if (onBrowse) onBrowse();
+    else router.navigate({ pathname: '/(farmer)/suppliers', params: { section: 'products' } });
+  };
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState<OrderFilter>('All');
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -216,7 +226,7 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
     const orderId = item.dbId || item.id;
     const expanded = !declined && expandedId === orderId;
     const actionLabel = delivered ? 'Supplier Details' : 'Track Order';
-    const openOrder = () => router.push({
+    const openOrder = () => delivered ? setDetailId(orderId) : router.push({
       pathname: '/(farmer)/suppliers/orders/[id]',
       params: { id: orderId },
     });
@@ -411,29 +421,26 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
       <SupplierCatalogueHeader active="My Orders" onSwitch={onBrowse} />
 
       {/* Overview Stats Bar */}
-      <View style={[styles.statsBar, isDark && styles.statsBarDark]}>
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, isDark && styles.statNumberDark]}>{metrics.total}</Text>
-          <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>Total Orders</Text>
+      <StatsBox solid style={{ marginHorizontal: 16, marginTop: 12 }}>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{metrics.total}</Text>
+          <Text style={statStyles.label}>Total Orders</Text>
         </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, { color: '#0284C7' }]}>{metrics.active}</Text>
-          <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>Active</Text>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{metrics.active}</Text>
+          <Text style={statStyles.label}>Active</Text>
         </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, { color: '#16A34A' }]}>{metrics.delivered}</Text>
-          <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>Delivered</Text>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{metrics.delivered}</Text>
+          <Text style={statStyles.label}>Delivered</Text>
         </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text style={[styles.statNumber, isDark && styles.statNumberDark]}>
+        <View style={statStyles.column}>
+          <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>
             Rs. {(metrics.totalSpent / 1000).toFixed(0)}k
           </Text>
-          <Text style={[styles.statLabel, isDark && styles.statLabelDark]}>Total Spent</Text>
+          <Text style={statStyles.label}>Total Spent</Text>
         </View>
-      </View>
+      </StatsBox>
 
       {/* Filter Tabs */}
       <View style={styles.tabsContainer}>
@@ -522,7 +529,7 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
               </Text>
               <TouchableOpacity
                 style={styles.browseButton}
-                onPress={onBrowse ?? (() => router.navigate('/(farmer)/suppliers'))}
+                onPress={browseProducts}
               >
                 <Feather name="shopping-bag" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                 <Text style={styles.browseButtonText}>Browse Marketplace</Text>
@@ -530,6 +537,16 @@ function OrderList({ farmerId, signingIn, onBrowse }: {
             </View>
           }
         />
+      )}
+      {detailId && (
+        <AppModal visible animationType="slide" onRequestClose={closeDetail}>
+          <FarmerSupplyOrderDetail
+            id={detailId}
+            onClose={closeDetail}
+            onBrowse={browseProducts}
+            beforeNavigate={closeDetail}
+          />
+        </AppModal>
       )}
     </SafeAreaView>
   );
@@ -542,47 +559,6 @@ const styles = StyleSheet.create({
   },
   safeAreaDark: {
     backgroundColor: '#0E1710',
-  },
-  statsBar: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    marginHorizontal: 16,
-    marginTop: 12,
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: '#E2E5DF',
-    alignItems: 'center',
-  },
-  statsBarDark: {
-    backgroundColor: '#162219',
-    borderColor: '#24382A',
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#1C3723',
-  },
-  statNumberDark: {
-    color: '#E8F5E9',
-  },
-  statLabel: {
-    fontSize: 10,
-    color: '#666',
-    marginTop: 2,
-  },
-  statLabelDark: {
-    color: '#9CB3A0',
-  },
-  statDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: '#EAE7E0',
   },
   tabsContainer: {
     marginTop: 10,

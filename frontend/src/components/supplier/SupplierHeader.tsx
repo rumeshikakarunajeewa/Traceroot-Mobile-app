@@ -1,3 +1,4 @@
+import { NotificationBadge } from '../NotificationBadge';
 import { Feather } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -12,12 +13,14 @@ import { useDarkMode } from '../../store/uiStore';
 
 interface SupplierHeaderProps {
   profile: SupplierProfile;
+  onProfilePress: () => void;
   onStorePress?: () => void;
   onNotificationPress?: () => void;
 }
 
 export const SupplierHeader: React.FC<SupplierHeaderProps> = ({
   profile,
+  onProfilePress,
   onStorePress,
   onNotificationPress,
 }) => {
@@ -25,15 +28,13 @@ export const SupplierHeader: React.FC<SupplierHeaderProps> = ({
 
   return (
     <View style={styles.container}>
-      <TouchableOpacity
-        activeOpacity={onStorePress ? 0.75 : 1}
-        onPress={onStorePress}
-        style={styles.leftContainer}
-        disabled={!onStorePress}
-        accessibilityRole="button"
-        accessibilityLabel="Supplier Store"
-      >
-        <View style={styles.avatarBorder}>
+      <View style={styles.leftContainer}>
+        <TouchableOpacity
+          style={styles.avatarBorder}
+          onPress={onProfilePress}
+          accessibilityRole="button"
+          accessibilityLabel="Open supplier profile"
+        >
           {profile.avatarUrl ? (
             <Image source={{ uri: profile.avatarUrl }} style={styles.avatarImage} />
           ) : (
@@ -43,17 +44,24 @@ export const SupplierHeader: React.FC<SupplierHeaderProps> = ({
               </Text>
             </View>
           )}
-        </View>
+        </TouchableOpacity>
 
-        <View style={styles.greetingContainer}>
+        <TouchableOpacity
+          style={styles.greetingContainer}
+          activeOpacity={0.75}
+          onPress={onStorePress}
+          disabled={!onStorePress}
+          accessibilityRole="button"
+          accessibilityLabel="Supplier Store"
+        >
           <Text style={[styles.welcomeSubtitle, isDark && styles.welcomeSubtitleDark]}>
             Welcome back! 🍃
           </Text>
           <Text numberOfLines={1} style={[styles.userName, isDark && styles.userNameDark]}>
             {profile.name}
           </Text>
-        </View>
-      </TouchableOpacity>
+        </TouchableOpacity>
+      </View>
 
       <TouchableOpacity
         activeOpacity={0.8}
@@ -65,7 +73,7 @@ export const SupplierHeader: React.FC<SupplierHeaderProps> = ({
       >
         <Feather name="bell" size={16} color={isDark ? '#E5EFE7' : '#203E26'} />
         {Boolean(profile.unreadNotificationsCount) && (
-          <View style={styles.notificationDot} />
+          <NotificationBadge count={profile.unreadNotificationsCount ?? 0} />
         )}
       </TouchableOpacity>
     </View>

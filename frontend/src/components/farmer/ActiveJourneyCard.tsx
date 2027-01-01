@@ -56,7 +56,7 @@ export const ActiveJourneyCard: React.FC<ActiveJourneyCardProps> = ({
     }, staggerDelay);
 
     return () => clearTimeout(timer);
-  }, [index]);
+  }, [entranceFade, entranceSlideX, index]);
 
   // Animate progress line on mount
   useEffect(() => {
@@ -66,7 +66,7 @@ export const ActiveJourneyCard: React.FC<ActiveJourneyCardProps> = ({
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
-  }, [crop.growthPercentage]);
+  }, [crop.growthPercentage, progressAnim]);
 
   const handlePressIn = () => {
     Animated.spring(cardScale, {
@@ -97,14 +97,7 @@ export const ActiveJourneyCard: React.FC<ActiveJourneyCardProps> = ({
 
   // Construct subtitle from real crop data
   const envText = crop.environmentType || 'Open field';
-  const computedDays = (() => {
-    if (typeof crop.daysCount === 'number' && crop.daysCount > 0) return crop.daysCount;
-    if (crop.startDate) {
-      const diff = Math.floor((Date.now() - new Date(crop.startDate).getTime()) / 86400000);
-      return diff >= 0 ? diff + 1 : 1;
-    }
-    return 1;
-  })();
+  const computedDays = Math.max(1, crop.daysCount || 1);
   const dayText = `Day ${computedDays}`;
   const sinceText = crop.startDate ? `since ${crop.startDate}` : '';
   const subTitle = sinceText ? `${envText} · ${dayText} · ${sinceText}` : `${envText} · ${dayText}`;

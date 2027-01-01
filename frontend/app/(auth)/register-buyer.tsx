@@ -105,7 +105,7 @@ export default function RegisterBuyerScreen() {
         }),
       ]),
     ]).start();
-  }, []);
+  }, [buttonFade, buttonSlide, fieldsFade, fieldsSlide, headerFade, headerSlide]);
 
   const fieldsList: (keyof BuyerFormState)[] = [
     'companyName',
@@ -349,6 +349,7 @@ export default function RegisterBuyerScreen() {
             <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
               <TouchableOpacity
                 style={styles.saveButton}
+                disabled={isSubmitting}
                 activeOpacity={0.9}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
@@ -361,6 +362,7 @@ export default function RegisterBuyerScreen() {
             <TouchableOpacity
               style={styles.skipButton}
               activeOpacity={0.6}
+              disabled={isSubmitting}
               onPress={handleSkip}
             >
               <Text style={styles.skipButtonText}>Skip for now</Text>

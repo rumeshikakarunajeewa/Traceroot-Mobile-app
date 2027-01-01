@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -49,47 +50,43 @@ export const SupplierHeroBanner: React.FC<SupplierHeroBannerProps> = ({ stats })
           </View>
 
           {/* Translucent Glassmorphic Stats Bar */}
-          <View style={styles.glassStatsCard}>
+          <StatsBox style={{ marginTop: 8 }}>
             {/* 1. Products */}
-            <View style={styles.statColumn}>
+            <View style={statStyles.column}>
               <MaterialCommunityIcons
                 name="package-variant-closed"
                 size={18}
-                color="rgba(255, 255, 255, 0.85)"
-                style={styles.statIcon}
+                color="#D9E8CAD1"
+
               />
-              <Text style={styles.statValue}>{stats.productsCount}</Text>
-              <Text style={styles.statLabel}>{t('dashboardProducts')}</Text>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.productsCount}</Text>
+              <Text style={statStyles.label}>{t('dashboardProducts')}</Text>
             </View>
 
-            <View style={styles.statDivider} />
-
             {/* 2. Pending Orders */}
-            <View style={styles.statColumn}>
+            <View style={statStyles.column}>
               <MaterialCommunityIcons
                 name="basket-outline"
                 size={18}
-                color="rgba(255, 255, 255, 0.85)"
-                style={styles.statIcon}
+                color="#D9E8CAD1"
+
               />
-              <Text style={styles.statValue}>{stats.pendingOrdersCount}</Text>
-              <Text style={styles.statLabel}>{t('dashboardPendingOrders')}</Text>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.pendingOrdersCount}</Text>
+              <Text style={statStyles.label}>{t('dashboardPendingOrders')}</Text>
             </View>
 
-            <View style={styles.statDivider} />
-
             {/* 3. Active Farmers */}
-            <View style={styles.statColumn}>
+            <View style={statStyles.column}>
               <MaterialCommunityIcons
                 name="account-cowboy-hat-outline"
                 size={18}
-                color="rgba(255, 255, 255, 0.85)"
-                style={styles.statIcon}
+                color="#D9E8CAD1"
+
               />
-              <Text style={styles.statValue}>{stats.activeFarmersCount}</Text>
-              <Text style={styles.statLabel}>{t('dashboardActiveFarmers')}</Text>
+              <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.activeFarmersCount}</Text>
+              <Text style={statStyles.label}>{t('dashboardActiveFarmers')}</Text>
             </View>
-          </View>
+          </StatsBox>
         </LinearGradient>
       </ImageBackground>
     </View>
@@ -153,43 +150,5 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     fontWeight: '400',
     color: '#DEC98B', // Warm soft golden wheat tone matching Figma
-  },
-  glassStatsCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: 20,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    marginTop: 8,
-  },
-  statColumn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statIcon: {
-    marginBottom: 3,
-  },
-  statValue: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-  },
-  statLabel: {
-    fontSize: 10.5,
-    color: 'rgba(255, 255, 255, 0.82)',
-    fontWeight: '500',
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  statDivider: {
-    width: 1,
-    height: 32,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
 });

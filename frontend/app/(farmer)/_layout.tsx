@@ -59,6 +59,8 @@ export default function FarmerLayout() {
       <Tabs.Screen name="harvests/new" />
       <Tabs.Screen name="harvests/[id]" />
       <Tabs.Screen name="harvests/[id]/stage" />
+      <Tabs.Screen name="buyers/[id]" options={{ href: null }} />
+      <Tabs.Screen name="orders/[id]" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen name="contracts" />
       <Tabs.Screen name="suppliers" options={{ href: null }} />
@@ -70,7 +72,7 @@ export default function FarmerLayout() {
         }}
       />
       <Tabs.Screen
-        name="buyers"
+        name="buyers/index"
         options={{
           href: null,
         }}

@@ -6,7 +6,7 @@ import { AppModal as Modal } from '@/components/ui/Popup';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -35,13 +35,6 @@ import {
   getCurrentGpsLocation,
   resolveDistrictInfo,
 } from '../../../src/services/location.service';
-import {
-  ratingsService,
-  formatRatingScore,
-  UserRatingItem,
-} from '../../../src/services/ratings.service';
-
-
 const GREENHOUSE_BG = require('../../../assets/images/supplier_profile_greenhouse.jpg');
 
 export default function SupplierProfileScreen() {
@@ -92,37 +85,6 @@ export default function SupplierProfileScreen() {
     }
   };
 
-  const [reviews, setReviews] = useState<UserRatingItem[]>([]);
-  const [liveRating, setLiveRating] = useState<number>(profile.rating ?? 0);
-
-  const loadRatings = useCallback(async () => {
-    if (!profile.id) return;
-    const summary = await ratingsService.getUserRatingSummary(profile.id);
-    setReviews(summary.reviews);
-    setLiveRating(summary.totalRatings > 0 ? summary.averageRating : profile.rating ?? 0);
-  }, [profile.id, profile.rating]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => {
-      if (active) {
-        void loadRatings();
-      }
-    });
-    if (!profile.id) {
-      return () => {
-        active = false;
-      };
-    }
-    const unsub = ratingsService.subscribeToUserRatings(profile.id, () => {
-      void loadRatings();
-      void loadSupplierProfile(true);
-    });
-    return () => {
-      active = false;
-      unsub();
-    };
-  }, [profile.id, loadRatings]);
 
   // Edit Modal State
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
@@ -485,7 +447,6 @@ export default function SupplierProfileScreen() {
         stats={[
           { icon: 'package-variant-closed', label: t('products'), value: profile.productsCount },
           { icon: 'account-group-outline', label: t('farmers'), value: profile.farmersCount },
-          { icon: 'star-outline', label: t('rating'), value: formatRatingScore(reviews.length > 0 ? liveRating : profile.rating) },
         ]}
         details={[
           { icon: 'phone-outline', label: t('phone'), value: profile.phone },
@@ -590,52 +551,6 @@ export default function SupplierProfileScreen() {
               {profile.farmersCount}
             </Text>
           </View>
-        </View>
-        <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
-          <Text
-            style={[
-              styles.settingsSectionTitle,
-              isDark && styles.settingsSectionTitleDark,
-              { marginBottom: 10 },
-            ]}
-          >
-            Farmer Ratings & Reviews ({reviews.length})
-          </Text>
-          {reviews.length === 0 ? (
-            <Text style={[styles.settingSubtitle, isDark && styles.settingSubtitleDark]}>
-              No reviews yet.
-            </Text>
-          ) : (
-            reviews.map((rev, idx) => (
-              <React.Fragment key={rev.id}>
-                {idx > 0 && (
-                  <View style={[styles.detailsDivider, isDark && styles.detailsDividerDark]} />
-                )}
-                <View style={{ paddingVertical: 8 }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: 4,
-                    }}
-                  >
-                    <Text style={[styles.detailsValue, isDark && styles.detailsValueDark]}>
-                      {rev.reviewerName} ({rev.reviewerRole})
-                    </Text>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#D97706' }}>
-                      ★ {rev.rating.toFixed(1)}
-                    </Text>
-                  </View>
-                  {rev.reviewText ? (
-                    <Text style={[styles.settingSubtitle, isDark && styles.settingSubtitleDark]}>
-                      {rev.reviewText}
-                    </Text>
-                  ) : null}
-                </View>
-              </React.Fragment>
-            ))
-          )}
         </View>
         <View style={[styles.detailsCard, isDark && styles.detailsCardDark]}>
           <Text style={[styles.settingsSectionTitle, isDark && styles.settingsSectionTitleDark]}>

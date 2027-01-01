@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import React from 'react';
 import { View, Text, StyleSheet, ImageBackground, Dimensions } from 'react-native';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
@@ -41,29 +42,25 @@ export default function OrderSummaryCard({ stats }: { stats: OrderSummaryStats }
         </View>
 
         {/* 3-column statistics panel with rounded blur pill */}
-        <View style={styles.statsPanel}>
-          <View style={styles.statItem}>
-            <Feather name="file-text" size={16} color="#FFFFFF" style={styles.statIcon} />
-            <Text style={styles.statValue}>{stats.total}</Text>
-            <Text style={styles.statLabel}>Total Orders</Text>
+        <StatsBox>
+          <View style={statStyles.column}>
+            <Feather name="file-text" size={16} color="#D9E8CAD1" />
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.total}</Text>
+            <Text style={statStyles.label}>Total Orders</Text>
           </View>
 
-          <View style={styles.separator} />
-
-          <View style={styles.statItem}>
-            <Feather name="bell" size={16} color="#FFFFFF" style={styles.statIcon} />
-            <Text style={styles.statValue}>{stats.newCount}</Text>
-            <Text style={styles.statLabel}>New</Text>
+          <View style={statStyles.column}>
+            <Feather name="bell" size={16} color="#D9E8CAD1" />
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.newCount}</Text>
+            <Text style={statStyles.label}>New</Text>
           </View>
 
-          <View style={styles.separator} />
-
-          <View style={styles.statItem}>
-            <MaterialCommunityIcons name="basket-check-outline" size={18} color="#FFFFFF" style={styles.statIcon} />
-            <Text style={styles.statValue}>{stats.delivered}</Text>
-            <Text style={styles.statLabel}>Delivered</Text>
+          <View style={statStyles.column}>
+            <MaterialCommunityIcons name="basket-check-outline" size={18} color="#D9E8CAD1" />
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.delivered}</Text>
+            <Text style={statStyles.label}>Delivered</Text>
           </View>
-        </View>
+        </StatsBox>
       </View>
     </ImageBackground>
   );
@@ -125,41 +122,5 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 18,
     fontWeight: '700',
-  },
-  statsPanel: {
-    flexDirection: 'row',
-    backgroundColor: 'rgba(28, 54, 34, 0.70)',
-    borderRadius: 18,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statIcon: {
-    marginBottom: 4,
-    opacity: 0.95,
-  },
-  statValue: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  statLabel: {
-    color: '#D2E3D4',
-    fontSize: 11,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  separator: {
-    width: 1,
-    height: 34,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
 });

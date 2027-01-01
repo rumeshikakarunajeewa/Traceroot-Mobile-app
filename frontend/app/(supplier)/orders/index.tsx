@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -73,18 +74,6 @@ function SupplierOrdersList() {
   const newCount = orders.filter((o) => o.status === 'New').length;
   const packingCount = orders.filter((o) => o.status === 'Packing').length;
   const completedCount = orders.filter((o) => o.status === 'Completed').length;
-
-  const totalEarned = useMemo(() => {
-    return orders
-      .filter((o) => o.status === 'Completed')
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-  }, [orders]);
-
-  const formattedEarned = useMemo(() => {
-    if (totalEarned >= 1000000) return `${(totalEarned / 1000000).toFixed(1)}M`;
-    if (totalEarned >= 1000) return `${(totalEarned / 1000).toFixed(1)}k`;
-    return totalEarned.toLocaleString();
-  }, [totalEarned]);
 
   // Filtered orders list
   const filteredOrders = useMemo(() => {
@@ -225,7 +214,7 @@ function SupplierOrdersList() {
           />
         }
       >
-        {/* 1. Header Bar: Brown Basket Icon, Title with Highlight, Chat Button */}
+        {/* 1. Header Bar: Brown Basket Icon, Title, Chat Button */}
         <View style={styles.headerRow}>
           {/* Earthy Warm Brown Basket Badge */}
           <View style={styles.basketIconBadge}>
@@ -252,21 +241,14 @@ function SupplierOrdersList() {
               >
                 {t('farmerRequestsHeadingFarmer')}{' '}
               </Text>
-              <View
+              <Text
                 style={[
-                  styles.headingHighlight,
-                  isDark && styles.headingHighlightDark,
+                  styles.headingRequestsText,
+                  isDark && styles.headingRequestsTextDark,
                 ]}
               >
-                <Text
-                  style={[
-                    styles.headingRequestsText,
-                    isDark && styles.headingRequestsTextDark,
-                  ]}
-                >
-                  {t('farmerRequestsHeadingRequests')}
-                </Text>
-              </View>
+                {t('farmerRequestsHeadingRequests')}
+              </Text>
             </View>
           </View>
 
@@ -320,47 +302,32 @@ function SupplierOrdersList() {
             </Text>
 
             {/* Glassmorphism Metrics Bar */}
-            <View style={styles.glassMetricsBar}>
+            <StatsBox>
               {/* Metric 1: New */}
-              <View style={styles.metricColumn}>
+              <View style={statStyles.column}>
                 <MaterialCommunityIcons
                   name="bell-outline"
                   size={16}
-                  color="#A7CFA9"
-                  style={styles.metricIcon}
+                  color="#D9E8CAD1"
+
                 />
-                <Text style={styles.metricValue}>{newCount}</Text>
-                <Text style={styles.metricLabel}>{t('metricNew')}</Text>
+                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{newCount}</Text>
+                <Text style={statStyles.label}>{t('metricNew')}</Text>
               </View>
 
-              <View style={styles.metricDivider} />
-
               {/* Metric 2: Packing */}
-              <View style={styles.metricColumn}>
+              <View style={statStyles.column}>
                 <MaterialCommunityIcons
                   name="basket-outline"
                   size={16}
-                  color="#A7CFA9"
-                  style={styles.metricIcon}
+                  color="#D9E8CAD1"
+
                 />
-                <Text style={styles.metricValue}>{packingCount}</Text>
-                <Text style={styles.metricLabel}>{t('metricPacking')}</Text>
+                <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{packingCount}</Text>
+                <Text style={statStyles.label}>{t('metricPacking')}</Text>
               </View>
 
-              <View style={styles.metricDivider} />
-
-              {/* Metric 3: LKR earned */}
-              <View style={styles.metricColumn}>
-                <MaterialCommunityIcons
-                  name="shield-outline"
-                  size={16}
-                  color="#A7CFA9"
-                  style={styles.metricIcon}
-                />
-                <Text style={styles.metricValue}>{formattedEarned}</Text>
-                <Text style={styles.metricLabel}>{t('metricLkrEarned')}</Text>
-              </View>
-            </View>
+            </StatsBox>
           </View>
         </View>
 
@@ -394,7 +361,12 @@ function SupplierOrdersList() {
         </View>
 
         {/* 4. Filter Chips Row */}
-        <View style={styles.filterTabsRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterTabsRow}
+          style={styles.filterTabsScroll}
+        >
           {/* Tab: All */}
           <TouchableOpacity
             activeOpacity={0.8}
@@ -537,7 +509,7 @@ function SupplierOrdersList() {
               </Text>
             </Text>
           </TouchableOpacity>
-        </View>
+        </ScrollView>
 
         {/* 5. Farmer Request Cards List */}
         <View style={styles.cardsContainer}>
@@ -739,22 +711,26 @@ function SupplierOrdersList() {
                     </Text>
 
                     <View style={styles.summaryRight}>
-                      <Text
-                        style={[
-                          styles.totalCurrencyText,
-                          isDark && styles.totalCurrencyTextDark,
-                        ]}
-                      >
-                        LKR{' '}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.totalAmountText,
-                          isDark && styles.totalAmountTextDark,
-                        ]}
-                      >
-                        {order.totalAmount.toLocaleString()}
-                      </Text>
+                      {!isCompleted && (
+                        <>
+                          <Text
+                            style={[
+                              styles.totalCurrencyText,
+                              isDark && styles.totalCurrencyTextDark,
+                            ]}
+                          >
+                            LKR{' '}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.totalAmountText,
+                              isDark && styles.totalAmountTextDark,
+                            ]}
+                          >
+                            {order.totalAmount.toLocaleString()}
+                          </Text>
+                        </>
+                      )}
                       <MaterialCommunityIcons
                         name={isExpanded ? 'chevron-up' : 'chevron-down'}
                         size={20}
@@ -1166,15 +1142,6 @@ const styles = StyleSheet.create({
   headingFarmerTextDark: {
     color: '#F0F5F1',
   },
-  headingHighlight: {
-    backgroundColor: '#D7E5D4',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
-  },
-  headingHighlightDark: {
-    backgroundColor: '#26442C',
-  },
   headingRequestsText: {
     fontSize: 26,
     fontWeight: '700',
@@ -1261,41 +1228,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     color: '#F3E4B8', // Warm golden cream italic
   },
-  glassMetricsBar: {
-    backgroundColor: 'rgba(20, 38, 24, 0.72)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    borderRadius: 18,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  metricColumn: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  metricIcon: {
-    marginBottom: 2,
-  },
-  metricValue: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: serifFont,
-  },
-  metricLabel: {
-    fontSize: 10.5,
-    color: 'rgba(255, 255, 255, 0.78)',
-    fontWeight: '500',
-    marginTop: 1,
-  },
-  metricDivider: {
-    width: 1,
-    height: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
-  },
 
   /* SEARCH BAR */
   searchBar: {
@@ -1332,10 +1264,13 @@ const styles = StyleSheet.create({
   },
 
   /* FILTER TABS ROW */
+  filterTabsScroll: {
+    marginBottom: 16,
+  },
   filterTabsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 16,
+    paddingRight: 16,
   },
   filterTab: {
     paddingVertical: 8,

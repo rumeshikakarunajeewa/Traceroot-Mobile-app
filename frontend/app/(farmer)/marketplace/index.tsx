@@ -1,3 +1,4 @@
+import { StatsBox, statStyles } from '@/components/StatsBox';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -94,6 +95,7 @@ export default function FarmerMarketplaceScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<ListingFilter>('all');
   const [busyListingId, setBusyListingId] = useState<string | null>(null);
+  const [requestedAgreementsVisible, setRequestedAgreementsVisible] = useState(false);
 
   // Form state
   const [formVisible, setFormVisible] = useState(false);
@@ -188,7 +190,6 @@ export default function FarmerMarketplaceScreen() {
     return {
       live: live.length,
       paused: listings.length - live.length,
-      stockValue: live.reduce((sum, l) => sum + l.pricePerUnit * l.availableQty, 0),
     };
   }, [listings]);
 
@@ -566,47 +567,62 @@ export default function FarmerMarketplaceScreen() {
                 agreements so you don&apos;t offer the same stock for sale twice.
               </Text>
             </View>
+            <TouchableOpacity
+              style={[styles.requestedAgreementsHeader, isDark && styles.requestedAgreementsHeaderDark]}
+              onPress={() => setRequestedAgreementsVisible((visible) => !visible)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: requestedAgreementsVisible }}
+            >
+              <View style={styles.requestedAgreementsCopy}>
+                <Text style={[styles.requestedAgreementsTitle, isDark && styles.textDark]}>
+                  Requested agreements
+                </Text>
+                <Text style={[styles.requestedAgreementsSubtitle, isDark && styles.mutedDark]}>
+                  Review and respond to buyers&apos; requests.
+                </Text>
+              </View>
+              {pendingAgreements > 0 ? (
+                <View style={styles.requestedAgreementsBadge}>
+                  <Text style={styles.requestedAgreementsBadgeText}>{pendingAgreements}</Text>
+                </View>
+              ) : null}
+              <Feather
+                name={requestedAgreementsVisible ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={isDark ? '#98B39B' : '#526B56'}
+              />
+            </TouchableOpacity>
+            {requestedAgreementsVisible ? (
+              <AgreementsList
+                role="farmer"
+                agreements={agreementsState.agreements}
+                isLoading={agreementsState.isLoading}
+                error={agreementsState.error}
+                busyId={agreementsState.busyId}
+                isDark={isDark}
+                onRetry={() => void agreementsState.reload()}
+                onAction={agreementsState.handleAction}
+              />
+            ) : null}
             <TouchableOpacity style={styles.publishBtn} onPress={() => openCreateForm()}>
               <Text style={styles.publishBtnText}>Add crop to long-term agreements</Text>
             </TouchableOpacity>
             {loadError ? <Text style={styles.error}>{loadError}</Text> : null}
             {listings.map(renderListing)}
-            <AgreementsList
-              role="farmer"
-              agreements={agreementsState.agreements}
-              isLoading={agreementsState.isLoading}
-              error={agreementsState.error}
-              busyId={agreementsState.busyId}
-              isDark={isDark}
-              onRetry={() => void agreementsState.reload()}
-              onAction={agreementsState.handleAction}
-            />
           </>
         ) : (
         <>
         {/* Summary */}
-        <View style={[styles.summary, isDark && styles.cardDark]}>
-          <View style={styles.summaryItem}>
-            <Text style={[styles.summaryValue, isDark && styles.textDark]}>{stats.live}</Text>
-            <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Live</Text>
+        <StatsBox solid style={{ marginTop: 6, marginBottom: 14 }}>
+          <View style={statStyles.column}>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.live}</Text>
+            <Text style={statStyles.label}>Live</Text>
           </View>
-          <View style={[styles.summaryDivider, isDark && styles.summaryDividerDark]} />
-          <View style={styles.summaryItem}>
-            <Text style={[styles.summaryValue, isDark && styles.textDark]}>{stats.paused}</Text>
-            <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Paused / sold out</Text>
+          <View style={statStyles.column}>
+            <Text style={statStyles.value} numberOfLines={1} adjustsFontSizeToFit>{stats.paused}</Text>
+            <Text style={statStyles.label}>Paused / sold out</Text>
           </View>
-          <View style={[styles.summaryDivider, isDark && styles.summaryDividerDark]} />
-          <View style={[styles.summaryItem, { flex: 1.4 }]}>
-            <Text
-              style={[styles.summaryValue, styles.summaryAccent, isDark && styles.accentDark]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              LKR {formatNumber(Math.round(stats.stockValue))}
-            </Text>
-            <Text style={[styles.summaryLabel, isDark && styles.mutedDark]}>Live stock value</Text>
-          </View>
-        </View>
+        </StatsBox>
 
         <TouchableOpacity style={styles.publishBtn} onPress={() => openCreateForm()} activeOpacity={0.88}>
           <MaterialCommunityIcons name="storefront-outline" size={20} color="#FFFFFF" />
@@ -965,25 +981,32 @@ const styles = StyleSheet.create({
   segmentBadgeText: { color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' },
   agreementIntro: { marginTop: 4, marginBottom: 14 },
 
-  summary: {
+  requestedAgreementsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#ECE7DC',
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    marginTop: 6,
+    justifyContent: 'space-between',
+    marginTop: 22,
     marginBottom: 14,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E4DED1',
   },
-  summaryItem: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
-  summaryValue: { fontSize: 18, fontWeight: '800', color: '#1C3723' },
-  summaryAccent: { color: '#1E462C', fontSize: 15 },
-  summaryLabel: { fontSize: 10.5, color: '#6B7E6F', marginTop: 2, fontWeight: '600', textAlign: 'center' },
-  summaryDivider: { width: 1, height: 28, backgroundColor: '#ECE7DC' },
-  summaryDividerDark: { backgroundColor: '#253B2A' },
-
+  requestedAgreementsHeaderDark: { backgroundColor: '#17261B', borderColor: '#2A402F' },
+  requestedAgreementsCopy: { flex: 1 },
+  requestedAgreementsTitle: { color: '#1C3723', fontSize: 17, fontWeight: '700' },
+  requestedAgreementsSubtitle: { color: '#6B7E6F', fontSize: 12, marginTop: 3 },
+  requestedAgreementsBadge: {
+    minWidth: 24,
+    height: 24,
+    paddingHorizontal: 7,
+    borderRadius: 12,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  requestedAgreementsBadgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
 
   publishBtn: {
     flexDirection: 'row',

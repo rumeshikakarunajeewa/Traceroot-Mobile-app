@@ -45,7 +45,7 @@ export default function OnboardingStep3Screen() {
         })
       ])
     ).start();
-  }, []);
+  }, [fadeAnim, floatAnim, slideAnim]);
 
   const handleNext = () => {
     // TODO: Route to step 4 when created, for now go to register

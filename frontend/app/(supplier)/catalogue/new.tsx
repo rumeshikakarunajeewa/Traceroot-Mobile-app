@@ -367,7 +367,7 @@ export default function SupplierNewProductScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {/* Header: Back Button, Title with highlight, Progress pill */}
+            {/* Header: Back Button, Title, Progress pill */}
             <View style={styles.headerRow}>
               {/* Circular Back Button */}
               <TouchableOpacity
@@ -416,21 +416,14 @@ export default function SupplierNewProductScreen() {
                   >
                     {t('addProductTitleAdd')}{' '}
                   </Text>
-                  <View
+                  <Text
                     style={[
-                      styles.headingHighlight,
-                      isDark && styles.headingHighlightDark,
+                      styles.headingProductText,
+                      isDark && styles.headingProductTextDark,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.headingProductText,
-                        isDark && styles.headingProductTextDark,
-                      ]}
-                    >
-                      {t('addProductTitleProduct')}
-                    </Text>
-                  </View>
+                    {t('addProductTitleProduct')}
+                  </Text>
                 </View>
               </View>
 
@@ -992,15 +985,6 @@ const styles = StyleSheet.create({
   },
   headingAddTextDark: {
     color: '#F0F5F1',
-  },
-  headingHighlight: {
-    backgroundColor: '#D7E5D4',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
-  },
-  headingHighlightDark: {
-    backgroundColor: '#26442C',
   },
   headingProductText: {
     fontSize: 26,

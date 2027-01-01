@@ -45,7 +45,7 @@ export default function OnboardingStep4Screen() {
         })
       ])
     ).start();
-  }, []);
+  }, [fadeAnim, floatAnim, slideAnim]);
 
   const handleNext = () => {
     // Final step goes to registration

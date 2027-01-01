@@ -40,7 +40,6 @@ export default function StageDetailsScreen() {
 
   const {
     fields,
-    getFieldById,
     records,
     customActivities,
     activityApplicabilities,
@@ -62,7 +61,7 @@ export default function StageDetailsScreen() {
       syncFarmerRecords(crop.id).catch(() => {});
       syncStageAndActivityMetadata().catch(() => {});
     }
-  }, [crop?.id]);
+  }, [crop?.id, syncFarmerRecords, syncStageAndActivityMetadata]);
 
   // Determine initial active viewing stage number (1..5)
   const initialStageNum = useMemo(() => {

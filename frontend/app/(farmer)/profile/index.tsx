@@ -1,6 +1,6 @@
 import { ProfileOverview } from '@/components/ProfileOverview';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -24,20 +24,11 @@ import { FarmerEditProfileModal, FarmerProfileEditData } from '../../../src/comp
 import { uploadAvatar } from '../../../src/services/storage.service';
 import { getCurrentGpsLocation } from '../../../src/services/location.service';
 import { supabase } from '../../../src/lib/supabase';
-import {
-  ratingsService,
-  formatRatingScore,
-  UserRatingItem,
-} from '../../../src/services/ratings.service';
-
-
 export default function FarmerProfileScreen() {
   const { profile, settings, isRefreshing, refresh, updateProfile, updateSettings } = useFarmerProfile();
   const { fields: crops } = useCropsStore();
   const [darkMode, setDarkMode] = useDarkMode();
 
-  const [reviews, setReviews] = useState<UserRatingItem[]>([]);
-  const [liveRating, setLiveRating] = useState<number>(profile.rating ?? 0);
   const [isLocating, setIsLocating] = useState(false);
 
   const handleUpdateGpsLocation = async () => {
@@ -85,34 +76,6 @@ export default function FarmerProfileScreen() {
     }
   };
 
-  const loadRatings = useCallback(async () => {
-    if (!profile.id) return;
-    const summary = await ratingsService.getUserRatingSummary(profile.id);
-    setReviews(summary.reviews);
-    setLiveRating(summary.totalRatings > 0 ? summary.averageRating : profile.rating ?? 0);
-  }, [profile.id, profile.rating]);
-
-  useEffect(() => {
-    let active = true;
-    Promise.resolve().then(() => {
-      if (active) {
-        void loadRatings();
-      }
-    });
-    if (!profile.id) {
-      return () => {
-        active = false;
-      };
-    }
-    const unsub = ratingsService.subscribeToUserRatings(profile.id, () => {
-      void loadRatings();
-      void refresh();
-    });
-    return () => {
-      active = false;
-      unsub();
-    };
-  }, [profile.id, loadRatings, refresh]);
 
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
@@ -260,7 +223,6 @@ export default function FarmerProfileScreen() {
         stats={[
           { icon: 'sprout', label: 'Crops', value: crops.length || profile.cropsCount },
           { icon: 'basket', label: 'Orders', value: profile.ordersCount },
-          { icon: 'star-outline', label: 'Rating', value: formatRatingScore(reviews.length > 0 ? liveRating : profile.rating) },
         ]}
         details={[
           { icon: 'phone-outline', label: 'Phone', value: profile.phone },
@@ -369,40 +331,6 @@ export default function FarmerProfileScreen() {
                 </View>
                 <Feather name="chevron-right" size={18} color={darkMode ? '#7E9E84' : '#7E9382'} />
               </TouchableOpacity>
-            ))
-          )}
-        </View>
-        <View style={[styles.infoCard, darkMode && styles.infoCardDark]}>
-          <Text style={[styles.tabSectionTitle, darkMode && styles.tabSectionTitleDark]}>
-            Partner Ratings & Reviews ({reviews.length})
-          </Text>
-          {reviews.length === 0 ? (
-            <Text style={[styles.emptyTabText, darkMode && styles.emptyTabTextDark]}>
-              No reviews yet.
-            </Text>
-          ) : (
-            reviews.map((rev, idx) => (
-              <React.Fragment key={rev.id}>
-                {idx > 0 && (
-                  <View style={[styles.infoRowDivider, darkMode && styles.infoRowDividerDark]} />
-                )}
-                <View style={styles.reviewItem}>
-                  <View style={styles.reviewHeader}>
-                    <Text style={[styles.reviewerName, darkMode && styles.reviewerNameDark]}>
-                      {rev.reviewerName} ({rev.reviewerRole})
-                    </Text>
-                    <Text style={styles.reviewRating}>⭐ {rev.rating.toFixed(1)}</Text>
-                  </View>
-                  {rev.reviewText ? (
-                    <Text style={[styles.reviewBody, darkMode && styles.reviewBodyDark]}>
-                      {rev.reviewText}
-                    </Text>
-                  ) : null}
-                  <Text style={[styles.reviewDate, darkMode && styles.reviewDateDark]}>
-                    {new Date(rev.updatedAt || rev.createdAt).toLocaleDateString()}
-                  </Text>
-                </View>
-              </React.Fragment>
             ))
           )}
         </View>

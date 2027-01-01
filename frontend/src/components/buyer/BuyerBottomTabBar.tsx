@@ -8,6 +8,14 @@ import { useDarkMode } from '../../store/uiStore';
 import { useAuth } from '../../store/authStore';
 import { messagesService } from '../../services/messages.service';
 
+const BAR_HEIGHT = 72;
+
+export function useBuyerTabBarLayout() {
+  const { bottom } = useSafeAreaInsets();
+  const bottomMargin = Platform.OS === 'ios' ? Math.max(bottom, 16) : 20;
+  return { bottomMargin, totalHeight: BAR_HEIGHT + bottomMargin };
+}
+
 export interface BuyerBottomTabBarProps {
   state?: any;
   navigation?: any;
@@ -80,8 +88,7 @@ export const BuyerBottomTabBar: React.FC<BuyerBottomTabBarProps> = ({
   const [isDark] = useDarkMode();
   const { user } = useAuth();
   const [unreadCount, setUnreadCount] = useState(0);
-  const insets = useSafeAreaInsets();
-  const bottomMargin = Platform.OS === 'ios' ? Math.max(insets.bottom, 16) : 20;
+  const { bottomMargin } = useBuyerTabBarLayout();
 
   useEffect(() => {
     const uid = user?.id;
@@ -289,7 +296,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     width: '92%',
     maxWidth: 420,
-    height: 72,
+    height: BAR_HEIGHT,
     backgroundColor: '#1D3724', // Deep hunter/forest green matching the uploaded image
     borderRadius: 36, // Fully rounded floating pill / capsule
     alignItems: 'center',

@@ -117,7 +117,7 @@ export default function SupplierCatalogueScreen() {
           />
         }
       >
-        {/* 1. Header Back Pill Button & Quick Add Product Pill */}
+        {/* 1. Header Back Pill Button */}
         <View style={styles.headerRow}>
           <TouchableOpacity
             activeOpacity={0.8}
@@ -133,24 +133,6 @@ export default function SupplierCatalogueScreen() {
             />
             <Text style={[styles.backPillText, isDark && styles.backPillTextDark]}>
               {t('dashboardTitle')}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleAddNewProduct}
-            style={[styles.headerAddBtn, isDark && styles.headerAddBtnDark]}
-            accessibilityRole="button"
-            accessibilityLabel={t('addNewProductCardTitle')}
-          >
-            <MaterialCommunityIcons
-              name="plus"
-              size={16}
-              color="#FFFFFF"
-              style={{ marginRight: 4 }}
-            />
-            <Text style={styles.headerAddBtnText}>
-              {t('addNewProductCardTitle')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -220,23 +202,43 @@ export default function SupplierCatalogueScreen() {
 
         {/* 5. Count Summary Row */}
         <View style={styles.countRow}>
-          <View style={styles.countUnderlineWrapper}>
-            <Text style={[styles.countTextBold, isDark && styles.countTextBoldDark]}>
-              {filteredProducts.length}{' '}
-              {filteredProducts.length === 1
-                ? t('productUnitSingle')
-                : t('productUnitPlural')}
+          <View style={styles.countTextWrapper}>
+            <View style={styles.countUnderlineWrapper}>
+              <Text style={[styles.countTextBold, isDark && styles.countTextBoldDark]}>
+                {filteredProducts.length}{' '}
+                {filteredProducts.length === 1
+                  ? t('productUnitSingle')
+                  : t('productUnitPlural')}
+              </Text>
+              <View
+                style={[
+                  styles.countUnderline,
+                  isDark && styles.countUnderlineDark,
+                ]}
+              />
+            </View>
+            <Text style={[styles.countTextMuted, isDark && styles.countTextMutedDark]}>
+              {' '}{t('listedText')}
             </Text>
-            <View
-              style={[
-                styles.countUnderline,
-                isDark && styles.countUnderlineDark,
-              ]}
-            />
           </View>
-          <Text style={[styles.countTextMuted, isDark && styles.countTextMutedDark]}>
-            {' '}{t('listedText')}
-          </Text>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleAddNewProduct}
+            style={[styles.countAddBtn, isDark && styles.countAddBtnDark]}
+            accessibilityRole="button"
+            accessibilityLabel={t('addNewProductCardTitle')}
+          >
+            <MaterialCommunityIcons
+              name="plus"
+              size={16}
+              color="#FFFFFF"
+              style={{ marginRight: 4 }}
+            />
+            <Text style={styles.countAddBtnText}>
+              {t('addNewProductCardTitle')}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* 6. Product 2-Column Grid */}
@@ -258,34 +260,6 @@ export default function SupplierCatalogueScreen() {
           ))}
         </View>
 
-        {/* 7. "Add New Product" Action Card */}
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={handleAddNewProduct}
-          style={[styles.addCard, isDark && styles.addCardDark]}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('addNewProductCardTitle')} - ${t('addToYourCatalogue')}`}
-        >
-          {/* Left Circular Plus Button */}
-          <View style={[styles.plusCircle, isDark && styles.plusCircleDark]}>
-            <MaterialCommunityIcons name="plus" size={26} color="#FFFFFF" />
-          </View>
-
-          {/* Right Text Content */}
-          <View style={styles.addCardContent}>
-            <Text style={[styles.addCardTitle, isDark && styles.addCardTitleDark]}>
-              {t('addNewProductCardTitle')}
-            </Text>
-            <Text
-              style={[
-                styles.addCardSubtitle,
-                isDark && styles.addCardSubtitleDark,
-              ]}
-            >
-              {t('addToYourCatalogue')}
-            </Text>
-          </View>
-        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -312,27 +286,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 16,
-  },
-  headerAddBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1C3723',
-    borderRadius: 20,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  headerAddBtnDark: {
-    backgroundColor: '#26422C',
-  },
-  headerAddBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
   },
   backButtonContainer: {
     marginBottom: 16,
@@ -440,9 +393,14 @@ const styles = StyleSheet.create({
   },
   countRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 14,
     paddingLeft: 2,
+  },
+  countTextWrapper: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
   },
   countUnderlineWrapper: {
     position: 'relative',
@@ -472,6 +430,23 @@ const styles = StyleSheet.create({
   countTextMutedDark: {
     color: '#8FA392',
   },
+  countAddBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1C3723',
+    borderRadius: 20,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    marginLeft: 8,
+  },
+  countAddBtnDark: {
+    backgroundColor: '#26422C',
+  },
+  countAddBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
   gridContainer: {
     marginBottom: 6,
   },
@@ -481,59 +456,5 @@ const styles = StyleSheet.create({
   },
   gridColumn: {
     flex: 1,
-  },
-  addCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F6F8F3',
-    borderRadius: 24,
-    borderWidth: 1.5,
-    borderColor: '#BDC7B8',
-    borderStyle: 'dashed',
-    padding: 16,
-    marginTop: 4,
-    marginBottom: 10,
-  },
-  addCardDark: {
-    backgroundColor: '#142217',
-    borderColor: '#2E4C35',
-  },
-  plusCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#1C3723',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
-    elevation: 3,
-  },
-  plusCircleDark: {
-    backgroundColor: '#26422C',
-  },
-  addCardContent: {
-    flex: 1,
-  },
-  addCardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#1C3723',
-    fontFamily: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
-    marginBottom: 2,
-  },
-  addCardTitleDark: {
-    color: '#F0F5F1',
-  },
-  addCardSubtitle: {
-    fontSize: 13,
-    color: '#6E8272',
-    fontWeight: '500',
-  },
-  addCardSubtitleDark: {
-    color: '#95A997',
   },
 });

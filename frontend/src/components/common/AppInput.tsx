@@ -1,7 +1,7 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { View, TextInput, StyleSheet, TextInputProps, TouchableOpacity, Text } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { colors, radius, spacing, typography } from '../../lib/theme';
+import { colors, radius, spacing } from '../../lib/theme';
 
 interface AppInputProps extends TextInputProps {
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;

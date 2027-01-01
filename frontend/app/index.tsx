@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ImageBackground, Animated, Easing } from 'react
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { AppButton } from '../src/components/common/AppButton';
-import { colors, spacing, typography } from '../src/lib/theme';
+import { colors, spacing } from '../src/lib/theme';
 
 export default function WelcomeScreen() {
   const logoAnim = useRef(new Animated.Value(0)).current;
@@ -65,7 +65,7 @@ export default function WelcomeScreen() {
         })
       ])
     ]).start();
-  }, []);
+  }, [buttonAnim, buttonSlideAnim, letterAnims, logoAnim, textAnim, textSlideAnim]);
 
   const handleGetStarted = () => {
     router.push('/(auth)/onboarding');

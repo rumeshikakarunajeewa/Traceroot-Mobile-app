@@ -1,5 +1,5 @@
-import { AppAlert as Alert } from '@/components/ui/popupQueue';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useFarmerOrderScreen } from '@/hooks/useFarmerOrderScreen';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,89 +15,25 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import {
-  fetchOrders,
   acceptOrder,
   declineOrder,
   markReady,
   markDelivered,
   Order,
-  OrderStatus,
 } from '../../src/lib/api/orders';
-import { ordersService } from '../../src/services/orders.service';
 import OrderSummaryCard from '../../src/components/farmer/OrderSummaryCard';
 import NewOrderBanner from '../../src/components/farmer/NewOrderBanner';
 import OrderFilterTabs, { FilterKey } from '../../src/components/farmer/OrderFilterTabs';
 import OrderCard from '../../src/components/farmer/OrderCard';
 import AcceptDeclineModal from '../../src/components/farmer/AcceptDeclineModal';
-import { useAuth } from '../../src/hooks/useAuth';
 import { useDarkMode } from '../../src/store/uiStore';
 
 export default function FarmerOrdersScreen() {
-  const { farmerId } = useAuth();
   const [isDark] = useDarkMode();
-
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [isError, setIsError] = useState<boolean>(false);
-
+  const { orders, isLoading, isRefreshing, isError, reload, onRefresh, save, busy } = useFarmerOrderScreen();
   const [activeFilter, setActiveFilter] = useState<FilterKey>('all');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [modalAction, setModalAction] = useState<'accept' | 'decline' | null>(null);
-
-  // Load orders from Supabase
-  const loadOrders = useCallback(async () => {
-    if (!farmerId) {
-      setIsLoading(false);
-      setIsRefreshing(false);
-      return;
-    }
-    try {
-      setIsError(false);
-      const data = await fetchOrders(farmerId);
-      setOrders(data);
-    } catch {
-      setIsError(true);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [farmerId]);
-
-  useEffect(() => {
-    if (!farmerId) {
-      void Promise.resolve().then(() => setIsLoading(false));
-      return;
-    }
-    let active = true;
-    fetchOrders(farmerId)
-      .then((data) => {
-        if (active) {
-          setIsError(false);
-          setOrders(data);
-        }
-      })
-      .catch(() => {
-        if (active) setIsError(true);
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-
-    const unsubscribe = ordersService.subscribeToOrders({ farmerId }, () => {
-      loadOrders();
-    });
-
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [farmerId, loadOrders]);
-
-  const onRefresh = () => {
-    setIsRefreshing(true);
-    loadOrders();
-  };
 
   // Derived financial & count statistics
   const stats = useMemo(() => {
@@ -148,82 +84,16 @@ export default function FarmerOrdersScreen() {
     setModalAction('decline');
   };
 
-  const handleConfirmAccept = async () => {
-    if (!selectedOrder) return;
-    const orderId = selectedOrder.id;
+  const applyChange = (change: Parameters<typeof save>[0], message: string) => {
     setModalAction(null);
-
-    // Optimistic UI update
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'accepted' as OrderStatus,
-              status_timestamps: { ...o.status_timestamps, accepted: new Date().toISOString() },
-            }
-          : o
-      )
-    );
-
-    await acceptOrder(orderId);
-    Alert.alert('Order Accepted', `Order ${orderId} has been accepted and moved to in-progress.`);
+    return save(change, message);
   };
-
-  const handleConfirmDecline = async (reason?: string) => {
-    if (!selectedOrder) return;
-    const orderId = selectedOrder.id;
-    setModalAction(null);
-
-    // Optimistic UI update
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'declined' as OrderStatus,
-              decline_reason: reason || null,
-              status_timestamps: { ...o.status_timestamps, declined: new Date().toISOString() },
-            }
-          : o
-      )
-    );
-
-    await declineOrder(orderId, reason);
-    Alert.alert('Order Declined', `Order ${orderId} has been declined.`);
-  };
-
-  const handleMarkReady = async (orderId: string) => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'ready' as OrderStatus,
-              status_timestamps: { ...o.status_timestamps, ready: new Date().toISOString() },
-            }
-          : o
-      )
-    );
-    await markReady(orderId);
-    Alert.alert('Status Updated', `Order ${orderId} is now marked as Ready for Delivery.`);
-  };
-
-  const handleMarkDelivered = async (orderId: string) => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              status: 'delivered' as OrderStatus,
-              status_timestamps: { ...o.status_timestamps, delivered: new Date().toISOString() },
-            }
-          : o
-      )
-    );
-    await markDelivered(orderId);
-    Alert.alert('Order Delivered', `Order ${orderId} marked as Delivered. Earnings updated!`);
-  };
+  const handleConfirmAccept = () => selectedOrder &&
+    applyChange(() => acceptOrder(selectedOrder.id), 'Order accepted.');
+  const handleConfirmDecline = (reason?: string) => selectedOrder &&
+    applyChange(() => declineOrder(selectedOrder.id, reason), 'Order declined.');
+  const handleMarkReady = (id: string) => applyChange(() => markReady(id), 'Order ready for dispatch.');
+  const handleMarkDelivered = (id: string) => applyChange(() => markDelivered(id), 'Order delivered.');
 
   if (isLoading && !isRefreshing) {
     return (
@@ -234,12 +104,12 @@ export default function FarmerOrdersScreen() {
     );
   }
 
-  if (isError && orders.length === 0) {
+  if (isError) {
     return (
       <SafeAreaView style={styles.centerContainer}>
         <Feather name="alert-triangle" size={36} color="#A63A24" />
         <Text style={styles.errorText}>Unable to load orders.</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={loadOrders}>
+        <TouchableOpacity style={styles.retryButton} onPress={reload}>
           <Text style={styles.retryButtonText}>Retry</Text>
         </TouchableOpacity>
       </SafeAreaView>
@@ -301,7 +171,7 @@ export default function FarmerOrdersScreen() {
         />
 
         {/* Order Cards List */}
-        <View style={styles.ordersList}>
+        <View style={styles.ordersList} pointerEvents={busy ? 'none' : 'auto'}>
           {filteredOrders.length === 0 ? (
             <View style={[styles.emptyContainer, isDark && styles.emptyContainerDark]}>
               <Feather name="inbox" size={38} color={isDark ? '#4ADE80' : '#9EB0A1'} />
@@ -319,7 +189,7 @@ export default function FarmerOrdersScreen() {
                 order={order}
                 onPress={() => {
                   // If order details screen is opened
-                  router.push(`/orders/${order.id}` as any);
+                  router.push({ pathname: '/(farmer)/orders/[id]', params: { id: order.id } });
                 }}
                 onAccept={order.status === 'new' ? () => handleOpenAccept(order) : undefined}
                 onDecline={order.status === 'new' ? () => handleOpenDecline(order) : undefined}

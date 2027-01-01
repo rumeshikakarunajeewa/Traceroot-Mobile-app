@@ -1,3 +1,4 @@
+import { useAuth } from '@/store/authStore';
 import React, { useState } from 'react';
 import {
   Modal,
@@ -20,6 +21,8 @@ interface InvoiceModalProps {
 
 export default function InvoiceModal({ visible, order, onClose }: InvoiceModalProps) {
   const [isSharing, setIsSharing] = useState(false);
+  const { profile } = useAuth();
+  const farmerName = profile?.full_name?.trim() || 'TraceRoot farmer';
   const invoiceNumber = order.invoice_number || `INV-${order.id}`;
   const issueDate = new Date(order.created_at).toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -36,7 +39,7 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
         orderNumber: order.id,
         issueDate,
         buyerName: order.buyer_name,
-        farmerName: 'TraceRoot farmer',
+        farmerName,
         cropName: order.crop_name,
         quantity: order.quantity,
         unit: order.unit,
@@ -89,7 +92,7 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
 
               <View style={styles.entityColRight}>
                 <Text style={styles.entityLabel}>PRODUCER (FARMER)</Text>
-                <Text style={styles.entityName}>TraceRoot farmer</Text>
+                <Text style={styles.entityName}>{farmerName}</Text>
                 <Text style={styles.entitySub}>{order.linked_crop_batch || `${order.crop_name} Field`}</Text>
               </View>
             </View>
@@ -142,9 +145,7 @@ export default function InvoiceModal({ visible, order, onClose }: InvoiceModalPr
               <View style={styles.stampBox}>
                 <Ionicons name="checkmark-done-circle" size={18} color="#225129" style={{ marginRight: 6 }} />
                 <Text style={styles.stampText}>
-                  {order.status === 'delivered'
-                    ? 'DELIVERED & SETTLED'
-                    : 'ORDER CONFIRMED • INVOICE ISSUED'}
+                  {order.status.toUpperCase()}
                 </Text>
               </View>
               <Text style={styles.stampNotice}>

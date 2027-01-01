@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
   View,
@@ -132,23 +133,15 @@ export const BuyerOrderCard: React.FC<BuyerOrderCardProps> = ({
         {/* 3. Expanded Detail Sections */}
         {isExpanded && (
           <View style={styles.expandedSection}>
-            {/* Delivery & Farming Info Tiles */}
+            <TouchableOpacity
+              onPress={() => router.push({ pathname: '/(buyer)/orders/[id]', params: { id: order.id } })}
+              style={{ paddingVertical: 12 }}>
+              <Text style={{ color: isDark ? '#ACDBB0' : '#295A34', fontWeight: '700' }}>
+                {isPending || isGrowing ? 'Order details & cancellation' : 'View order details'}
+              </Text>
+            </TouchableOpacity>
+            {/* Farming Info */}
             <View style={styles.tilesRow}>
-              {/* Delivery Tile */}
-              <View style={[styles.infoTile, isDark && styles.infoTileDark]}>
-                <View style={styles.tileHeader}>
-                  <MaterialCommunityIcons
-                    name="truck-delivery-outline"
-                    size={13}
-                    color={isDark ? '#98B39B' : '#7A8B7D'}
-                  />
-                  <Text style={[styles.tileLabel, isDark && styles.tileLabelDark]}>Delivery</Text>
-                </View>
-                <Text style={[styles.tileValue, isDark && styles.tileValueDark]} numberOfLines={1}>
-                  {order.deliveryDateEst}
-                </Text>
-              </View>
-
               {/* Farming Tile */}
               <View style={[styles.infoTile, isDark && styles.infoTileDark]}>
                 <View style={styles.tileHeader}>
