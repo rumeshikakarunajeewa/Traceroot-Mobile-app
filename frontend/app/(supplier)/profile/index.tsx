@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { AppModal as Modal } from '@/components/ui/Popup';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { performLogout } from '../../../src/services/logout';
 import { StatusBar } from 'expo-status-bar';
 import React, { useState, useEffect } from 'react';
 import {
@@ -389,23 +389,6 @@ export default function SupplierProfileScreen() {
   };
 
   const handleLogOut = () => {
-    const performLogout = async () => {
-      try {
-        await authService.signOut();
-      } catch (err) {
-        console.warn('Error during signOut:', err);
-      } finally {
-        setAuthState({
-          user: null,
-          profile: null,
-          session: null,
-          token: null,
-          isLoading: false,
-        });
-        router.replace('/(auth)/login' as any);
-      }
-    };
-
     if (Platform.OS === 'web') {
       const confirmText = `${t('logOutConfirmTitle')}\n\n${t('logOutConfirmMessage')}`;
       if (typeof window !== 'undefined' && window.confirm && window.confirm(confirmText)) {

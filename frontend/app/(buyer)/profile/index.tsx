@@ -1,7 +1,7 @@
 import { ProfileOverview } from '@/components/ProfileOverview';
 import { AppAlert as Alert } from '@/components/ui/popupQueue';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { performLogout } from '../../../src/services/logout';
 import React, { useEffect, useState } from 'react';
 import {
   Image,
@@ -236,9 +236,7 @@ export default function BuyerProfileScreen() {
         {
           text: 'Log Out',
           style: 'destructive',
-          onPress: () => {
-            router.replace('/(auth)/login');
-          },
+          onPress: performLogout,
         },
       ]
     );

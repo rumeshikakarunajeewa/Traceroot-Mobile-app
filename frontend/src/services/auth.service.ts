@@ -705,6 +705,12 @@ class AuthService {
    */
   async signOut(): Promise<{ error: string | null }> {
     try {
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) {
+        // The SDK can clear local storage even if server revocation fails.
+        const result = await supabase.auth.getSession();
+        if (result.error || result.data.session) return { error: error.message };
+      }
       await AsyncStorage.removeItem('@traceroot_pending_google_role').catch(() => {});
       await AsyncStorage.multiRemove([
         '@traceroot_records_v1',
@@ -717,8 +723,6 @@ class AuthService {
         '@traceroot_supplier_profile_v1',
       ]).catch(() => {});
       lastProcessedCallback = null;
-      const { error } = await supabase.auth.signOut();
-      if (error) return { error: error.message };
       return { error: null };
     } catch (err: any) {
       return { error: err.message || 'Failed to sign out' };

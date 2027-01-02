@@ -17,8 +17,7 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 
 import { useFarmerProfile } from '../../../src/store/farmerProfileStore';
 import { useCropsStore } from '../../../src/store/cropStore';
-import { authService } from '../../../src/services/auth.service';
-import { setAuthState } from '../../../src/store/authStore';
+import { performLogout } from '../../../src/services/logout';
 import { useDarkMode } from '../../../src/store/uiStore';
 import { FarmerEditProfileModal, FarmerProfileEditData } from '../../../src/components/farmer/FarmerEditProfileModal';
 import { uploadAvatar } from '../../../src/services/storage.service';
@@ -163,23 +162,6 @@ export default function FarmerProfileScreen() {
 
 
   const handleLogout = () => {
-    const performLogout = async () => {
-      try {
-        await authService.signOut();
-      } catch (err) {
-        console.warn('Error during signOut:', err);
-      } finally {
-        setAuthState({
-          user: null,
-          profile: null,
-          session: null,
-          token: null,
-          isLoading: false,
-        });
-        router.replace('/(auth)/login' as any);
-      }
-    };
-
     if (Platform.OS === 'web') {
       const confirmText = 'Log Out\n\nAre you sure you want to log out of your TraceRoot account?';
       if (typeof window !== 'undefined' && window.confirm && window.confirm(confirmText)) {

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useSyncExternalStore } from 'react';
 import { UserProfile, UserRole } from '../types/auth.types';
 import { authService, registerAuthStateUpdater } from '../services/auth.service';
 
@@ -20,10 +20,18 @@ let currentState: AuthStoreState = {
   isInitialized: false,
 };
 
-const listeners = new Set<(state: AuthStoreState) => void>();
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  void initializeAuth();
+  return () => { listeners.delete(listener); };
+}
+
+const getSnapshot = () => currentState;
 
 function notify() {
-  listeners.forEach((listener) => listener({ ...currentState }));
+  listeners.forEach((listener) => listener());
 }
 
 export function setAuthState(updates: Partial<AuthStoreState>) {
@@ -37,9 +45,13 @@ registerAuthStateUpdater(setAuthState);
 /**
  * Initialize auth listener on app startup
  */
-export async function initializeAuth() {
-  if (currentState.isInitialized) return;
+let initialization: Promise<void> | undefined;
 
+export function initializeAuth() {
+  return initialization ??= restoreSession();
+}
+
+async function restoreSession() {
   try {
     const session = await authService.getSession();
     if (session?.user) {
@@ -74,9 +86,10 @@ export async function initializeAuth() {
   notify();
 
   // Listen to auth state transitions
-  authService.onAuthStateChange(async (event, session) => {
+  authService.onAuthStateChange((event, session) => {
+    if (event === 'INITIAL_SESSION' && session?.access_token === currentState.session?.access_token) return;
     if (session?.user) {
-      const profile = await authService.getProfile(session.user.id);
+      const profile = currentState.profile?.id === session.user.id ? currentState.profile : null;
       setAuthState({
         user: session.user,
         profile,
@@ -84,6 +97,16 @@ export async function initializeAuth() {
         token: session.access_token || null,
         isLoading: false,
       });
+      // Run database queries outside Supabase's auth callback lock.
+      if (!profile || event === 'USER_UPDATED') {
+        setTimeout(async () => {
+          if (currentState.user?.id !== session.user.id) return;
+          const updated = await authService.getProfile(session.user.id);
+          if (updated && currentState.user?.id === session.user.id) {
+            setAuthState({ profile: updated });
+          }
+        }, 0);
+      }
     } else {
       setAuthState({
         user: null,
@@ -100,20 +123,7 @@ export async function initializeAuth() {
  * React hook to access authentication state
  */
 export function useAuth() {
-  const [state, setState] = useState<AuthStoreState>(currentState);
-
-  useEffect(() => {
-    const listener = (newState: AuthStoreState) => setState(newState);
-    listeners.add(listener);
-
-    if (!currentState.isInitialized) {
-      initializeAuth();
-    }
-
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
+  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   return {
     ...state,

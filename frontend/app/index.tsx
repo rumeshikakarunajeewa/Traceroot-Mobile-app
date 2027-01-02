@@ -1,11 +1,24 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ImageBackground, Animated, Easing } from 'react-native';
+import { ActivityIndicator, View, Text, StyleSheet, ImageBackground, Animated, Easing } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
+import { useAuth } from '../src/store/authStore';
 import { AppButton } from '../src/components/common/AppButton';
 import { colors, spacing } from '../src/lib/theme';
 
-export default function WelcomeScreen() {
+export default function StartScreen() {
+  const { isInitialized, isAuthenticated, role } = useAuth();
+
+  if (!isInitialized) return <ActivityIndicator style={{ flex: 1 }} size="large" />;
+  if (isAuthenticated) {
+    if (role === 'farmer') return <Redirect href="/(farmer)" />;
+    if (role === 'buyer') return <Redirect href="/(buyer)" />;
+    if (role === 'supplier') return <Redirect href="/(supplier)" />;
+  }
+  return <WelcomeScreen />;
+}
+
+function WelcomeScreen() {
   const logoAnim = useRef(new Animated.Value(0)).current;
   
   // App Name letter animations
